@@ -198,7 +198,7 @@ struct KeyHead: View {
     @ViewBuilder
     private func head(_ color: String?, _ figState: String, _ outfit: Kotlinx_serialization_jsonJsonElement?, _ side: CGFloat) -> some View {
         if let figure {
-            FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: figState, outfit: outfit, dark: Look.dark)).frame(width: side, height: side)
+            BotFigureView(def: figure, color: color, state: figState, outfit: outfit, dark: Look.dark).frame(width: side, height: side)
         } else {
             Color.clear.frame(width: side, height: side)
         }
@@ -279,7 +279,7 @@ struct ChiefField: View {
         Button(action: tap) {
             HStack(spacing: 12) {
                 if let figure {
-                    FigureView(drawing: FigurePaint.shared.figure(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: busy ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark))
+                    BotFigureView(def: figure, color: ChiefColorKt.CHIEF_COLOR, state: busy ? "working" : "idle", outfit: FigureDef.companion.CHIEF, dark: Look.dark)
                         .frame(width: 28, height: 28)
                 }
                 Text(name).foregroundStyle(.tertiary).lineLimit(1)

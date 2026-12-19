@@ -56,14 +56,19 @@ struct GroupChatView: View {
                             } else if let r = row.reply {
                                 GroupReplyRow(view: r, figure: figure, onAnswer: { model.answer($0) }, onAnswers: { await model.answerQuestions(r.run.id, $0) }, onDismiss: { await model.dismissChoices(r.run.id, $0) },
                                               onName: r.opens.map { id in { memberChat = ChatRoute(botId: id, name: r.name) } })
-                                    .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { path in
-                                        opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
+                                    .answerFiles(bot: r.run.botId.isEmpty ? nil : r.run.botId, paths: r.run.linkFilePaths, open: r.run.botId.isEmpty ? nil : { openPath($0, of: r) })
+                                    // A file path in its reply opens in the viewer from its member's folder (#251), as on Android; a web address in the browser.
+                                    .environment(\.openURL, OpenURLAction { url in
+                                        guard let path = MarkdownKt.filePathOf(link: url.absoluteString.removingPercentEncoding ?? url.absoluteString) else { return .systemAction }
+                                        openPath(path, of: r)
+                                        return .handled
                                     })
                                     .viewReply(ViewReply(s.viewChat, id: row.id) { await model.sendView($0, $1) })
                                     .contextMenu {
-                                        // Quote and Copy a member's words (Quote), as a bot's reply has them.
+                                        // Quote, Select text and Copy a member's words (Quote), as a bot's reply has them.
                                         if let reply = r.reply, !reply.isEmpty {
                                             Button { model.quote(reply, source: r.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                            SelectTextButton(text: views.copied(reply), source: r.name)
                                             Button { UIPasteboard.general.string = views.copied(reply) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                         }
                                     }
@@ -107,6 +112,7 @@ struct GroupChatView: View {
                 arrive: { await model.arrive() },
                 toNew: { await model.reachNew() ? model.state?.newFirst : nil },
                 leave: { model.clearNew() }, scroll: scroll, marked: $marked))
+            .passageSheet() // "Select text" on a message's long press: a passage of it quoted
             .environment(\.chatHere, ChatHere(route: "group/\(groupId)") { source, text in
                 model.quote(text, source: source)
                 toEnd(scroll)
@@ -206,6 +212,11 @@ struct GroupChatView: View {
         return "\(s.rows.last?.id ?? "")|\(s.drafts.map { $0.text.count })|\(s.turns.count)|\(s.waiting.count)|\(s.sent?.text ?? "")"
     }
 
+    /// A path in a member's folder, from its reply's link or an answer view's file: opened in the viewer.
+    private func openPath(_ path: String, of r: GroupReplyView) {
+        opening = DocumentView.shared.ofPath(botId: r.run.botId, path: path, from: r.name, name: (path as NSString).lastPathComponent)
+    }
+
     private func toEnd(_ scroll: ScrollViewProxy) {
         Task { await Task.yield(); withAnimation { scroll.scrollTo("end", anchor: .bottom) } }
     }
@@ -226,7 +237,7 @@ struct MemberSide<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.figure(def: figure, color: color, state: state, outfit: outfit, dark: Look.dark))
+                BotFigureView(def: figure, color: color, state: state, outfit: outfit, dark: Look.dark)
                     .frame(width: 28, height: 28).padding(.top, 16)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -262,7 +273,7 @@ struct GroupReplyRow: View {
             // Keyed by the bot and its question, as Android's remember(a.id, a.at): a fold left open stays with its ask.
             ForEach(Array(view.asked.enumerated()), id: \.element.key) { _, a in AskedFold(asked: a, figure: figure) }
             if let reply = view.reply, !reply.isEmpty {
-                MarkdownView(text: reply)
+                MarkdownView(text: reply, paths: view.paths)
             } else if let ended = view.ended {
                 Text(ended).foregroundStyle(view.problem ? .red : .secondary)
             }
@@ -327,6 +338,7 @@ struct GroupMessageRow: View {
                 MemberSide(name: by, color: view.byColor, state: "idle", outfit: view.byOutfit, figure: figure) {
                     MarkdownView(text: view.message.text)
                 }
+                .modifier(QuoteMenu(text: view.message.text, source: by)) // a member's words, quoted under its name
             } else {
                 Mine(text: view.message.text, files: view.message.attachments, waiting: false)
             }

@@ -114,7 +114,8 @@ jobs:
           path: unsigned
 
       # The certificate in a keychain of this run only, with a random password, and the App Store Connect key of the iOS
-      # release in a mode-0600 file. Without the certificate the release goes out signed ad hoc, as before, and says so.
+      # release in a mode-0600 file. A secret missing fails the job, so nothing is published, rather than ship a release
+      # from main signed ad hoc, which macOS opens only after Open Anyway.
       - name: Developer ID
         id: developer-id
         env:
@@ -125,10 +126,16 @@ jobs:
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
         run: |
-          if [ -z "$P12" ]; then echo "::warning::No MAC_DEVELOPER_ID_P12 secret: the Mac build is signed ad hoc and macOS asks to Open Anyway."; exit 0; fi
-          for NAME in P12_PASSWORD TEAM_ID KEY_ID ISSUER_ID KEY; do
-            [ -n "${!NAME}" ] || { echo "MAC_DEVELOPER_ID_P12 is set, but the secret for $NAME is missing (docs/release-signing.md)" >&2; exit 1; }
+          MISSING=""
+          for PAIR in P12=MAC_DEVELOPER_ID_P12 P12_PASSWORD=MAC_DEVELOPER_ID_P12_PASSWORD TEAM_ID=APPLE_TEAM_ID \
+            KEY_ID=APP_STORE_CONNECT_KEY_ID ISSUER_ID=APP_STORE_CONNECT_ISSUER_ID KEY=APP_STORE_CONNECT_KEY; do
+            NAME="${PAIR%%=*}"
+            [ -n "${!NAME}" ] || MISSING="$MISSING ${PAIR#*=}"
           done
+          if [ -n "$MISSING" ]; then
+            echo "::error::The release environment lacks$MISSING: no Mac build is signed with the Developer ID and nothing is published (docs/release-signing.md)."
+            exit 1
+          fi
           KEYCHAIN="$RUNNER_TEMP/developer-id.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
           (umask 077 && printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12")
@@ -154,7 +161,6 @@ jobs:
             echo "API_KEY_ID=$KEY_ID"
             echo "API_ISSUER=$ISSUER_ID"
             echo "API_KEY_PATH=$KEY_PATH"
-            echo "MAC_SIGNED=true"
           } >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
           echo "Signing with \"$IDENTITY\" and notarizing."
@@ -166,7 +172,6 @@ jobs:
       # `--wait` ends with status 0 for an Invalid submission too; a refused one prints Apple's log, which names each
       # file it refused and why.
       - name: Sign and notarize
-        if: env.MAC_SIGNED == 'true'
         run: |
           notarize() {
             xcrun notarytool submit "$1" --key "$API_KEY_PATH" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json" || true
@@ -206,8 +211,6 @@ jobs:
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/botdot.zip"
           notarize "$RUNNER_TEMP/botdot.zip" .app
           xcrun stapler staple "$APP"
-          xcrun stapler validate "$APP"
-          spctl --assess --type execute --verbose=2 "$APP"
 
           # The .dmg.
           DMG="$OUT/botdot-$VERSION-$BUILD.dmg"
@@ -226,8 +229,6 @@ jobs:
           codesign --force --timestamp --sign "$IDENTITY" "$DMG"
           notarize "$DMG" .dmg
           xcrun stapler staple "$DMG"
-          xcrun stapler validate "$DMG"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
           # What the updater installs, and for the release notes (desktop/notes.js) that this Mac's build needs no
           # Open Anyway.
@@ -242,9 +243,42 @@ jobs:
           security delete-keychain "$DEVELOPER_ID_KEYCHAIN" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
 
+      # What ships, checked as a person's Mac and the updater get it: the .dmg (its signature, its stapled ticket,
+      # Gatekeeper's verdict) and the botdot.app inside it and inside the .app.tar.gz (the whole bundle's signature with
+      # the hardened runtime, the ticket, and Gatekeeper's `source=Notarized Developer ID`). No secret is needed here.
+      - name: Check what ships
+        run: |
+          gatekeeper() {
+            VERDICT="$(spctl --assess "$@" --verbose=2 2>&1)" || { echo "$VERDICT" >&2; exit 1; }
+            echo "$VERDICT"
+            grep -q 'source=Notarized Developer ID' <<< "$VERDICT" || { echo "Gatekeeper does not see it notarized" >&2; exit 1; }
+          }
+          app() {
+            echo "== $1"
+            codesign --verify --deep --strict --verbose=2 "$1"
+            SIGNATURE="$(codesign --display --verbose=2 "$1" 2>&1)"
+            grep -q '^Authority=Developer ID Application: ' <<< "$SIGNATURE" || { echo "$SIGNATURE" >&2; echo "Not signed with the Developer ID" >&2; exit 1; }
+            grep -q '^CodeDirectory .*flags=.*(runtime)' <<< "$SIGNATURE" || { echo "$SIGNATURE" >&2; echo "No hardened runtime" >&2; exit 1; }
+            xcrun stapler validate "$1"
+            gatekeeper --type execute "$1"
+          }
+          DMG="signed/botdot-$VERSION-$BUILD.dmg"
+          echo "== $DMG"
+          codesign --verify --strict --verbose=2 "$DMG"
+          xcrun stapler validate "$DMG"
+          gatekeeper --type open --context context:primary-signature "$DMG"
+          MOUNT="$RUNNER_TEMP/check-dmg"
+          mkdir -p "$MOUNT"
+          hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$MOUNT" "$DMG"
+          app "$MOUNT/botdot.app"
+          hdiutil detach "$MOUNT"
+          UPDATE="$RUNNER_TEMP/check-update"
+          mkdir -p "$UPDATE"
+          tar -xzf "signed/botdot-$VERSION-$BUILD.app.tar.gz" -C "$UPDATE"
+          app "$UPDATE/botdot.app"
+
       # Named apart from desktop.yml's, so publish takes these in place of the unsigned ones.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.MAC_SIGNED == 'true'
         with:
           name: signed-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: signed/
@@ -267,8 +301,8 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # The Mac builds signed with the Developer ID, in place of desktop.yml's ad hoc ones, which a tag's release and a
-      # release without the certificate keep.
+      # The Mac builds signed with the Developer ID, in place of desktop.yml's ad hoc ones, which only a tag's release
+      # keeps.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.mac-sign.outputs.signed == 'true'
         with:

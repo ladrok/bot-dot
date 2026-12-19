@@ -50,7 +50,7 @@ final class ChiefGroupLeftoversTests: XCTestCase {
         let r = try XCTUnwrap(page.items.first as? GroupItemReply)
         return GroupReplyView(id: r.id, run: r.run, bot: nil, name: "Coder", color: "#7f77dd", figureState: "idle", reply: "Paid it.", ended: nil, problem: false,
                               files: [], choices: [], yes: -1, canDismiss: false, dismissed: false, questions: [], questionChoices: [], questionsOf: nil,
-                              noTurn: [], opens: nil, steps: nil, footer: "09:01", asked: asked, plan: nil, screenshots: false, document: false, learned: [])
+                              noTurn: [], opens: nil, steps: nil, footer: "09:01", asked: asked, plan: nil, screenshots: false, document: false, paths: false, learned: [])
     }
 
     func testANewVersionsNoteIsItsCardWithOpenCardWhileItsCardWaits() throws {

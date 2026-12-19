@@ -46,12 +46,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Block
+import dev.botdot.app.data.BoardChart
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.tr
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /*
  * The block kit (like the web page's public/blocks.js), drawn: a kpi (a number with its change, a sparkline and a bar), a
@@ -156,22 +156,23 @@ fun KitKpi(b: Block, color: Color, compact: Boolean, small: Boolean = false, sta
     }
 }
 
-/** A chart's series as drawn: from `series`, or (one line, or an older server) from `points` and `color`. */
-private class Line(val label: String, val color: Color, val points: List<Double?>)
-
 /** A chart. [axes]: the numbers of its axes (not on a small tile's face; the tooltip says them). A tap or a drag shows the tooltip. */
 @Composable
 fun KitChart(b: Block, color: Color, axes: Boolean) {
     val p = LocalPaper.current
     val palette = listOf(p.mention, p.ok, p.warn, VIOLET)
-    val lines = if (b.series.isNotEmpty()) b.series.mapIndexed { i, s -> Line(s.label.orEmpty(), if (s.color != null) tint(s.color, color) else if (i == 0) color else palette[(i - 1) % palette.size], s.points) }
-        else listOf(Line("", color, b.points))
+    // The plot, worked out in the shared layer as for the iPhone (BoardChart); null: nothing to draw.
+    val plot = BoardChart.plot(b)
+    val all = BoardChart.lines(b)
+    // A series' own colour, else the chart's (the first) or the palette's in turn.
+    val colors = all.map { l -> l.color?.let { tint(it, color) } ?: if (l.slot < 0) color else palette[l.slot % palette.size] }
+    val legend = all.indices.filter { all[it].label.isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-        if (b.text != null || lines.any { it.label.isNotEmpty() }) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (b.text != null || legend.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.text.orEmpty(), color = p.muted, fontSize = Type.s12, modifier = Modifier.weight(1f))
-            lines.filter { it.label.isNotEmpty() }.forEach { l ->
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(l.color))
-                Text(" ${l.label}", color = p.muted, fontSize = Type.s12, modifier = Modifier.padding(end = Space.s12))
+            legend.forEach { k ->
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[k]))
+                Text(" ${all[k].label}", color = p.muted, fontSize = Type.s12, modifier = Modifier.padding(end = Space.s12))
             }
         }
         if (b.style == "hbar") {
@@ -187,24 +188,19 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
             }
             return@Column
         }
-        val n = lines.maxOf { it.points.size }
-        val bars = b.style == "bar" || b.style == "stacked"
-        if (n < 2 && !(n == 1 && bars)) { Text("·", color = p.faint); return@Column }
-        val vals = lines.flatMap { it.points }.filterNotNull()
-        if (vals.isEmpty()) { Text("·", color = p.faint); return@Column }
-        var lo = vals.min(); var hi = vals.max()
-        if (b.style == "stacked") { lo = 0.0; hi = (0 until n).maxOf { i -> lines.sumOf { it.points.getOrNull(i) ?: 0.0 } } }
-        if (bars) lo = minOf(lo, 0.0)
-        if (hi == lo) { hi += 1; if (!bars) lo -= 1 }
-        val names = (0 until n).map { i -> b.labels.getOrNull(i) ?: b.times.getOrNull(i)?.let(BoardKit::clock) ?: "" }
-        val unit = b.unit?.let { " $it" } ?: ""
+        if (plot == null) { Text("·", color = p.faint); return@Column }
+        val lines = plot.lines.mapIndexed { k, l -> l to colors[k] }
+        val n = plot.count
+        val bars = plot.bars
+        val lo = plot.lo
+        val hi = plot.hi
         var picked by remember(b) { mutableStateOf<Int?>(null) }
         val grid = p.line2
         val cursor = p.line2
         val pad = if (axes) 34.dp else 0.dp
         BoxWithConstraints(Modifier.fillMaxWidth().height(if (axes) 120.dp else 72.dp)) {
             val plotWidth = maxWidth - pad
-            fun index(x: Float, w: Float): Int = if (bars) (x / w * n).toInt().coerceIn(0, n - 1) else (x / w * (n - 1)).roundToInt().coerceIn(0, n - 1)
+            fun index(x: Float, w: Float): Int = plot.index((x / w).toDouble())
             Canvas(
                 Modifier.padding(start = pad).fillMaxSize()
                     .pointerInput(n, bars) { detectTapGestures { o -> picked = index(o.x, size.width.toFloat()) } }
@@ -219,52 +215,53 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
                     val gap = minOf(w * 0.25f, 4.dp.toPx())
                     for (i in 0 until n) {
                         var base = 0.0
-                        lines.forEachIndexed { k, l ->
+                        lines.forEachIndexed { k, (l, c) ->
                             val v = l.points.getOrNull(i) ?: return@forEachIndexed
-                            if (b.style == "stacked") {
-                                drawRect(l.color, Offset(i * w + gap / 2, y(base + v)), Size(w - gap, y(base) - y(base + v))); base += v
+                            if (plot.style == "stacked") {
+                                drawRect(c, Offset(i * w + gap / 2, y(base + v)), Size(w - gap, y(base) - y(base + v))); base += v
                             } else {
                                 val bw = (w - gap) / lines.size
-                                drawRect(l.color, Offset(i * w + gap / 2 + k * bw, y(maxOf(v, 0.0))), Size(bw, abs(y(v) - y(0.0))))
+                                drawRect(c, Offset(i * w + gap / 2 + k * bw, y(maxOf(v, 0.0))), Size(bw, abs(y(v) - y(0.0))))
                             }
                         }
                     }
-                } else lines.forEach { l ->
+                } else lines.forEach { (l, c) ->
                     var path: Path? = null
                     l.points.forEachIndexed { i, v ->
-                        if (v == null) { path?.let { drawPath(it, l.color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }; path = null; return@forEachIndexed }
+                        if (v == null) { path?.let { drawPath(it, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }; path = null; return@forEachIndexed }
                         val x = size.width * i / (n - 1)
                         path = (path ?: Path().also { it.moveTo(x, y(v)) }).also { it.lineTo(x, y(v)) }
                     }
-                    path?.let { drawPath(it, l.color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                    path?.let { drawPath(it, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 }
                 picked?.let { i ->
-                    val x = if (bars) (i + 0.5f) / n * size.width else size.width * i / (n - 1)
+                    val x = plot.at(i).toFloat() * size.width
                     drawLine(cursor, Offset(x, 0f), Offset(x, h), 1.dp.toPx())
                 }
             }
             if (axes) {
-                Text(BoardKit.num(hi) + unit, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.align(Alignment.TopStart).width(30.dp))
-                Text(BoardKit.num(lo) + unit, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.align(Alignment.BottomStart).width(30.dp))
+                Text(plot.axisHi, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.align(Alignment.TopStart).width(30.dp))
+                Text(plot.axisLo, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.align(Alignment.BottomStart).width(30.dp))
             }
             picked?.let { i ->
                 val density = LocalDensity.current
-                val frac = if (bars) (i + 0.5f) / n else if (n > 1) i.toFloat() / (n - 1) else 0f
-                val words = lines.mapNotNull { l -> l.points.getOrNull(i)?.let { v -> (if (l.label.isNotEmpty()) "${l.label} " else "") + BoardKit.num(v) + unit } }.joinToString(" · ")
+                val frac = plot.at(i).toFloat()
+                val words = plot.tip(i)
                 val tipWidth = 150.dp
                 val x = (pad + plotWidth * frac - tipWidth / 2).coerceIn(0.dp, maxOf(0.dp, maxWidth - tipWidth))
                 Column(
                     Modifier.offset { IntOffset(with(density) { x.roundToPx() }, 0) }.width(tipWidth).raised(Radius.small, p.fill).padding(horizontal = Space.s12, vertical = Space.s8),
                 ) {
-                    names.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { Text(it, color = p.text, fontSize = Type.s12, fontWeight = FontWeight.SemiBold) }
-                    Text(words.ifEmpty { "·" }, color = p.text, fontSize = Type.s12)
+                    plot.names.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { Text(it, color = p.text, fontSize = Type.s12, fontWeight = FontWeight.SemiBold) }
+                    Text(words, color = p.text, fontSize = Type.s12)
                 }
             }
         }
-        val ends = when { b.labels.isNotEmpty() -> b.labels.first() to b.labels.last(); b.times.isNotEmpty() -> BoardKit.clock(b.times.first()) to BoardKit.clock(b.times.last()); else -> null }
-        if (axes && ends != null) Row(Modifier.fillMaxWidth().padding(start = pad)) {
-            Text(ends.first, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.weight(1f))
-            Text(ends.second, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono)
+        val first = plot.first
+        val last = plot.last
+        if (axes && first != null && last != null) Row(Modifier.fillMaxWidth().padding(start = pad)) {
+            Text(first, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.weight(1f))
+            Text(last, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono)
         }
     }
 }

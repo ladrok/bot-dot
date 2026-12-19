@@ -139,9 +139,11 @@ private struct ChiefChat: View {
                                      named: named(m.cards), needs: needs)
                                 .viewReply(m.role == "user" ? nil : ViewReply(s.viewChat, id: ViewChats.shared.chiefId(chatId: s.chatId, index: m.index)) { await model.sendView($0, $1) })
                                 .contextMenu {
-                                    // Quote and Copy a message's words (Quote), as a bot's reply has them.
-                                    if !m.text.isEmpty && !m.pending {
-                                        Button { model.quote(m.role == "user" ? Quote.shared.split(raw: m.text).text : m.text, source: m.role == "user" ? tr("You") : s.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                    // Quote, Select text and Copy a message's words (Quote), as a bot's reply has them; the
+                                    // owner's own bubble has its own (OwnMessageMenu).
+                                    if !m.text.isEmpty && !m.pending && m.role != "user" {
+                                        Button { model.quote(m.text, source: s.name) } label: { Label(tr("Quote"), systemImage: "text.quote") }
+                                        SelectTextButton(text: views.copied(m.text), source: s.name)
                                         Button { UIPasteboard.general.string = views.copied(m.text) } label: { Label(tr("Copy"), systemImage: "doc.on.doc") }
                                     }
                                 }
@@ -192,6 +194,7 @@ private struct ChiefChat: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.refresh() }
             // A project update's row that points to this chat reads Reply: to the newest message and the box.
+            .passageSheet() // "Select text" on a message's long press: a passage of it quoted
             .environment(\.chatHere, ChatHere(route: model.state?.chatId.map { "chief/\($0)" } ?? "") { source, text in model.quote(text, source: source); toEnd(scroll); focused = true })
             .overlay(alignment: .bottomTrailing) {
                 if !atBottom {

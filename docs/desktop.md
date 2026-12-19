@@ -20,10 +20,10 @@ The app checks for updates. On Linux, packages require your password to update. 
 
 ## Open an app that is not signed yet
 
-[Windows signing is pending](https://github.com/ladrok/bot-dot/issues/1365); the Mac app is signed and notarized by Apple once its certificate is set up, and each release's notes say whether it is. Only proceed if you trust the download.
+The Windows app is not signed yet. The Mac app is signed with the Developer ID and notarized by Apple ([#1365](https://github.com/ladrok/bot-dot/issues/1365)), and each release's notes say whether it is. Only proceed if you trust the download.
 
 - On **Windows**, if SmartScreen warns you, choose **More info → Run anyway**.
-- On **Mac**, a signed release opens like any app. One that is not: try opening the app once. If blocked, open **System Settings → Privacy & Security**, find botdot and choose **Open Anyway**.
+- On **Mac**, a release is signed with the Developer ID and notarized by Apple, so it opens like any app. A release whose notes say it is not signed (one made from a `desktop-v*` tag): try opening the app once. If blocked, open **System Settings → Privacy & Security**, find botdot and choose **Open Anyway**.
 - On **Linux**, install the package or make the AppImage executable. Use the command matching your file. For ARM, replace `x64` with `arm64`.
 
 ```bash

@@ -131,15 +131,7 @@ test('no job a pull request starts holds a secret or the release environment', (
   for (const [name, wf] of Object.entries(workflows)) {
     if (!triggersOf(workflows, name).some((t) => PULL_REQUEST.includes(t.event))) continue;
     for (const [id, job] of Object.entries(wf.jobs || {})) {
-      // A job of a callable workflow may hold them behind a boolean input that defaults to false: a pull request
-      // passes no inputs, so its run gets no environment and skips the steps that read a secret (desktop.yml's
-      // Developer ID, #1365). Every step that reads one, and the environment, must name that input.
-      const gate = Object.entries(wf.on?.workflow_call?.inputs || {})
-        .find(([input, spec]) => spec.type === 'boolean' && spec.default === false && String(job.environment || '').startsWith(`\${{ inputs.${input} && `))?.[0];
-      const held = gate
-        ? (job.steps || []).filter((st) => /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(st)) && !String(st.if || '').startsWith(`inputs.${gate} && `)).length > 0 ||
-          /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify({ ...job, steps: [] }))
-        : /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(job)) || job.environment;
+      const held = /\$\{\{[^}]*\bsecrets\./.test(JSON.stringify(job)) || job.environment;
       if (held) found.push(`${name} ${id}`);
     }
   }
@@ -348,8 +340,8 @@ test('every layer of both images is scanned for secrets before evidence, signing
   assert.ok([].concat(jobs.evidence.needs).includes('build'));
 });
 
-// A Mac runs only the desktop app's Tauri builds (ADR 137) and the iOS app with the Android app's shared data layer
-// (ADR 242), never the stopped native Mac app.
+// A Mac runs only the desktop app's Tauri builds and their signing (ADR 137) and the iOS app with the Android app's
+// shared data layer (ADR 242), never the stopped native Mac app.
 test("the Android release builds on GitHub's machines, and no workflow builds or tests the Mac app (ADR 031)", () => {
   assert.equal(workflow('android.yml').jobs.build['runs-on'], 'ubuntu-latest');
   const tests = workflow('tests.yml').jobs;
@@ -374,8 +366,9 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
   for (const name of fs.readdirSync(WORKFLOWS)) {
     if (name === 'ios.yml' || name === 'ios-release.yml') continue;
     const text = fs.readFileSync(path.join(WORKFLOWS, name), 'utf8');
-    assert.doesNotMatch(text, /make mac-|runs-on: macos|xcodebuild|swift (build|test)|working-directory: macos/, name);
-    if (name !== 'desktop.yml') assert.doesNotMatch(text, /\bmacos-(latest|\d)/, name);
+    assert.doesNotMatch(text, /make mac-|xcodebuild|swift (build|test)|working-directory: macos/, name);
+    // The desktop app's Mac builds, and the release job that signs them with the Developer ID (#2447).
+    if (name !== 'desktop.yml' && name !== 'desktop-release.yml') assert.doesNotMatch(text, /runs-on: macos|\bmacos-(latest|\d)/, name);
   }
 });
 

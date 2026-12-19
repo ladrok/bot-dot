@@ -101,9 +101,15 @@ release replaces the profiles of the old one by itself.
 
 The desktop app's Mac builds (the `.dmg` a person downloads and the `.app.tar.gz` the updater installs) are signed with
 a Developer ID Application certificate and notarized by Apple, so macOS opens them without the Gatekeeper warning
-(#1365). Only a release from `main` is signed: `.github/workflows/desktop-release.yml` calls `desktop.yml` with
-`sign`, and only its two Mac build jobs run in the protected `release` environment (main only). A pull request's build
-and a `desktop-v*` tag's release are signed ad hoc, as before, and their notes tell Mac users to choose Open Anyway.
+(#1365). `.github/workflows/desktop.yml` builds them signed ad hoc and holds no secret, for a pull request and a
+release alike; only a release from `main` signs them again, in the `mac-sign` job of
+`.github/workflows/desktop-release.yml`, which runs in the protected `release` environment (main only) itself (#2447).
+A pull request's build and a `desktop-v*` tag's release stay signed ad hoc, and the release's notes tell Mac users to
+choose Open Anyway.
+
+The signing is not in `desktop.yml`: a reusable workflow gets no secret, its own environment's included, unless its
+caller passes them, and `secrets: inherit` would hand the six builds the update key and every other repository secret
+too.
 
 The secrets, in the `release` environment:
 
@@ -113,12 +119,20 @@ The secrets, in the `release` environment:
 - `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY`: the iOS
   release's (above), reused for notarization; the team id also picks the certificate's identity.
 
-Without `MAC_DEVELOPER_ID_P12` the release builds the Mac app signed ad hoc and says so in its notes; with it but
-another of these missing, the build fails rather than ship a Mac app that is signed but not notarized. The build puts
-the certificate in a keychain of its own run, with a random password, and the key in a mode-0600 file, and deletes
-both at the end. Tauri signs the app with the hardened runtime and `Entitlements.plist`, has Apple notarize the `.app`
-and staples it; `desktop/lima.sh` signs the bundled `limactl` with the same identity first (Lima's release signs it
-ad hoc, which notarization refuses), and the build then notarizes and staples the `.dmg` and checks both with `spctl`.
+Without `MAC_DEVELOPER_ID_P12` the release publishes the ad hoc Mac builds, warns in its run and says so in its notes;
+with it but another of these missing, or with Apple refusing a submission, `mac-sign` fails and nothing is published,
+rather than ship a Mac app that is signed but not notarized. For each Mac build `mac-sign` puts the certificate in a
+keychain of its own run, with a random password, and the key in a mode-0600 file, and deletes both at the end. It takes
+the `.app` out of the build's `.app.tar.gz` and signs it inside out with the hardened runtime and a timestamp: each
+Mach-O file in the bundle with the entitlements it already has (the bundled `limactl` keeps Lima's virtualization one,
+`desktop/lima.sh`), then the app with `Entitlements.plist`. Apple notarizes the `.app` (`notarytool`, the App Store
+Connect key) and it is stapled; the `.dmg` is made again from Tauri's, with the signed `.app` in place of the old one,
+then signed, notarized and stapled; and the `.app.tar.gz` is made again from the stapled `.app`, so the update key in
+the `publish` job signs what is shipped. `spctl` checks both. The publish job takes these in place of the ad hoc ones.
+
+A release run shows it worked when each `mac-sign` job logs `Signing with "Developer ID Application: … (<team id>)" and
+notarizing.`, `notarytool: the .app is Accepted` and `notarytool: the .dmg is Accepted`, `The staple and validate
+action worked!` twice, and `spctl` says `source=Notarized Developer ID` for both.
 
 Making the certificate (the owner, once; only the Account Holder can make a Developer ID certificate):
 

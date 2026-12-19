@@ -61,7 +61,7 @@ test('the app reads the manifest the release workflow publishes, checked by a re
   const pub = Buffer.from(updater.pubkey, 'base64').toString('utf8');
   assert.match(pub, /^untrusted comment: minisign public key: [0-9A-F]{16}\n[A-Za-z0-9+/=]{56}\n?$/);
   assert.equal(updater.windows.installMode, 'passive');
-  // A pull request's Mac build is signed ad hoc; a release's takes the Developer ID from APPLE_SIGNING_IDENTITY (#1365).
+  // Every Mac build is signed ad hoc; a release on main signs it again with the Developer ID (#1365, #2447).
   assert.equal(config.bundle.macOS.signingIdentity, '-');
   assert.equal(config.bundle.macOS.hardenedRuntime, true, 'notarization needs the hardened runtime');
   const release = fs.readFileSync(path.join(WORKFLOWS, 'desktop-release.yml'), 'utf8');
@@ -103,10 +103,9 @@ test('a pull request that changes the app builds it; a release is nightly, by ha
   const workflows = readWorkflows(WORKFLOWS);
   const desktop = workflow('desktop.yml');
   assert.deepEqual(desktop.on.pull_request.paths, ['desktop/**', '.github/workflows/desktop.yml', '.github/workflows/desktop-release.yml']);
-  // Only the Developer ID step of a signed release's Mac builds reads a secret (#1365); a pull request has no inputs.
-  const secretSteps = desktop.jobs.build.steps.filter((st) => /secrets\./.test(JSON.stringify(st)));
-  assert.deepEqual(secretSteps.map((st) => st.name), ['Developer ID']);
-  assert.doesNotMatch(JSON.stringify({ ...desktop.jobs.build, steps: desktop.jobs.build.steps.filter((st) => !secretSteps.includes(st)) }), /secrets\./);
+  // No build holds a secret or an environment, a release's neither: the Developer ID is mac-sign's (#2447).
+  assert.doesNotMatch(fs.readFileSync(path.join(WORKFLOWS, 'desktop.yml'), 'utf8'), /\bsecrets\.|^\s+environment:/m);
+  assert.deepEqual(Object.keys(desktop.on.workflow_call.inputs), ['version']);
 
   const release = workflow('desktop-release.yml');
   assert.deepEqual(Object.keys(release.on).sort(), ['push', 'schedule', 'workflow_dispatch']);
@@ -116,12 +115,16 @@ test('a pull request that changes the app builds it; a release is nightly, by ha
   const jobs = release.jobs;
   assert.equal(jobs.build.uses, './.github/workflows/desktop.yml');
   assert.equal(jobs.build.if, "needs.plan.outputs.release == 'true'");
-  // The release environment, which holds the Developer ID, runs only for main: a tag's release is signed ad hoc.
-  assert.deepEqual(jobs.build.with, { version: '${{ needs.plan.outputs.version }}', sign: "${{ github.ref == 'refs/heads/main' }}" });
-  assert.deepEqual(jobs.publish.needs, ['plan', 'build']);
-  for (const [id, job] of Object.entries(jobs)) {
-    assert.equal(/secrets\./.test(JSON.stringify(job)), id === 'publish', id);
-  }
+  // The builds get no secret: no `secrets:`, least of all `secrets: inherit`, which would hand them the update key.
+  assert.deepEqual(jobs.build.with, { version: '${{ needs.plan.outputs.version }}' });
+  assert.equal(jobs.build.secrets, undefined);
+  assert.deepEqual(jobs.publish.needs, ['plan', 'build', 'mac-sign']);
+  // A tag's release skips mac-sign and still publishes; a failed mac-sign publishes nothing.
+  assert.equal(jobs.publish.if, "always() && needs.build.result == 'success' && (needs.mac-sign.result == 'success' || needs.mac-sign.result == 'skipped')");
+  const secretsOf = (job) => [...new Set([...JSON.stringify(job).matchAll(/secrets\.([A-Z_0-9]+)/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(Object.keys(jobs).filter((id) => secretsOf(jobs[id]).length), ['mac-sign', 'publish']);
+  assert.deepEqual(secretsOf(jobs.publish), ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD']);
+  assert.ok(!secretsOf(jobs['mac-sign']).some((name) => /TAURI|BOTDOT|KEYSTORE/.test(name)), 'mac-sign never holds the update or release keys');
   const plan = jobs.plan.steps.map((st) => st.run || '').join('\n');
   assert.match(plan, /refs\/heads\/main\) ;;/, 'a run on another branch releases nothing');
   assert.match(plan, /git merge-base --is-ancestor HEAD origin\/main/, 'a tag must be on main');
@@ -131,41 +134,74 @@ test('a pull request that changes the app builds it; a release is nightly, by ha
   assert.match(workflow('images.yml').jobs.plan.steps.map((st) => st.run || '').join('\n'), /':!desktop\/'/);
 });
 
-// The Mac app signed with the Developer ID and notarized (#1365, docs/release-signing.md): only a release on main, only
-// the Mac builds, and with no certificate the release still builds, signed ad hoc, as before.
+// The Mac app signed with the Developer ID and notarized (#1365, #2447, docs/release-signing.md): by desktop-release.yml's
+// mac-sign job, in the release environment, only on main and only the Mac builds; with no certificate the release still
+// goes out, signed ad hoc, as before.
 test('a release on main signs the Mac builds with the Developer ID and has Apple notarize the .app and the .dmg', () => {
-  const desktop = workflow('desktop.yml');
-  assert.deepEqual(desktop.on.workflow_call.inputs.sign, { type: 'boolean', default: false });
-  const build = desktop.jobs.build;
-  assert.equal(build.environment, "${{ inputs.sign && startsWith(matrix.name, 'mac-') && 'release' || '' }}");
-  const step = (name) => build.steps.find((st) => st.name === name);
+  const release = workflow('desktop-release.yml');
+  const job = release.jobs['mac-sign'];
+  assert.deepEqual(job.needs, ['plan', 'build']);
+  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  assert.equal(job.environment, 'release');
+  assert.equal(job['runs-on'], 'macos-latest');
+  assert.deepEqual(job.strategy.matrix.build, MAC_BUILDS);
+  const step = (name) => job.steps.find((st) => st.name === name);
+  const download = job.steps.find((st) => /download-artifact/.test(st.uses || ''));
+  assert.equal(download.with.name, 'desktop-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}', 'desktop.yml’s ad hoc build');
+
   const id = step('Developer ID');
-  assert.equal(id.if, "inputs.sign && runner.os == 'macOS'");
   assert.deepEqual(Object.values(id.env).sort(), [
     '${{ secrets.APPLE_TEAM_ID }}', '${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}', '${{ secrets.APP_STORE_CONNECT_KEY }}',
     '${{ secrets.APP_STORE_CONNECT_KEY_ID }}', '${{ secrets.MAC_DEVELOPER_ID_P12 }}', '${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}',
   ]);
-  assert.match(id.run, /^\s*if \[ -z "\$P12" \]; then [^\n]*exit 0; fi$/m, 'no certificate: signed ad hoc, as before');
+  assert.match(id.run, /^\s*if \[ -z "\$P12" \]; then echo "::warning::[^\n]*exit 0; fi$/m, 'no certificate: signed ad hoc, as before, and said so');
   assert.match(id.run, /security create-keychain -p "\$KEYCHAIN_PASSWORD" "\$KEYCHAIN"/, 'a keychain of this run only');
   assert.match(id.run, /Developer ID Application: \.\* \(\$TEAM_ID\)/, 'the team’s Developer ID Application identity');
   assert.match(id.run, /\(umask 077 && printf '%s\\n' "\$KEY" > "\$KEY_PATH"\)/, 'the .p8 in a mode-0600 file');
-  for (const name of ['APPLE_SIGNING_IDENTITY', 'APPLE_API_KEY', 'APPLE_API_ISSUER', 'APPLE_API_KEY_PATH']) {
-    assert.match(id.run, new RegExp(`echo "${name}=`), `Tauri's ${name}`);
-  }
-  assert.ok(build.steps.indexOf(id) < build.steps.indexOf(step('Build')), 'before the build');
-  const dmg = step('Notarize the .dmg');
-  assert.equal(dmg.if, "env.MAC_SIGNED == 'true'");
-  assert.match(dmg.run, /xcrun notarytool submit "\$DMG" [^\n]*--wait/);
-  assert.match(dmg.run, /xcrun stapler staple "\$DMG"/);
-  assert.match(dmg.run, /spctl --assess --type execute/);
-  assert.ok(build.steps.indexOf(step('Build')) < build.steps.indexOf(dmg) && build.steps.indexOf(dmg) < build.steps.indexOf(step('Collect')));
-  assert.match(step('Collect').run, /\[ "\$MAC_SIGNED" != true \] \|\| touch "\$OUT\/\$\{\{ matrix\.name \}\}\.signed"/, 'the publish job learns it');
+  assert.match(id.run, /echo "Signing with \\"\$IDENTITY\\" and notarizing\."/, 'what the run logs');
+  assert.match(id.run, /echo "signed=true" >> "\$GITHUB_OUTPUT"/);
+  assert.equal(job.outputs.signed, '${{ steps.developer-id.outputs.signed }}');
+
+  const sign = step('Sign and notarize');
+  assert.equal(sign.if, "env.MAC_SIGNED == 'true'");
+  const run = sign.run;
+  const at = (re) => { const m = re.exec(run); assert.ok(m, String(re)); return m.index; };
+  // Inside out: every other Mach-O file (Lima's limactl) keeping its entitlements, then the app with Entitlements.plist.
+  const inner = at(/codesign --force --options runtime --timestamp \$\{ENTITLEMENTS:\+--entitlements "\$ENTITLEMENTS"\} --sign "\$IDENTITY" "\$FILE"/);
+  const app = at(/codesign --force --options runtime --timestamp --entitlements desktop\/src-tauri\/Entitlements\.plist --sign "\$IDENTITY" "\$APP"/);
+  const appNotarized = at(/notarize "\$RUNNER_TEMP\/botdot\.zip" \.app/);
+  const appStapled = at(/xcrun stapler staple "\$APP"/);
+  const dmgMade = at(/hdiutil create -volname "\$VOLUME" -srcfolder "\$STAGE"/);
+  const dmgSigned = at(/codesign --force --timestamp --sign "\$IDENTITY" "\$DMG"/);
+  const dmgNotarized = at(/notarize "\$DMG" \.dmg/);
+  const dmgStapled = at(/xcrun stapler staple "\$DMG"/);
+  const tarball = at(/tar -czf "\$OUT\/botdot-\$VERSION-\$BUILD\.app\.tar\.gz" -C "\$WORK" botdot\.app/);
+  const order = [inner, app, appNotarized, appStapled, dmgMade, dmgSigned, dmgNotarized, dmgStapled, tarball];
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'signed inside out, stapled before the .dmg and the .app.tar.gz are made from it');
+  assert.match(run, /codesign --display --entitlements - --xml "\$FILE"/, 'each binary keeps its own entitlements');
+  assert.match(run, /xcrun notarytool submit "\$1" [^\n]*--wait [^\n]*--output-format json/);
+  assert.match(run, /if \[ "\$STATUS" != Accepted \]; then/, 'only Accepted passes');
+  assert.match(run, /echo "notarytool: the \$2 is \$\{STATUS:-not submitted\}"/, 'what the run logs');
+  assert.match(run, /spctl --assess --type execute/);
+  assert.match(run, /spctl --assess --type open --context context:primary-signature/);
+  assert.match(run, /touch "\$OUT\/\$BUILD\.signed"/, 'the publish job learns it');
   assert.equal(step('Forget the Developer ID').if, "always() && env.DEVELOPER_ID_KEYCHAIN != ''");
-  // Lima's limactl is signed ad hoc by its release: signed again with the Developer ID, keeping its entitlements, or
-  // Apple notarizes nothing (Tauri signs only its own binaries).
+  const upload = job.steps.find((st) => /upload-artifact/.test(st.uses || ''));
+  assert.equal(upload.with.name, 'signed-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}');
+
+  // publish takes the signed builds in place of the ad hoc ones, before the update key signs the .app.tar.gz.
+  const publish = release.jobs.publish.steps;
+  const take = publish.findIndex((st) => st.name === 'Take the signed Mac builds');
+  assert.equal(publish[take].if, "needs.mac-sign.outputs.signed == 'true'");
+  assert.match(publish[take].run, new RegExp(`for BUILD in ${MAC_BUILDS.join(' ')}; do`), 'every Mac build mac-sign signs');
+  assert.equal(publish[take - 1].with.pattern, 'signed-mac-*-${{ github.run_id }}-${{ github.run_attempt }}');
+  assert.ok(take < publish.findIndex((st) => st.name === 'Sign the updates'));
+  // The builds' pattern does not take the signed ones too.
+  assert.equal(publish.find((st) => st.with?.pattern?.startsWith('desktop-')).with.pattern, 'desktop-*-${{ github.run_id }}-${{ github.run_attempt }}');
+
+  // Lima's limactl stays as its release signed it in the build; mac-sign signs it again.
   const lima = fs.readFileSync(path.join(ROOT, 'desktop', 'lima.sh'), 'utf8');
-  assert.match(lima, /codesign --force --options runtime --timestamp \$\{ENTITLEMENTS:\+--entitlements "\$ENTITLEMENTS"\} --sign "\$APPLE_SIGNING_IDENTITY" lima\/bin\/limactl/);
-  assert.match(lima, /case "\$\{APPLE_SIGNING_IDENTITY:--\}" in\n\s*-\) ;;/, 'an ad hoc build keeps Lima’s signature');
+  assert.doesNotMatch(lima, /codesign/);
   // The app's entitlements under the hardened runtime: the microphone, and no exception (WKWebView needs none).
   const entitlements = fs.readFileSync(path.join(ROOT, 'desktop', 'src-tauri', 'Entitlements.plist'), 'utf8');
   assert.deepEqual([...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]), ['com.apple.security.device.audio-input']);

@@ -83,6 +83,9 @@ struct NeedsYouView: View {
             }
         }
         .onDisappear { model?.stop(); model = nil }
+        // Out of the app switcher's preview, as Android's Secure: the screen of its own always, Home's page only while a
+        // card that takes or shows a secret stands there (each card holds it itself, NeedsCardView).
+        .keepsSecrets(!inHome)
         .onChange(of: model?.state?.leave) { _, leave in if leave == true, !inHome { dismiss() } }
         .onChange(of: phase) { _, now in if now == .active { Task { await model?.back() } } }
         .task(id: model?.state?.noticeId) {
@@ -152,6 +155,9 @@ struct NeedsCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
         .opacity(card.done ? 0.4 : 1)
+        // A password typed or a secret shown here: out of the app switcher's preview while it stands (#2462), on Needs
+        // you, Home's page and in a chat alike.
+        .keepsSecrets(card.secret)
     }
 }
 
@@ -193,7 +199,7 @@ struct NeedsBlockView: View {
         case .secret:
             HStack(spacing: 8) {
                 Text(block.label).font(.caption).foregroundStyle(.secondary)
-                Text(block.text).font(.subheadline.monospaced())
+                Text(block.text).font(.subheadline.monospaced()).privacySensitive()
             }
         }
     }
@@ -254,7 +260,7 @@ struct UnlockForm: View {
     var body: some View {
         // Kept by the model until it unlocks: a wrong master password stays typed.
         let master = Binding(get: { model.typed[key]?.master ?? "" }, set: { model.typed[key, default: .init()].master = $0 })
-        SecureField(form.label, text: master).textContentType(.password).textFieldStyle(.roundedBorder)
+        SecureField(form.label, text: master).textContentType(.password).textFieldStyle(.roundedBorder).privacySensitive()
         HStack {
             Spacer()
             Button(form.button) {
@@ -323,15 +329,15 @@ struct LoginForm: View {
             TextEditor(text: secret).font(.footnote.monospaced()).frame(minHeight: 72)
                 .overlay(alignment: .topLeading) { if secret.wrappedValue.isEmpty { Text(form.secret).foregroundStyle(.tertiary).padding(6).allowsHitTesting(false) } }
                 .background(.quaternary, in: .rect(cornerRadius: 8))
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .textInputAutocapitalization(.never).autocorrectionDisabled().privacySensitive()
             Button(tr("Pick its file")) { picking = true }.buttonStyle(.borderless)
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { picked in read(picked, into: secret) }
             if let fileError { Text(fileError).font(.subheadline).foregroundStyle(.red) }
         } else {
-            SecureField(form.secret, text: secret).textContentType(.password).textFieldStyle(.roundedBorder)
+            SecureField(form.secret, text: secret).textContentType(.password).textFieldStyle(.roundedBorder).privacySensitive()
         }
         if let label = form.master {
-            SecureField(label, text: master).textContentType(.password).textFieldStyle(.roundedBorder)
+            SecureField(label, text: master).textContentType(.password).textFieldStyle(.roundedBorder).privacySensitive()
         }
         HStack(spacing: 8) {
             Spacer()

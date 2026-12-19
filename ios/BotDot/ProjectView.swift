@@ -257,8 +257,22 @@ struct ProjectPage: View {
     /// A file of the project's folder from the Overview, or the folder (nil).
     private func file(_ c: Company, _ path: String?) {
         guard let folder = c.folder?.name else { return }
+        file(folder, path)
+    }
+
+    private func file(_ folder: String, _ path: String?) {
         overview = false
         files = FilesPlace(owner: ProjectFiles.shared.owner(folder: folder), name: folder, path: path.map { ProjectFiles.shared.folderOf(path: $0) } ?? "", file: path ?? "")
+    }
+
+    /// What a to-do's result opens (ADR 286): a file in Files over the project's folder, a run in the chat of the bot that made it, at the run.
+    private func result(_ o: ProjectTodo.Opens) {
+        switch onEnum(of: o) {
+        case .file(let f): file(f.folder, f.path)
+        case .run(let r):
+            home.jump.hit = r.hit
+            chat = ChatRoute(botId: r.bot, name: model.state?.bots.first { $0.id == r.bot }?.name ?? "")
+        }
     }
 
     @ToolbarContentBuilder
@@ -476,7 +490,7 @@ struct ProjectPage: View {
 
     /// The To-do (#692): the items and the week's plan; what waits for the owner is in Needs you (#1833).
     private func todoPanel(_ todo: ProjectTodo.Panel, _ s: ProjectState, canvas: Bool = false) -> some View {
-        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model, canvas: canvas)
+        TodoPanelView(panel: todo, adding: s.adding, figure: figure, model: model, canvas: canvas, folder: s.project?.folder?.name, onResult: result)
             .listRowSeparator(.hidden)
     }
 

@@ -4,7 +4,7 @@ How the iOS app ([ADR 242](../adr/242-the-ios-app-is-native-swiftui-on-the-andro
 
 | File | What |
 | --- | --- |
-| [listing-en.md](listing-en.md), [listing-pl.md](listing-pl.md) | The App Store listing texts, English and Polish |
+| [listing-en.md](listing-en.md), `listing-<lang>.md` | The App Store listing texts: English, and one translation for each language the app speaks (step 7) |
 | [connect-answers.md](connect-answers.md) | The answers for App Store Connect: App Privacy, age rating, App Review Information, export compliance, the EU trader status |
 
 The privacy policy and the account deletion page are the site's: `https://botdot.app/privacy` and `https://botdot.app/account-deletion`.
@@ -25,7 +25,26 @@ The upload workflow, its script, the export compliance key and the key's section
 4. **Create the app.** App Store Connect → Apps → + → New App: iOS, name `botdot`, primary language English (U.S.), bundle id `app.botdot`, SKU `botdot-ios`, full access.
 5. **First build.** Run the iOS release workflow (step "Upload" above). After Apple's processing (10 to 30 minutes) it shows under TestFlight → iOS builds.
 6. **Internal testers.** TestFlight → Internal Testing → + → a group "Team", automatic distribution on, add yourself. Install TestFlight on the iPhone and accept the invite. Every later upload reaches the group by itself.
-7. **Store listing.** App Store → the version → paste [listing-en.md](listing-en.md); add the Polish localisation with [listing-pl.md](listing-pl.md). Category: Productivity (secondary: Business). Screenshots: the eight of [screenshots/iphone/](screenshots/iphone/) for the 6.9-inch iPhone (1320 × 2868) and the seven of [screenshots/ipad/](screenshots/ipad/) for the 13-inch iPad (2064 × 2752), in their order; **the owner approves them before they are uploaded**. `make ios-store-screenshots` makes them again on a Mac (`scripts/ios-store-screenshots.sh`): the Play screenshots' made-up data (`docs/google-play/screenshots/scene.cjs`, a botdot on 127.0.0.1 for the run, no sign-in) drawn by the app's own screens in simulators made for the run and deleted after it, dark, in U.S. English, the status bar at 9:41 with full battery.
+7. **Store listing.** App Store → the version → paste [listing-en.md](listing-en.md); add a localisation for each other listing (App Information → Localizable Information → +, then the version's page in that language). Category: Productivity (secondary: Business). Screenshots: the eight of [screenshots/iphone/](screenshots/iphone/) for the 6.9-inch iPhone (1320 × 2868) and the seven of [screenshots/ipad/](screenshots/ipad/) for the 13-inch iPad (2064 × 2752), in their order; **the owner approves them before they are uploaded**. `make ios-store-screenshots` makes them again on a Mac (`scripts/ios-store-screenshots.sh`): the Play screenshots' made-up data (`docs/google-play/screenshots/scene.cjs`, a botdot on 127.0.0.1 for the run, no sign-in) drawn by the app's own screens in simulators made for the run and deleted after it, dark, in U.S. English, the status bar at 9:41 with full battery.
+
+   Each file and the App Store Connect locale it goes in:
+
+   | File | Locale |
+   | --- | --- |
+   | [listing-en.md](listing-en.md) | `en-US` (primary) |
+   | [listing-de.md](listing-de.md) | `de-DE` |
+   | [listing-es.md](listing-es.md) | `es-ES` |
+   | [listing-fr.md](listing-fr.md) | `fr-FR` |
+   | [listing-id.md](listing-id.md) | `id` |
+   | [listing-it.md](listing-it.md) | `it` |
+   | [listing-ja.md](listing-ja.md) | `ja` |
+   | [listing-ko.md](listing-ko.md) | `ko` |
+   | [listing-nl.md](listing-nl.md) | `nl-NL` |
+   | [listing-pl.md](listing-pl.md) | `pl` |
+   | [listing-pt-BR.md](listing-pt-BR.md) | `pt-BR` |
+   | [listing-ru.md](listing-ru.md) | `ru` |
+   | [listing-tr.md](listing-tr.md) | `tr` |
+   | [listing-zh-Hans.md](listing-zh-Hans.md) | `zh-Hans` |
 8. **App Privacy, age rating, trader status.** As [connect-answers.md](connect-answers.md) says. The EU trader / non-trader declaration (Digital Services Act) is the owner's own: App Store Connect asks it once per account under Business.
 9. **App Review Information.** The demo server and its demo code, and the notes in [connect-answers.md](connect-answers.md#app-review-information). The owner types the demo code into App Store Connect himself; it is not kept in this repository or in botdot's Vault.
 10. **Submit for review.** Add the build to the version, Add for Review, Submit. A first review takes one to three days. Release: manual, so the owner picks the moment.
@@ -42,7 +61,7 @@ Apple's reviewers get the same review demo as Google's ([ADR 216](../adr/216-man
 | 4.2 Minimum functionality | A native SwiftUI app with chats, Needs you, the Board, files, a share extension and notifications, not a web view |
 | 5.1.1(i) Privacy policy | `https://botdot.app/privacy` in App Store Connect (App Privacy → Privacy Policy URL), and inside the app: "Privacy policy" under the address screen, before any sign-in, and as the last row of Settings, both in Safari (`Legal.privacyPolicy` in `ios/BotDot/Screens.swift`) |
 | 5.1.1(v) Account deletion | Home's ⋯ menu → Delete account, on a managed account; a self-hosted owner deletes in the admin page |
-| 5.1.2(i) Data sent to third-party AI | The full-screen notice before anything goes to the bots (AiNoticeView), in the app and in the share extension |
+| 5.1.2(i) Data sent to third-party AI | The full-screen notice before anything goes to the bots (AiNoticeView), in the app and in the share extension: what is sent to the bots goes to Anthropic, and what the owner says in a voice conversation goes to ElevenLabs |
 | 3.1.1 In-app purchase | No purchase in the app and no link or call to action to one. **Kept:** Settings → Subscription opens a managed account's billing page in Safari (ADR 234), shown only on a managed machine. The owner chose to keep it (2026-11-16). Review may reject such a link outside the US; then the row is hidden in the iOS app |
 | 4.8 Login services | No third-party or social login: sign-in is a passkey (or the demo code) on the user's own botdot |
 

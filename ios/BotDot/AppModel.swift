@@ -43,7 +43,7 @@ final class AppModel {
     /// What the sign-in says without it being wrong: that the account was deleted.
     var notice: String?
     private(set) var busy = false
-    /// The notice that what is sent goes to Anthropic was accepted on this phone (AiNotice): until it is, the
+    /// The notice that what is sent goes to Anthropic (and a voice conversation to ElevenLabs) was accepted on this phone (AiNotice): until it is, the
     /// signed-in screen is the notice.
     private(set) var noticeSeen = false
 

@@ -398,7 +398,7 @@
   "Maximum": "Máximo",
   "Your account is being deleted.": "Sua conta está sendo excluída.",
   "Your account is deleted.": "Sua conta foi excluída.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "Seus bots funcionam com o Claude, da Anthropic. O que você envia a eles vai para a Anthropic.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "Seus bots funcionam com o Claude, da Anthropic. O que você envia a eles vai para a Anthropic. Em uma conversa por voz, o que você diz vai para a ElevenLabs.",
   "Continue": "Continuar",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "Sem conexão com o botdot. Verifique a conexão, ou o Tailscale se você o usa. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "Não foi possível saber se sua conta foi excluída. Abra o botdot de novo: se ele pedir para entrar, ela foi.",

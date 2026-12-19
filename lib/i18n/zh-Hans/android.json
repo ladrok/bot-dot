@@ -382,7 +382,7 @@
   "Maximum": "最大值",
   "Your account is being deleted.": "你的账号正在删除中。",
   "Your account is deleted.": "你的账号已删除。",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "你的机器人运行在 Anthropic 的 Claude 上。你发给它们的内容会发送给 Anthropic。",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "你的机器人运行在 Anthropic 的 Claude 上。你发给它们的内容会发送给 Anthropic。在语音对话中，你说的话会发送给 ElevenLabs。",
   "Continue": "继续",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "无法连接 botdot。请检查网络连接，如果你在用 Tailscale，也检查一下它。（{why}）",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "无法确定你的账号是否已删除。请重新打开 botdot：如果要求你登录，就说明已删除。",

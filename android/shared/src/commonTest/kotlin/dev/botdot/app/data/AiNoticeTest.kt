@@ -25,7 +25,7 @@ class AiNoticeTest {
         settings.setAiNoticeSeen()
         assertFalse(AiNotice.asks(settings))
         assertFalse(AiNotice.asks(settings), "and stays accepted")
-        assertEquals("Your bots run on Claude by Anthropic. What you send them goes to Anthropic.", AiNotice.text)
+        assertEquals("Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.", AiNotice.text)
         assertEquals("Continue", AiNotice.go)
     }
 }

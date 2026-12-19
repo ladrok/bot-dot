@@ -1,6 +1,6 @@
 // The notes of a desktop release (desktop-release.yml): how to open each system's download. The Mac's Open Anyway is
-// said only when its builds are not signed with the Developer ID (#1365): desktop.yml leaves `<build>.signed` beside
-// the builds of each Mac it signed and Apple notarized.
+// said only when its builds are not signed with the Developer ID (#1365): desktop-release.yml's mac-sign job leaves
+// `<build>.signed` beside the builds of each Mac it signed and Apple notarized (#2447).
 //
 // Run by desktop-release.yml in the folder of the builds:
 //   node desktop/notes.js <commit>

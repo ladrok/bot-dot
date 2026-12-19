@@ -382,7 +382,7 @@
   "Maximum": "최댓값",
   "Your account is being deleted.": "계정을 삭제하고 있어요.",
   "Your account is deleted.": "계정이 삭제됐어요.",
-  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic.": "봇은 Anthropic의 Claude로 실행돼요. 봇에게 보내는 내용은 Anthropic으로 전송돼요.",
+  "Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.": "봇은 Anthropic의 Claude로 실행돼요. 봇에게 보내는 내용은 Anthropic으로 전송돼요. 음성 대화에서 말한 내용은 ElevenLabs로 전송돼요.",
   "Continue": "계속",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdot에 연결할 수 없어요. 연결을 확인하세요. Tailscale을 쓴다면 그것도요. ({why})",
   "Couldn't tell whether your account was deleted. Open botdot again: if it asks you to sign in, it was.": "계정이 삭제됐는지 확인하지 못했어요. botdot을 다시 열어 보세요. 로그인하라고 하면 삭제된 거예요.",

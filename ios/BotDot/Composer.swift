@@ -21,6 +21,8 @@ protocol MessageBox: AnyObject, Observable {
     func edited()
     /// Left with [typed] not sent: kept for when the chat opens again (#1068).
     func leave(_ typed: String)
+    /// As leave, for the draft [draftKey] names: the one the box showed, where one chat has several.
+    func leave(_ typed: String, draftKey: String)
     /// What was typed and not sent when the chat was last left, once.
     func takeUnsent() -> String
     func drop(_ file: Attachment)
@@ -44,6 +46,9 @@ protocol MessageBox: AnyObject, Observable {
     var pointsAtWork: Bool { get }
     /// The chat's voice conversation (ADR 328): nil where a chat has none.
     var voice: VoiceCallModel? { get }
+    /// Names the draft the box shows, where one chat has several (the Chief's conversations, ChiefState.draftKey): when
+    /// it changes, what was typed stays with the draft before and the box takes the new one's. "" where a chat has one.
+    var draftKey: String { get }
 }
 
 extension MessageBox {
@@ -51,6 +56,8 @@ extension MessageBox {
     func unpoint() {}
     var pointsAtWork: Bool { false }
     var voice: VoiceCallModel? { nil }
+    var draftKey: String { "" }
+    func leave(_ typed: String, draftKey: String) { leave(typed) }
     var mentions: MentionBox? { nil }
     var quoted: (text: String, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
@@ -108,6 +115,8 @@ struct Composer<Box: MessageBox>: View {
     /// Where the cursor is: the "@" suggestions are for the word before it.
     @State private var selection: TextSelection?
     @State private var restored: String?
+    /// The draft the box shows (MessageBox.draftKey), from when it took its words: what is typed is left with it.
+    @State private var shownKey: String?
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
     @State private var picking = false
@@ -189,10 +198,12 @@ struct Composer<Box: MessageBox>: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { Task { await importFile(url) } } }
         }
-        .task { take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
+        .task { shownKey = box.draftKey; take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
         // The pencil on a board's tile opened this chat: the box takes the focus.
         .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
-        .onDisappear { box.leave(typed) }
+        .onDisappear { box.leave(typed, draftKey: shownKey ?? box.draftKey) }
+        // Another of the Chief's conversations: what is typed is kept with the one it was typed in (#2449).
+        .onChange(of: box.draftKey) { _, now in switchDraft(to: now) }
         // The phone lets no app in the background listen, and a voice with nobody listening would be a mistake.
         .onChange(of: scenePhase) { _, phase in if phase == .background { box.voice?.hangUp() } }
         .alert(tr("Allow the microphone to talk to botdot."), isPresented: refused) {
@@ -353,6 +364,17 @@ struct Composer<Box: MessageBox>: View {
         Task { _ = await box.send(text) } // a failed one comes back through `back`
     }
 
+    /// The box shows another draft: what is typed is left with the one before, and the new one's failed and unsent words come in.
+    private func switchDraft(to now: String) {
+        guard let before = shownKey, before != now else { return } // not shown yet: its first .task takes the draft
+        box.leave(typed, draftKey: before)
+        shownKey = now
+        restored = ""
+        typed = ""
+        take()
+        unsent()
+    }
+
     /// What was typed and not sent when the chat was last left comes back once, in front of what is in the box.
     private func unsent() {
         let left = box.takeUnsent()
@@ -364,6 +386,8 @@ struct Composer<Box: MessageBox>: View {
 
     /// A failed message waits: into the box, in front of what was typed since.
     private func take() {
+        // Until the box has switched to the draft open now, its failed message is that draft's, not the one typed in.
+        guard (shownKey ?? box.draftKey) == box.draftKey else { return }
         if let back = box.takeFailed(typed: typed) { restored = back; typed = back }
     }
 

@@ -96,7 +96,10 @@ final class ChiefModel: MessageBox {
     func edited() { desk.edited() }
     func drop(_ file: Attachment) { desk.drop(file: file) }
     func attachFailed(_ name: String) { desk.attachFailed(name: name) }
+    /// The conversation's draft the box shows (ChiefState.draftKey): each conversation keeps its own words, files and failed message.
+    var draftKey: String { state?.draftKey ?? desk.state.value.draftKey }
     func leave(_ typed: String) { desk.leave(typed: typed) }
+    func leave(_ typed: String, draftKey: String) { desk.leave(typed: typed, draftKey: draftKey) }
     func takeUnsent() -> String { desk.takeUnsent() }
     func stopFromBox() { desk.stopReply() }
 

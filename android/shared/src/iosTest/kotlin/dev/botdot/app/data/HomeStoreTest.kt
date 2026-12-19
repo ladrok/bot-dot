@@ -41,6 +41,22 @@ class HomeStoreTest {
         assertFalse(home(bots, setOf("")).foldedWorks(""), "Cy rests")
     }
 
+    @Test fun theChiefsDraftsAreThisAccountsOnePerConversation() {
+        var kept: String? = "first"
+        val session = Session(object : Session.Keep {
+            override fun read(server: String) = kept
+            override fun write(server: String, token: String?) { kept = token }
+        })
+        val home = HomeStore(Api("https://127.0.0.1:9", session))
+        home.chief("c1").leave("Half a plan")
+        assertEquals("", home.chief("c2").takeUnsent(), "another conversation's box")
+        assertEquals("Half a plan", home.chief("c1").takeUnsent(), "its chat opened again (#2449)")
+        home.chief("c1").leave("Still mine")
+        assertEquals("", HomeStore(Api("https://127.0.0.1:8", session)).chief("c1").takeUnsent(), "another botdot's Home")
+        session.answered("https://127.0.0.1:9", true, "first", 200, listOf("botdot_session=second")) { "" } // signed in again, maybe someone else
+        assertEquals("", home.chief("c1").takeUnsent(), "nothing of the account before")
+    }
+
     @Test fun theFoldIsKeptOnThePhone() = runTest {
         val dir = Path(SystemTemporaryDirectory, "home-store-" + newMessageKey()).toString()
         SystemFileSystem.createDirectories(Path(dir))

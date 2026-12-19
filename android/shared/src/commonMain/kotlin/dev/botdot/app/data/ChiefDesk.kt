@@ -185,6 +185,11 @@ data class ChiefState(
     val back: FailedSend?,
     val files: List<Attachment>,
     val uploading: Boolean,
+    /**
+     * Names the draft the message box shows ([ChiefPicked.key]): another when another conversation opens, the same when
+     * the first message gives a new one its id. The box leaves what was typed with the draft it was typed in ([ChiefDesk.leave]).
+     */
+    val draftKey: String,
     val notice: String?,
     val noticeCount: Int,
     /** The Chief's name (ChiefName): the chat's title. */
@@ -212,6 +217,17 @@ data class ChiefState(
 )
 
 /**
+ * What the Chief's message box keeps for one conversation beside its words and its outbox ([ChiefDrafts]): the files
+ * picked for its next message. [key] names it for the box ([ChiefState.draftKey]).
+ */
+class ChiefPicked internal constructor() {
+    val key = messageKey()
+    internal var files: List<Attachment> = emptyList()
+    // Files on their way up for this conversation's next message.
+    internal var uploads = 0
+}
+
+/**
  * The Chief of Staff's chat, kept while it is on screen, for both phones (ADR 242): its latest conversation (or a new
  * one, made by the first message), older messages as it is scrolled up, what the Chief is doing while it replies and
  * the reply as it is written, what waits, 👍 and 👎 under its unasked messages. It follows the live feed's [events]
@@ -233,13 +249,23 @@ class ChiefDesk(
      * ([start] to [stop]): one that failed to load and shows Try again keeps its new replies, as on Android (#2296).
      */
     private val reading: ReadReport? = null,
+    /**
+     * This account's drafts, one per conversation (#2449), as Android keeps them (ChiefDrafts, its BotDotApp): the words
+     * left unsent, the files picked, a failed message and its key stay with the conversation they were for.
+     */
+    private val drafts: ChiefDrafts<ChiefPicked> = ChiefDrafts({ api }) { ChiefPicked() },
 ) {
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
     // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
     private val pagesGeneration = store.chatPages.generation
     private val kept = (startChat ?: store.chief.value.value?.chats?.firstOrNull()?.id)?.let { store.chatPages.chief(api.baseUrl, it) }
-    private var chatId: String? = kept?.id ?: startChat
+    // The conversation's draft: its id, its outbox, its files. A new chat's has no id until its first message made it.
+    private var chatDraft = drafts.forChat(kept?.id ?: startChat)
+        set(v) { field = v; shown[v.input.key] = v }
+    private val chatId: String? get() = chatDraft.chatId
+    // The drafts this chat has shown, by [ChiefState.draftKey]: the box leaves its words with the one they were typed in.
+    private val shown = hashMapOf(chatDraft.input.key to chatDraft)
     // Opening on the latest conversation, until one is picked or a new one asked for ([open]).
     private var pickLatest = startChat == null && kept == null
     // One key per card while it is shown: a second tap on the same answer is taken once.
@@ -254,13 +280,13 @@ class ChiefDesk(
     private var loadingOlder = false
     private var activity: String? = null
     private var draft = ""
-    private var files: List<Attachment> = emptyList()
-    private var uploading = false
+    private var files: List<Attachment>
+        get() = chatDraft.input.files
+        set(v) { chatDraft.input.files = v }
     private var notice: String? = null
     private var noticeCount = 0
     private val taking = HashSet<String>()
-    /** One for all the Chief's chats: they share the message box. */
-    private val outbox = Outbox.of("chief")
+    private val outbox get() = chatDraft.outbox
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
     private val jobs = mutableListOf<Job>()
@@ -352,7 +378,7 @@ class ChiefDesk(
             // Its list unread: not a botdot without conversations. Nothing is drawn as new, so a message can't start one.
             if (chats == null) { failed = store.chief.error.value ?: tr("Couldn't load"); publish(); return }
             // A first message may have made a conversation meanwhile: that one stays.
-            if (chatId == null) chatId = chats.chats.firstOrNull()?.id
+            if (chatId == null) chatDraft = drafts.forChat(chats.chats.firstOrNull()?.id)
             pickLatest = false
         }
         val id = chatId ?: run { loaded = true; failed = null; publish(); return }
@@ -369,7 +395,7 @@ class ChiefDesk(
     fun open(id: String?) {
         pickLatest = false
         if (id == chatId && chat != null) return
-        chatId = id
+        chatDraft = drafts.forChat(id)
         chat = id?.let { store.chatPages.chief(api.baseUrl, it) } // what it last had, until botdot's page comes (#2067)
         confirmed = false
         loaded = id == null || chat != null
@@ -565,19 +591,25 @@ class ChiefDesk(
     @Throws(Exception::class)
     suspend fun sendView(text: String, key: String): Boolean = sendKeyed(text, key)
 
-    private suspend fun sendKeyed(text: String, key: String): Boolean {
-        val known = ownWords(chat).mapTo(HashSet()) { it.id }
-        val went = outbox.send(text, emptyList(), box = false, key = key, once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
-            publish()
-            val id = chatId ?: try {
-                api.newChiefChat().id.also { chatId = it; outbox.sentIn(it) }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-            api.sendToChief(id, text, emptyList(), k)?.takeIf { it.id == chatId }?.let { now ->
-                withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
-            }
+    private suspend fun sendKeyed(text: String, key: String): Boolean = post(chatDraft, text, emptyList(), box = false, key = key)
+
+    /**
+     * [text] and [attachments] sent from the draft [from], as Android's ChiefChatModel.send: it goes on to that
+     * conversation (a new one made first) even when another opens meanwhile, and what fails comes back in that draft.
+     */
+    private suspend fun post(
+        from: ChiefDrafts<ChiefPicked>.Draft, text: String, attachments: List<Attachment>, box: Boolean, key: String?,
+        card: CardEdit.Target? = null, unsaid: String? = null,
+    ): Boolean {
+        val known = ownWords(chat?.takeIf { it.id == from.chatId }).mapTo(HashSet()) { it.id }
+        val went = from.outbox.send(text, attachments, box = box, key = key, once = takesOnce(store.version.value.value?.features), chat = from.chatId, known = known, context = card) { k ->
+            publish() // the message on its way is drawn at once
+            // The answer is the chat: the message is in it at once, or in its list while it waits for the reply to end.
+            val now = from.deliver(text, attachments, k, card, unsaid) { publish() }
+            if (now != null && chatDraft === from) withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
         }
         publish()
-        if (chat == null) load() else refresh()
+        if (chatDraft === from) { if (chat == null) load() else refresh() }
         return went
     }
 
@@ -684,20 +716,7 @@ class ChiefDesk(
         // Out of the box with the message, as Android's box takes them (BotChat.send).
         val attachments = files
         files = emptyList()
-        val known = ownWords(chat).mapTo(HashSet()) { it.id }
-        val went = outbox.send(text, attachments, box = true, once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
-            publish() // the message on its way is drawn at once
-            val id = chatId ?: try {
-                api.newChiefChat().id.also { chatId = it; outbox.sentIn(it) }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-            // The answer is the chat: the message is in it at once, or in its list while it waits for the reply to end.
-            api.sendToChief(id, text, attachments, k, card)?.takeIf { it.id == chatId }?.let { now ->
-                withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
-            }
-        }
-        publish()
-        if (chat == null) load() else refresh()
-        return went
+        return post(chatDraft, text, attachments, box = true, key = null, card = card)
     }
 
     /**
@@ -706,20 +725,10 @@ class ChiefDesk(
      * voice had not said when the owner's words cut it off, which botdot tells the Chief (docs/api.md, `unsaid`).
      */
     suspend fun sendSpoken(text: String, unsaid: String = ""): String? {
-        outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
-        val known = ownWords(chat).mapTo(HashSet()) { it.id }
-        val went = outbox.send(text, emptyList(), box = false, key = newMessageKey(), once = takesOnce(store.version.value.value?.features), chat = chatId, known = known) { k ->
-            publish()
-            val id = chatId ?: try {
-                api.newChiefChat().id.also { chatId = it; outbox.sentIn(it) }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { throw notSent(e) }
-            api.sendToChief(id, text, emptyList(), k, voice = true, unsaid = unsaid)?.takeIf { it.id == chatId }?.let { now ->
-                withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
-            }
-        }
-        publish()
-        if (chat == null) load() else refresh()
-        return if (went) null else outbox.note ?: tr("Not sent.")
+        val from = chatDraft
+        from.outbox.untilFree() // a message still on its way (typed or spoken) is not refused for this one
+        val went = post(from, text, emptyList(), box = false, key = newMessageKey(), unsaid = unsaid)
+        return if (went) null else from.outbox.note ?: tr("Not sent.")
     }
 
     /** The box took the failed message back: its text is returned, its files are picked again. */
@@ -730,11 +739,17 @@ class ChiefDesk(
         return back.text
     }
 
-    /** The chat was left with [typed] in the box, not sent (#1068): it is kept for when the chat opens again. */
-    fun leave(typed: String) = outbox.leave(typed)
+    /** The chat was left with [typed] in the box, not sent (#1068): it is kept for when the conversation opens again. */
+    fun leave(typed: String) = chatDraft.outbox.leave(typed)
 
-    /** What was typed and not sent when the chat was last left, once; "" for none. */
-    fun takeUnsent(): String = outbox.takeUnsent()
+    /**
+     * As [leave], for the draft the box showed ([ChiefState.draftKey] when it took its words): another conversation may
+     * be open by the time the box is left or takes the next one's draft.
+     */
+    fun leave(typed: String, draftKey: String) { shown[draftKey]?.outbox?.leave(typed) }
+
+    /** What was typed and not sent when the conversation open now was last left, once; "" for none. */
+    fun takeUnsent(): String = chatDraft.outbox.takeUnsent()
 
     /** The owner edited the message: the line goes. */
     fun edited() { outbox.edited(); publish() }
@@ -742,16 +757,18 @@ class ChiefDesk(
     /** A picked file (Photos, Files): uploaded for the next message; what failed says so. */
     @Throws(Exception::class)
     suspend fun attach(file: OutgoingFile) {
-        uploading = true
+        val into = chatDraft // the conversation it was picked in, also when another opens while it uploads
+        into.input.uploads++
         publish()
         try {
-            pick(api.upload(file, "chief"))
+            // To the account it was picked in: a sign-in again meanwhile never uploads it to the next one.
+            into.input.files += (drafts.connected() ?: throw ApiException(NOT_CONNECTED)).upload(file, "chief")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             say("${file.name}: ${e.message ?: tr("Couldn't upload")}")
         } finally {
-            uploading = false
+            into.input.uploads--
             publish()
         }
     }
@@ -769,6 +786,7 @@ class ChiefDesk(
     fun takeBack(q: Queued) {
         val id = chatId ?: return
         if (!taking.add(q.id)) return
+        val outbox = outbox // its words come back in this conversation's box
         scope.launch {
             if (outbox.takeBack { api.takeBackFromChief(id, q.id) }) chat?.takeIf { it.id == id }?.let { c -> chat = c.copy(queuedValue = without(c.queuedValue, q.id)) }
             taking.remove(q.id)
@@ -781,6 +799,7 @@ class ChiefDesk(
     fun steer(q: Queued) {
         val id = chatId ?: return
         if (!taking.add(q.id)) return
+        val outbox = outbox
         scope.launch {
             try {
                 api.steerChief(id, q.id)
@@ -927,7 +946,8 @@ class ChiefDesk(
         val features = store.version.value.value?.features
         val messages = c?.messages.orEmpty()
         val last = messages.lastIndex
-        val sent = outbox.sent?.takeIf { it.chat == chatId }?.unlessIn(ownWords(c))
+        // While the latest conversation is not picked yet, the new chat's message on its way is not this one's (Android's `sent`).
+        val sent = outbox.sent?.takeIf { !pickLatest && it.chat == chatId }?.unlessIn(ownWords(c))
         val line = OpeningLine.chiefLine(store.lines.lines.value["chief:${chatId.orEmpty()}"], activity, busy)
         // The questions' card and the quick answers: under the newest message, past the project updates after it, a
         // finished reply of the Chief's, until it is answered (ADR 300). A mail draft's card has its own buttons in their place.
@@ -970,7 +990,8 @@ class ChiefDesk(
             note = outbox.note,
             back = outbox.back,
             files = files,
-            uploading = uploading,
+            uploading = chatDraft.input.uploads > 0,
+            draftKey = chatDraft.input.key,
             notice = notice,
             noticeCount = noticeCount,
             name = store.chiefName.value,

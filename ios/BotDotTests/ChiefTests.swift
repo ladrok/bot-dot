@@ -31,6 +31,24 @@ final class ChiefTests: XCTestCase {
                                                 PreparedButton(answer: "no", label: "Not now", primary: false)])
     }
 
+    /// Each of the Chief's conversations keeps its own draft (#2449), as on Android: what the box was left with in one
+    /// comes back there and not in another, also in the Chief's chat opened again; another botdot's Home has none of it.
+    func testEachConversationKeepsItsOwnDraft() {
+        let home = HomeStore(api: unreachableApi())
+        let chief = ChiefModel(home: home, chatId: "c1")
+        let first = chief.draftKey // the box shows c1
+        chief.open("c2")
+        XCTAssertNotEqual(chief.draftKey, first)
+        chief.leave("For the first", draftKey: first) // what the Composer does as the box's draft changes
+        XCTAssertEqual(chief.takeUnsent(), "", "nothing of c1 in c2")
+        chief.leave("For the second")
+        chief.open("c1")
+        XCTAssertEqual(chief.takeUnsent(), "For the first")
+        chief.leave("Still the first")
+        XCTAssertEqual(ChiefModel(home: home, chatId: "c2").takeUnsent(), "For the second", "the Chief's chat opened again")
+        XCTAssertEqual(ChiefModel(home: HomeStore(api: unreachableApi()), chatId: "c1").takeUnsent(), "", "another botdot's Home")
+    }
+
     /// The Chief's cards (#2341): a mail card the server keeps in each of its states, a prepared card as data, the
     /// "Remember these" card open and saved, a steered message and the quick answers: each draws, in light and dark.
     func testTheChiefsCardsDraw() throws {

@@ -8,6 +8,7 @@ const vm = require('vm');
 const table = require('./fixtures/mentions.json');
 
 const page = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'quote.js'), 'utf8'), page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'mentions.js'), 'utf8'), page);
 const { shortName, findMentions, findAll, suggest, pick, command, MAX_ROWS } = page.Mentions;
 const plain = (x) => JSON.parse(JSON.stringify(x)); // out of the page's realm, for deepEqual

@@ -92,12 +92,9 @@ object Mentions {
         return "@[$place:$where]"
     }
 
-    // Preserve offsets while ignoring names and files inside quoted lines, as the server does.
-    private val quotedLine = Regex("(?m)^[ \\t]*>.*$")
-    private fun unquoted(text: String) = quotedLine.replace(text) { " ".repeat(it.value.length) }
-
+    // A manually typed ">" line can address a bot. Only the marked suffix is outside the owner's words.
     /** The file mentions in a text, in order. */
-    fun findFiles(text: String): List<Found> = if (!text.contains("@[")) emptyList() else FILE.findAll(unquoted(text)).mapNotNull { m ->
+    fun findFiles(text: String): List<Found> = if (!text.contains("@[")) emptyList() else FILE.findAll(Quote.split(text).text).mapNotNull { m ->
         fileRef(m.groupValues[1], m.groupValues[2])?.let { Found(Kind.FILE, m.value, m.range.first, m.range.last + 1, file = it) }
     }.toList()
 
@@ -225,7 +222,7 @@ object Mentions {
         val files = findFiles(text)
         val out = mutableListOf<Found>()
         var upto = 0 // where the last mention ended: a whole name's words are no mentions of their own
-        for (m in TOKEN.findAll(unquoted(text))) {
+        for (m in TOKEN.findAll(Quote.split(text).text)) {
             if (m.range.first < upto || files.any { m.range.first >= it.start && m.range.first < it.end }) continue
             val token = tokenFound(m, w)
             val named = if (w.all && same(m.groupValues[1], ALL)) null else wholeName(text, m.range.first, w)
@@ -249,7 +246,7 @@ object Mentions {
         if (!w.all || '@' !in text) return emptyList()
         val files = findFiles(text)
         fun blank(m: MatchResult): CharSequence = m.value.map { if (it == '\n') '\n' else ' ' }.joinToString("") // places stay the text's own
-        val plain = text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank).replace(QUOTE_LINE, ::blank)
+        val plain = Quote.split(text).text.replace(CODE_FENCE, ::blank).replace(CODE_SPAN, ::blank).replace(QUOTE_LINE, ::blank)
         return ALL_TOKEN.findAll(plain).filter { m -> files.none { m.range.first >= it.start && m.range.first < it.end } }
             .filter { m -> w.allAnywhere || (text.substring(0, m.range.first).isBlank() && text.getOrNull(m.range.last + 1)?.isWhitespace() != false) }
             .map { Found(Kind.ALL, it.value, it.range.first, it.range.last + 1) }.toList()

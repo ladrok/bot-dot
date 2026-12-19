@@ -54,3 +54,17 @@ test('the app links the same privacy policy App Store Connect names, on the addr
   assert.match(address, /Link\(tr\("Privacy policy"\), destination: Legal\.privacyPolicy\)/, 'the address screen');
   assert.match(ios('SettingsView.swift'), /Link\(tr\("Privacy policy"\), destination: Legal\.privacyPolicy\)/, 'Settings');
 });
+
+test('the App Store screenshots are the sizes App Store Connect takes, without alpha (docs/app-store/screenshots)', () => {
+  const { info } = require('../docs/google-play/png.cjs');
+  const subjects = ['home', 'chief', 'needs-you', 'server', 'spending', 'group', 'project', 'board'];
+  // The iPad's Home shows Needs you's cards beside its list, so it has no picture of its own there.
+  for (const [device, width, height, shown] of [['iphone', 1320, 2868, subjects], ['ipad', 2064, 2752, subjects.filter((s) => s !== 'needs-you')]]) {
+    const dir = path.join(DIR, 'screenshots', device);
+    assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.png')).sort(), shown.map((s, i) => `${i + 1}-${s}.png`).sort(), device);
+    for (const f of fs.readdirSync(dir)) {
+      const i = info(fs.readFileSync(path.join(dir, f)));
+      assert.deepEqual([i.width, i.height, i.alpha], [width, height, false], `${device}/${f}`);
+    }
+  }
+});

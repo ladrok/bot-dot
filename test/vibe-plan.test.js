@@ -11,10 +11,18 @@ async function fixture(t, env = {}) {
   const srv = await startServer({ env: { VIBE_APP_SERVER_BIN: bin, ...env } });
   t.after(() => srv.stop());
   const status = async () => (await srv.api(route)).data;
-  const start = () => srv.api(route + '/login', { method: 'POST' });
+  const start = async () => {
+    const response = await srv.api(route + '/login', { method: 'POST' });
+    if (response.status === 200) assert.ok(response.data.login?.code, JSON.stringify(response.data));
+    return response;
+  };
   const approve = async () => {
     fs.writeFileSync(path.join(srv.dir, 'config', 'approve-vibe'), 'yes');
-    await waitFor(async () => (await status()).status === 'ready', { what: 'the Vibe plan' });
+    const finished = await waitFor(async () => {
+      const current = await status();
+      return current.login ? null : current;
+    }, { what: 'the Vibe plan' });
+    assert.equal(finished.status, 'ready', JSON.stringify(finished));
   };
   return { srv, start, status, approve };
 }
@@ -40,10 +48,10 @@ test('an expired device code cannot finish, and a fresh sign-in makes Vibe avail
   const expire = path.join(srv.dir, 'config', 'expire-vibe');
   fs.mkdirSync(path.dirname(expire), { recursive: true });
   fs.writeFileSync(expire, '');
-  await start();
+  assert.equal((await start()).status, 200);
   await waitFor(async () => (await status()).error, { what: 'expired device code', timeout: 3000 });
   fs.unlinkSync(expire);
-  await start();
+  assert.equal((await start()).status, 200);
   await approve();
   const setup = (await srv.api('/setup')).data;
   assert.equal(setup.vibePlan.status, 'ready');
@@ -63,7 +71,7 @@ test('Vibe plan replies use the bot’s approved tools and never fall back to a 
   t.after(() => upstream.close());
   const { srv, start, approve } = await fixture(t, { ...app.env, BOT_DOT_VIBE_ENABLED: '1', BOT_DOT_TEST_MISTRAL_URL: upstream.url });
   await app.connect(srv);
-  await start();
+  assert.equal((await start()).status, 200);
   await approve();
   assert.equal((await srv.api('/setup/mistral-api-key', { method: 'PUT', body: { key: first } })).status, 200);
   const count = upstream.requests.length;
@@ -95,12 +103,12 @@ test('explicit opt-out and managed servers never offer Vibe plan sign-in', async
 
 test('a failed reconnect preserves the working plan and restart uses only its saved Vibe session', async t => {
   const { srv, start, status, approve } = await fixture(t);
-  await start();
+  assert.equal((await start()).status, 200);
   await approve();
   const config = path.join(srv.dir, 'config');
   fs.unlinkSync(path.join(config, 'approve-vibe'));
   fs.writeFileSync(path.join(config, 'deny-vibe'), '');
-  await start();
+  assert.equal((await start()).status, 200);
   await waitFor(async () => (await status()).error, { what: 'the refused replacement', timeout: 10000 });
   assert.equal((await status()).status, 'ready');
   await srv.stop();
@@ -114,10 +122,10 @@ test('a failed reconnect preserves the working plan and restart uses only its sa
 
 test('the Chief replies through the plan session, including after a cancelled replacement', async t => {
   const { srv, start, approve } = await fixture(t);
-  await start();
+  assert.equal((await start()).status, 200);
   await approve();
   fs.unlinkSync(path.join(srv.dir, 'config', 'approve-vibe'));
-  await start();
+  assert.equal((await start()).status, 200);
   await srv.api(route + '/login', { method: 'DELETE' });
   assert.equal((await srv.api('/settings', { method: 'PUT', body: { chiefModel: model } })).status, 200);
   const chat = await srv.api('/chief/chats', { method: 'POST' });
@@ -133,7 +141,7 @@ test('a sign-in needs a valid plan credential with enough time left and a verifi
   const { srv, start, status } = await fixture(t);
   const config = path.join(srv.dir, 'config');
   for (const bad of ['short-token', 'bad-answer']) {
-    await start();
+    assert.equal((await start()).status, 200);
     fs.writeFileSync(path.join(config, bad), '');
     fs.writeFileSync(path.join(config, 'approve-vibe'), '');
     await waitFor(async () => !(await status()).login, { what: 'the verification result' });

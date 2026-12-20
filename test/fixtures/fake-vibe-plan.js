@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const home = process.env.VIBE_HOME;
-const write = value => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...value }) + '\n');
+const write = (...values) => process.stdout.write(values.map(value => JSON.stringify({ jsonrpc: '2.0', ...value }) + '\n').join(''));
 const config = path.resolve(home, '../..');
 const token = path.join(home, 'oidc_tokens.json');
 const fixture = name => fs.existsSync(path.join(config, name));
@@ -41,10 +41,12 @@ read.on('line', async line => {
       answerSession();
     }
     if (method === 'turn/start') {
-      answer({ turnId: 'turn' });
-      const update = (method, fields) => write({ method, params: { sessionId: 'session', turnId: 'turn', ...fields } });
+      const started = { id, result: { turnId: 'turn' } };
+      const update = (method, fields) => ({ method, params: { sessionId: 'session', turnId: 'turn', ...fields } });
+      const mail = params.message[0].text.includes('Send the Vibe fixture message.');
       let text = params.message[0].text.includes('Reply from the Chief.') ? 'The Chief replied through Vibe.' : probeReply;
-      if (params.message[0].text.includes('Send the Vibe fixture message.')) {
+      if (mail) {
+        write(started);
         const { tools } = await tool('agent/initialize', { protocolVersion: 2, vibeVersion: '3.2.2' });
         assert.ok(tools.some(t => t.name === 'connector_run'));
         const result = await tool('tools/call', { caller: { sessionId: 'session', rootSessionId: 'session' },
@@ -53,8 +55,10 @@ read.on('line', async line => {
         assert.ok(!result.error);
         text = 'Sent through Vibe.';
       }
-      update('history/entryAdded', { entry: { id: 'answer', type: 'message', role: 'assistant', content: [{ type: 'text', text }] } });
-      update('turn/completed', { turn: { id: 'turn', status: 'completed' } });
+      // A quick verification can deliver all three JSON-RPC lines in a single pipe read.
+      write(...(mail ? [] : [started]),
+        update('history/entryAdded', { entry: { id: 'answer', type: 'message', role: 'assistant', content: [{ type: 'text', text }] } }),
+        update('turn/completed', { turn: { id: 'turn', status: 'completed' } }));
     }
     return;
   }

@@ -71,8 +71,10 @@ const answers = () => new Promise((resolve) => {
     .on('error', () => resolve(false));
 });
 (async () => {
+  const vibe = path.join(os.homedir(), '.local/share/botdot-vibe/bin/vibe-app-server');
   start([...(process.argv.includes('--watch') ? ['--watch'] : []), 'server.js'], {
     PORT: String(await freePort()),
+    ...(!process.env.VIBE_APP_SERVER_BIN && fs.existsSync(vibe) ? { VIBE_APP_SERVER_BIN: vibe } : {}),
     BOT_DOT_ACCOUNT: ACCOUNT,
     BOT_DOT_FRONT_DOOR_SOCKET: socket,
   });

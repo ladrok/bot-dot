@@ -52,7 +52,15 @@ BOT_DOT_NATIVE_CODEX=/path/to/codex node --test test/custom-responses.test.js te
 
 ## Mistral connection
 
-For development, install the pinned package with `uv tool install --python 3.12 mistral-vibe==3.2.2`. Set `VIBE_APP_SERVER_BIN` to the absolute path to `vibe-app-server` and `BOT_DOT_VIBE_ENABLED=1`, then start the server without root. Setup and Models offer the account connection. See the [operator instructions](install-linux.md#connect-mistral) for a Linux installation and its authorized use.
+The development launcher finds a separate copy of the pinned Vibe app. Install it once as your normal user.
+
+```sh
+uv venv --python 3.12 ~/.local/share/botdot-vibe
+uv pip install --python ~/.local/share/botdot-vibe/bin/python mistral-vibe==3.2.2
+npm start
+```
+
+Open **Setup** or **Settings → Models → Mistral Vibe** and choose **Sign in with Mistral**. An explicit `VIBE_APP_SERVER_BIN` overrides the development path. Set `BOT_DOT_VIBE_ENABLED=1` to offer the separate Mistral API key connection too. See the [operator instructions](install-linux.md#connect-mistral) for a Linux installation and its authorized use.
 
 The following runs model discovery, streaming, Stop, approvals and role tests against a local provider fixture. The long test waits over one minute. The Install workflow repeats these tests with the packaged runtime and the Linux privilege broker on amd64 and arm64.
 

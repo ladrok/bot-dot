@@ -780,5 +780,7 @@
   "Move up": "Yukarı taşı",
   "Move down": "Aşağı taşı",
   "Select text": "Metni seç",
-  "Select the words to quote.": "Alıntılamak istediğin sözcükleri seç."
+  "Select the words to quote.": "Alıntılamak istediğin sözcükleri seç.",
+  "Sign in with Mistral": "Mistral ile giriş yap",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe ile çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler."
 }

@@ -207,6 +207,11 @@ class ModelConnectionsStore(api: Api, zone: String?) {
     @Throws(Exception::class) suspend fun verifyKey(of: ModelConnection): Boolean = desk.verifyKey(of)
     @Throws(Exception::class) suspend fun removeKey(of: ModelConnection): Boolean = desk.removeKey(of)
 
+    @Throws(Exception::class) suspend fun vibeStart(): Boolean = desk.vibeStart()
+    @Throws(Exception::class) suspend fun vibeCancel(): Boolean = desk.vibeCancel()
+    @Throws(Exception::class) suspend fun vibeSignOut(): Boolean = desk.vibeSignOut()
+    @Throws(Exception::class) suspend fun waitForVibe() = desk.waitForVibe()
+
     @Throws(Exception::class) suspend fun googleStart(): Boolean = desk.googleStart()
     @Throws(Exception::class) suspend fun googlePaste(code: String): Boolean = desk.googlePaste(code)
     @Throws(Exception::class) suspend fun googleCancel(): Boolean = desk.googleCancel()

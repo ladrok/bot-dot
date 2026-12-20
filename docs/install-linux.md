@@ -79,7 +79,7 @@ Choose a connection in **Setup**. **Unavailable connections** explains what your
 | OpenAI project key | Choose **Connect OpenAI**, then **Verify and save**. The project key needs permission to list models and stream a Responses reply. |
 | [Claude](#sign-in-to-claude) | Use a subscription with Claude Code access or an Anthropic API key. On Android, open **Claude settings**. |
 | [Google](#connect-google-antigravity) | Sign in with a Google account that has access to Antigravity models. |
-| [Mistral](#connect-mistral) | On a self-hosted server with Vibe enabled, use a Mistral API key for a model that supports function calls. |
+| [Mistral](#connect-mistral) | On a self-hosted server, sign in with Mistral to use Vibe or enable the separate API key connection. |
 | Another provider | For Anthropic-compatible APIs, use **Connect a provider** under Claude on the web or **Settings → Models → Providers**. For **Custom model connections**, enter a Responses or Chat Completions address and any required key. The model must stream text and call functions. |
 
 At **Model connected**, you can give your Chief of Staff a name. Choose **Meet your Chief of Staff** to open the chat.
@@ -100,7 +100,11 @@ The token stays in the account's private configuration, outside its data folder.
 
 ### Connect Mistral
 
-Vibe is disabled by default and unavailable on managed machines. Before offering it to others, check [Mistral's commercial terms](https://legal.mistral.ai/terms/commercial-terms-of-service/) and obtain any required written authorization. The packaged [Vibe runtime](https://github.com/mistralai/mistral-vibe) includes its Apache-2.0 license and notices. [ADR 351](adr/351-vibe-runs-through-the-accounts-mistral-connection.md)
+On a self-hosted server, open **Setup** or **Settings → Models → Mistral Vibe**. Choose **Sign in with Mistral**, approve the code in your browser and return to botdot. Once connected, choose **Mistral Vibe** as the default or for an individual bot. Turn on **Advanced** to see those choices. Vibe uses its default model. Set `BOT_DOT_VIBE_ENABLED=0` and recreate the account server to disable both Mistral connections.
+
+Vibe is unavailable on managed machines. Before offering it to others, check [Mistral's commercial terms](https://legal.mistral.ai/terms/commercial-terms-of-service/) and obtain any required written authorization. The packaged [Vibe runtime](https://github.com/mistralai/mistral-vibe) includes its Apache-2.0 license and notices. [ADR 351](adr/351-vibe-runs-through-the-accounts-mistral-connection.md)
+
+For a separate **Mistral API key** connection, follow these steps.
 
 1. On an authorized self-hosted installation, add `BOT_DOT_VIBE_ENABLED=1` to the account's [`.env`](#settings).
 2. Recreate the account server, replacing `ann` with its name in both paths.
@@ -113,7 +117,7 @@ sudo DOCKER_HOST=unix:///run/botdot-accounts/ann/docker.sock docker compose \
 3. In **Setup** or **Settings → Models**, connect a Mistral API key and choose a verified model. The account encrypts the key.
 4. After migrating pilot bots, remove `BOT_DOT_VIBE_PILOT_BOT`, `BOT_DOT_VIBE_MODEL` and the retired `/config/vibe-api-key` in the configuration volume. Revoke any dedicated pilot key.
 
-**Verify** on test accounts with Mistral alone and alongside Claude and Codex. Check model discovery, a streaming reply and reading a test file. Ask for an action in a test app. Wait over 60 seconds, approve it in **Needs you** and confirm it runs once and finishes. Stop another turn while it waits and check that its card closes. Replace the key and test another reply. Check setup, model selection, chat and approvals on the web, desktop and Android. For iOS, connect on the web first.
+**Verify** on test accounts with Mistral alone and alongside Claude and Codex. Check model discovery, a streaming reply and reading a test file. Ask for an action in a test app. Wait over 60 seconds, approve it in **Needs you** and confirm it runs once and finishes. Stop another turn while it waits and check that its card closes. Replace the key and test another reply. Check setup, model selection, chat and approvals on the web, desktop and Android. For a plan, check device sign-in, cancellation, a text reply, an approval and sign-out on the web and both phones.
 
 **Roll back** by moving defaults, the Chief and bots to another model. Disconnect the key if needed, remove `BOT_DOT_VIBE_ENABLED`, recreate the server and verify the connection is gone.
 

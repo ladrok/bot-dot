@@ -44,6 +44,14 @@ class ModelSetupChoicesTest {
         rule.waitUntil(10_000) { rule.onAllNodes(hasText(waitFor)).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun vibeDeviceSignInKeepsTheCodeAndCancelInView() {
+        show(""" "modelReady":false,"vibePlan":{"status":"disconnected","login":{"code":"ABCD","url":"https://auth.mistral.ai/activate"}} """, "ABCD")
+        rule.onNodeWithText("Open the sign-in page").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("ABCD").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(meet).assertIsNotEnabled()
+    }
+
     @Test fun oneChoiceIsEnoughAndAnUnavailableSignInIsSeparate() {
         show(""" "modelReady":false,"openaiProjectKey":{},"agyGoogle":{"status":"unavailable","reason":"Ask your administrator."} """)
         rule.onNodeWithText("Choose one model connection").assertIsDisplayed()

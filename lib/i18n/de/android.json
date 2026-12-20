@@ -1683,5 +1683,7 @@
   "Move up": "Nach oben",
   "Move down": "Nach unten",
   "Select text": "Text auswählen",
-  "Select the words to quote.": "Wähle die Worte aus, die du zitieren willst."
+  "Select the words to quote.": "Wähle die Worte aus, die du zitieren willst.",
+  "Sign in with Mistral": "Mit Mistral anmelden",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Die Arbeit mit Mistral Vibe wartet, bis du dich wieder anmeldest oder ein anderes Modell wählst."
 }

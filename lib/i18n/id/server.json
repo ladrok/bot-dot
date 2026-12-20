@@ -987,5 +987,7 @@
   "Its proxy": "Proxy-nya",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "Tidak ada, sampai kamu memasang proxy lagi untuknya: browser dan perintahnya keluar dari alamat komputernya sendiri",
   "Bitwarden is locked": "Bitwarden terkunci",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} ingin memakai login tersimpan. Bot tidak bisa memakainya sampai kamu membuka kuncinya."
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} ingin memakai login tersimpan. Bot tidak bisa memakainya sampai kamu membuka kuncinya.",
+  "Sign in with Mistral or choose another model.": "Masuk dengan Mistral atau pilih model lain.",
+  "Could not verify the Mistral sign-in. Try again.": "Proses masuk Mistral tidak bisa diverifikasi. Coba lagi."
 }

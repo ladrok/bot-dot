@@ -14,7 +14,18 @@ import kotlinx.coroutines.launch
  * Android's order (ModelSetupScreen). [PROVIDERS], Claude Code's other providers, is in Accounts and keys only, never
  * in Setup's lists.
  */
-enum class ModelConnection { OPENAI_KEY, CHATGPT, MISTRAL, GOOGLE, CUSTOM, CLAUDE, PROVIDERS }
+enum class ModelConnection { OPENAI_KEY, CHATGPT, VIBE, MISTRAL, GOOGLE, CUSTOM, CLAUDE, PROVIDERS }
+
+/** Both phones can return from the browser while Vibe is still checking the plan. */
+suspend fun Api.followVibeSignIn(onError: (String) -> Unit, update: suspend (VibePlan) -> Boolean) {
+    while (true) {
+        delay(1500)
+        val next = try { vibePlan() }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { onError(e.message ?: tr("Couldn't change it")); continue }
+        if (!update(next) || next.login == null) return
+    }
+}
 
 /** A connection this botdot can't offer, and why: [title] null for Claude Code, whose sentence names it. */
 data class UnavailableConnection(val title: String?, val reason: String)
@@ -183,6 +194,7 @@ data class ModelConnectionsState(
         info.chatgpt?.let { plan ->
             choice(ModelConnection.CHATGPT, plan.connections.isEmpty() && !plan.signingIn && plan.signInResult !in listOf("denied", "failed"))
         }
+        info.vibePlan?.let { choice(ModelConnection.VIBE, it.unused) }
         info.mistralApiKey?.let { choice(ModelConnection.MISTRAL, it.status == "disconnected") }
         val google = info.agyGoogle
         if (google != null && google.available) choice(ModelConnection.GOOGLE, google.status == "disconnected" && google.signIn == null)
@@ -208,6 +220,7 @@ data class ModelConnectionsState(
     /** A connection's value in Accounts and keys, as Android's fold shows it. */
     fun value(of: ModelConnection): String? = when (of) {
         ModelConnection.OPENAI_KEY, ModelConnection.MISTRAL -> key(of)?.label
+        ModelConnection.VIBE -> setup?.vibePlan?.label
         ModelConnection.GOOGLE -> setup?.agyGoogle?.label
         ModelConnection.CLAUDE -> setup?.claude?.let(::claudeValue)
         else -> null
@@ -564,6 +577,27 @@ class ModelConnectionsDesk(private val api: Api, private val zone: String?) {
     suspend fun removeKey(of: ModelConnection): Boolean = change(of, tr("Couldn't change it")) {
         keep(of, api.removeModelApiKey(keyOf(of)))
         null
+    }
+
+    private suspend fun vibe(action: suspend () -> VibePlan) = change(ModelConnection.VIBE, tr("Couldn't change it")) {
+        val plan = action()
+        _state.update { it.copy(setup = it.setup?.copy(vibePlan = plan)) }
+        null
+    }
+
+    suspend fun vibeStart(): Boolean = vibe { api.vibeStart() }
+    suspend fun vibeCancel(): Boolean = vibe { api.vibeCancel() }
+    suspend fun vibeSignOut(): Boolean = vibe { api.vibeSignOut() }
+    suspend fun waitForVibe() {
+        api.followVibeSignIn({ say(ModelConnection.VIBE, ConnectionNote(it, warn = true)) }) { plan ->
+            if (_state.value.setup?.vibePlan?.login == null) return@followVibeSignIn false
+            if (!_state.value.busy(ModelConnection.VIBE)) {
+                say(ModelConnection.VIBE, null)
+                _state.update { it.copy(setup = it.setup?.copy(vibePlan = plan)) }
+                if (plan.login == null) reread()
+            }
+            true
+        }
     }
 
     // Google

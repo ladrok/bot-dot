@@ -1036,5 +1036,7 @@
   "Its proxy": "Proxy’si",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "Yok, sen yeniden ayarlayana kadar: tarayıcısı ve komutları kendi bilgisayarının adresinden çıkar",
   "Bitwarden is locked": "Bitwarden kilitli",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} kayıtlı bir giriş istiyor. Sen kilidi açana kadar botlar kayıtlı girişleri kullanamaz."
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} kayıtlı bir giriş istiyor. Sen kilidi açana kadar botlar kayıtlı girişleri kullanamaz.",
+  "Sign in with Mistral or choose another model.": "Mistral ile giriş yap ya da başka bir model seç.",
+  "Could not verify the Mistral sign-in. Try again.": "Mistral girişi doğrulanamadı. Tekrar dene."
 }

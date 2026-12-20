@@ -1005,5 +1005,7 @@
   "Its proxy": "Su proxy",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "Ninguno, hasta que le asignes otro: su navegador y sus comandos salen desde la dirección propia de su computadora",
   "Bitwarden is locked": "Bitwarden está bloqueado",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} quiere un acceso guardado. Los bots no pueden usarlos hasta que lo desbloquees."
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} quiere un acceso guardado. Los bots no pueden usarlos hasta que lo desbloquees.",
+  "Sign in with Mistral or choose another model.": "Inicia sesión con Mistral o elige otro modelo.",
+  "Could not verify the Mistral sign-in. Try again.": "No se pudo verificar el inicio de sesión de Mistral. Inténtalo de nuevo."
 }

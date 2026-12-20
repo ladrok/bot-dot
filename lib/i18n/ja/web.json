@@ -2112,5 +2112,7 @@
   "Reading the files": "ファイルを読んでいます",
   "Available to this bot": "このボットが利用できる機能",
   "Join a room": "ルームに参加",
-  "That isn't a room's invite link.": "ルームの招待リンクではありません。"
+  "That isn't a room's invite link.": "ルームの招待リンクではありません。",
+  "Sign in with Mistral": "Mistral でサインイン",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe での作業は、再度サインインするか別のモデルを選ぶまで待機します。"
 }

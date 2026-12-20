@@ -41,6 +41,8 @@ import dev.botdot.app.data.GoogleSignIn
 import dev.botdot.app.data.ModelApiKey
 import dev.botdot.app.data.ModelKeyConnection
 import dev.botdot.app.data.SetupInfo
+import dev.botdot.app.data.VibePlan
+import dev.botdot.app.data.followVibeSignIn
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -132,6 +134,14 @@ private fun ModelConnections(api: Api, info: SetupInfo, allowsCustomChat: Boolea
     info.chatgpt?.let { plan ->
         choice(plan.connections.isEmpty() && !plan.signingIn && plan.signInResult !in listOf("denied", "failed")) {
             ChatgptControls(api, plan, inSetup = true, onChanged = reload)
+        }
+    }
+    info.vibePlan?.let { plan ->
+        choice(plan.unused) {
+            FoldSection("Mistral Vibe", startOpen = true) {
+                if (plan.status == "ready") Hint(plan.label)
+                VibePlanControls(api, plan) { reload() }
+            }
         }
     }
     keyChoice(ModelKeyConnection.Mistral, "Mistral", info.mistralApiKey)
@@ -270,5 +280,63 @@ fun GoogleSignInControls(api: Api, connection: GoogleSignIn, onChanged: suspend 
     if (signingOut) AlertDialog(onDismissRequest = { signingOut = false }, title = { Text(tr("Sign out")) },
         text = { Text(tr("Work on Google models will wait until you sign in again or choose another model.")) },
         confirmButton = { TextButton(onClick = { signingOut = false; change { api.googleSignOut() } }) { Text(tr("Sign out"), color = p.warnText) } },
+        dismissButton = { TextButton(onClick = { signingOut = false }) { Text(tr("Cancel"), color = p.text) } })
+}
+
+@Composable
+fun VibePlanControls(api: Api, connection: VibePlan, onChanged: suspend (VibePlan) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val p = LocalPaper.current
+    var plan by remember(api, connection) { mutableStateOf(connection) }
+    var busy by remember(api) { mutableStateOf(false) }
+    var signingOut by remember(api) { mutableStateOf(false) }
+    var error by remember(api) { mutableStateOf("") }
+    fun open(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+    fun change(launch: Boolean = false, action: suspend () -> VibePlan) {
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                plan = action()
+                if (launch) plan.login?.url?.let { open(it) }
+                onChanged(plan)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.message ?: tr("Couldn't change it") }
+            finally { busy = false }
+        }
+    }
+    LaunchedEffect(api, plan.login != null, busy) {
+        if (!busy && plan.login != null) api.followVibeSignIn({ error = it }) { next ->
+            if (busy) return@followVibeSignIn false
+            error = ""
+            plan = next
+            if (next.login == null) onChanged(next)
+            true
+        }
+    }
+    val login = plan.login
+    if (login != null) {
+        if (login.checking) Hint(tr("Checking…")) else {
+            login.url?.let { url -> SecondaryButton(onClick = { open(url) }) { Text(tr("Open the sign-in page")) } }
+            login.code?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            Hint(tr("Waiting for sign-in"))
+        }
+        TextButton(onClick = { change { api.vibeCancel() } }, enabled = !busy) { Text(tr("Cancel"), color = p.text) }
+    } else {
+        val ready = plan.status == "ready"
+        TextButton(onClick = { change(launch = true) { api.vibeStart() } }, enabled = !busy) {
+            Text(if (ready) tr("Sign in again") else tr("Sign in with Mistral"), color = p.text)
+        }
+        if (ready) TextButton(onClick = { signingOut = true }, enabled = !busy) { Text(tr("Sign out"), color = p.text) }
+    }
+    if (busy) Hint(tr("Checking…"))
+    val message = error.ifBlank { plan.error.orEmpty() }
+    if (message.isNotBlank()) Text(message, color = p.warnText, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (signingOut) AlertDialog(onDismissRequest = { signingOut = false }, title = { Text(tr("Sign out")) },
+        text = { Text(tr("Work on Mistral Vibe will wait until you sign in again or choose another model.")) },
+        confirmButton = { TextButton(onClick = { signingOut = false; change { api.vibeSignOut() } }) { Text(tr("Sign out"), color = p.warnText) } },
         dismissButton = { TextButton(onClick = { signingOut = false }) { Text(tr("Cancel"), color = p.text) } })
 }

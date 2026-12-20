@@ -843,5 +843,7 @@
   "Move up": "Переместить вверх",
   "Move down": "Переместить вниз",
   "Select text": "Выделить текст",
-  "Select the words to quote.": "Выделите слова, которые хотите процитировать."
+  "Select the words to quote.": "Выделите слова, которые хотите процитировать.",
+  "Sign in with Mistral": "Войти через Mistral",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель."
 }

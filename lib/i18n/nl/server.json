@@ -996,5 +996,7 @@
   "Its proxy": "Zijn proxy",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "Geen, tot je er weer een voor instelt: de browser en opdrachten gaan dan via het eigen adres van zijn computer naar buiten",
   "Bitwarden is locked": "Bitwarden is vergrendeld",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} wil een opgeslagen login. Bots kunnen ze pas gebruiken als je het ontgrendelt."
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} wil een opgeslagen login. Bots kunnen ze pas gebruiken als je het ontgrendelt.",
+  "Sign in with Mistral or choose another model.": "Log in met Mistral of kies een ander model.",
+  "Could not verify the Mistral sign-in. Try again.": "De Mistral-login kon niet worden gecontroleerd. Probeer het opnieuw."
 }

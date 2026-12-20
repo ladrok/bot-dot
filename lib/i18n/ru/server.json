@@ -1005,5 +1005,7 @@
   "Its proxy": "Его прокси",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "Нет, пока вы снова не зададите прокси: браузер и команды выходят в сеть с собственного адреса его компьютера",
   "Bitwarden is locked": "Bitwarden заблокирован",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name}: нужен сохранённый логин. Боты не смогут ими пользоваться, пока вы не разблокируете сейф."
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name}: нужен сохранённый логин. Боты не смогут ими пользоваться, пока вы не разблокируете сейф.",
+  "Sign in with Mistral or choose another model.": "Войдите через Mistral или выберите другую модель.",
+  "Could not verify the Mistral sign-in. Try again.": "Не удалось проверить вход в Mistral. Повторите попытку."
 }

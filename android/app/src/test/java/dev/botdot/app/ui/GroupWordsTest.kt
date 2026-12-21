@@ -1,5 +1,7 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.GroupLine
+import dev.botdot.app.data.GroupLines
 import dev.botdot.app.data.SettingsPanel
 import dev.botdot.app.data.Panel
 import dev.botdot.app.data.without
@@ -39,28 +41,28 @@ class GroupWordsTest {
     }
 
     @Test fun aGroupsRowSaysItsNewestReplyWithTheBotsNameBeforeIt() {
-        val line = groupLine(group(""","last":{"runId":"r2","botId":"reviewer","botName":"Reviewer","status":"success","at":"2026-10-08T09:02:00Z","text":"**Looks good.**\nMerge it."}"""), bots, emptyMap())
+        val line = GroupLines.of(group(""","last":{"runId":"r2","botId":"reviewer","botName":"Reviewer","status":"success","at":"2026-10-08T09:02:00Z","text":"**Looks good.**\nMerge it."}"""), bots, emptyMap())
         assertEquals(GroupLine("Reviewer", "Looks good. Merge it.", color = "#16a34a"), line)
         // A bot that was renamed since is named as it is now; one that is gone, as the server said it.
-        assertEquals("Reviewer", groupLine(group(""","last":{"botId":"reviewer","botName":"Old name","status":"success","text":"x"}"""), bots, emptyMap()).who)
-        assertEquals("Tester", groupLine(group(""","last":{"botId":"gone","botName":"Tester","status":"success","text":"x"}"""), bots, emptyMap()).who)
-        assertEquals("Done.", groupLine(group(""","last":{"botId":"coder","status":"success","text":""}"""), bots, emptyMap()).text)
-        assertEquals("Couldn't finish", groupLine(group(""","last":{"botId":"coder","status":"error","text":null}"""), bots, emptyMap()).text)
-        assertEquals("a failed reply says its problem", "Claude is not signed in.", groupLine(group(""","last":{"botId":"coder","status":"error","text":"Claude is not signed in."}"""), bots, emptyMap()).text)
-        assertEquals(GroupLine("", "", color = "#3b82f6"), groupLine(group(), bots, emptyMap()))
+        assertEquals("Reviewer", GroupLines.of(group(""","last":{"botId":"reviewer","botName":"Old name","status":"success","text":"x"}"""), bots, emptyMap()).who)
+        assertEquals("Tester", GroupLines.of(group(""","last":{"botId":"gone","botName":"Tester","status":"success","text":"x"}"""), bots, emptyMap()).who)
+        assertEquals("Done.", GroupLines.of(group(""","last":{"botId":"coder","status":"success","text":""}"""), bots, emptyMap()).text)
+        assertEquals("Couldn't finish", GroupLines.of(group(""","last":{"botId":"coder","status":"error","text":null}"""), bots, emptyMap()).text)
+        assertEquals("a failed reply says its problem", "Claude is not signed in.", GroupLines.of(group(""","last":{"botId":"coder","status":"error","text":"Claude is not signed in."}"""), bots, emptyMap()).text)
+        assertEquals(GroupLine("", "", color = "#3b82f6"), GroupLines.of(group(), bots, emptyMap()))
     }
 
     @Test fun whileAMemberWorksTheRowSaysWhoAndItsOpeningLine() {
         val g = group(""","working":["gone","reviewer","coder"],"asks":{"botId":"coder","text":"Which one?"},"last":{"botId":"coder","status":"success","text":"x"}""")
-        assertEquals(GroupLine("Reviewer", "Working…", working = true, color = "#3b82f6"), groupLine(g, bots, emptyMap()))
+        assertEquals(GroupLine("Reviewer", "Working…", working = true, color = "#3b82f6"), GroupLines.of(g, bots, emptyMap()))
         val lines = mapOf("r1" to TurnLine("g1", "reviewer", "Reading the diff"), "r2" to TurnLine("g2", "reviewer", "In another group"))
-        assertEquals("Reading the diff…", groupLine(g, bots, lines).text)
+        assertEquals("Reading the diff…", GroupLines.of(g, bots, lines).text)
     }
 
     @Test fun whenAMemberAsksTheRowSaysAsksWithTheMark() {
-        val line = groupLine(group(""","asks":{"botId":"coder","botName":"Coder","text":"Two ways to do it.\nWhich one?","runId":"r3"},"last":{"botId":"reviewer","status":"success","text":"I wait."}"""), bots, emptyMap())
+        val line = GroupLines.of(group(""","asks":{"botId":"coder","botName":"Coder","text":"Two ways to do it.\nWhich one?","runId":"r3"},"last":{"botId":"reviewer","status":"success","text":"I wait."}"""), bots, emptyMap())
         assertEquals(GroupLine("", "Coder asks: Two ways to do it. Which one?", asks = true, color = "#3b82f6"), line)
-        assertEquals("Coder asks", groupLine(group(""","asks":{"botId":"coder","text":""}"""), bots, emptyMap()).text)
+        assertEquals("Coder asks", GroupLines.of(group(""","asks":{"botId":"coder","text":""}"""), bots, emptyMap()).text)
     }
 
     @Test fun typingAnAtInAGroupSuggestsItsMembersAndNoOtherBot() {

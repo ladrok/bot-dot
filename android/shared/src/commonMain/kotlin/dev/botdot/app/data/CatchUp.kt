@@ -1,5 +1,12 @@
 package dev.botdot.app.data
 
+import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /** What the server sends as `catchUp` of `GET /api/chief` (ADR 299): the key of the thing, the line in the account's language, where a tap leads. */
@@ -94,4 +101,57 @@ object CatchUp {
         route.startsWith("bot/") && route.length > 4 -> Opened.Bot(route.removePrefix("bot/"))
         else -> null
     }
+}
+
+/**
+ * The owner's visits to the app, for the catch-up line ([CatchUp], ADR 299), on both phones: when the app was last in
+ * front is kept as it comes to the front, every minute while it is, and as it leaves. Coming back that turns the line on
+ * has the Chief read at once, and a read with no line turns it off for the visit: a card that comes later is no
+ * catch-up. A read that fails settles nothing ([CatchUp.settleOnRead]): it is tried again with the next minute's tick.
+ * [settings] keep the line's state (null: none yet, and nothing is kept). Called on [scope]'s thread.
+ */
+class CatchUpVisit(
+    private val scope: CoroutineScope,
+    private val chief: Store.Part<ChiefOverview>,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val settings: () -> Settings?,
+) {
+    private var front: Job? = null
+    private var settling: Job? = null
+    private var settlePending = false
+
+    /** The app came to the front ([on]) or left it. */
+    fun front(on: Boolean) {
+        front?.cancel()
+        front = scope.launch {
+            came(on)
+            while (on) {
+                delay(CatchUp.TICK_MS)
+                came(true) // a gap far longer than a minute is being away too
+            }
+        }
+    }
+
+    private suspend fun came(inFront: Boolean) {
+        val settings = settings() ?: return
+        val was = quietly { settings.catchUp.first() }
+        val at = now()
+        quietly { settings.changeCatchUp { if (inFront) CatchUp.came(it, at) else CatchUp.seen(it, at) } } // a write that fails: not kept
+        val kept = quietly { settings.catchUp.first() }
+        if (!inFront) return
+        if (was != null && kept != null && CatchUp.turnedOn(was, kept)) settlePending = true
+        if (kept?.on == false) settlePending = false // opened since: nothing is left to settle
+        // The read starts after this call: what it says is what botdot holds now.
+        if (settlePending && settling?.isActive != true) settling = scope.launch {
+            if (quietly { CatchUp.settleOnRead(chief, settings) } == true) settlePending = false
+        }
+    }
+
+    /** The owner opened [what] (the Chief's chat, Needs you, a bot's chat), any way: the line that points to it ends ([CatchUp.opened]). */
+    fun opened(what: CatchUp.Opened) {
+        val settings = settings() ?: return
+        scope.launch { quietly { settings.changeCatchUp { CatchUp.opened(it, chief.value.value?.catchUp, what) } } }
+    }
+
+    private suspend fun <T> quietly(block: suspend () -> T): T? = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 }

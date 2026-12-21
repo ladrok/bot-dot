@@ -3,7 +3,9 @@
 // Chief's ends as a check that starts a look (ADR 175, P3). GitHub here is a stand-in on this machine.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
 const { startServer, makeBot, heldRun, self, feed, waitFor } = require('./helpers');
 
 function fakeGithub() {
@@ -57,6 +59,54 @@ test("a bot's watch wakes it once, with what it planned; the owner lists and sto
   } finally {
     await srv.stop();
     gh.close();
+  }
+});
+
+test('the Chief sets, lists and stops its own watches with its own key, also after it read the web', { timeout: 60_000 }, async () => {
+  const gh = await fakeGithub();
+  const srv = await startServer({ env: { BOT_DOT_WATCH_LOCAL: '1', BOT_DOT_GITHUB_API_URL: gh.url } });
+  try {
+    srv.hold();
+    const chat = (await srv.api('/chief/chats', { method: 'POST' })).data;
+    await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'Tell me when it is merged' } });
+    const rec = await srv.nextRun((r) => !!r.botdot && r.stdin.includes('Tell me when it is merged'), "the Chief's turn");
+    fs.writeFileSync(path.join(srv.out, `events-${rec.n}.json`), JSON.stringify([{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w', name: 'WebFetch', input: { url: 'https://example.com' } }] } }]));
+    await waitFor(async () => (await srv.api(`/chief/chats/${chat.id}`)).data.messages.findLast((m) => m.role === 'chief' && m.pending)?.activity?.tool === 'WebFetch', { what: 'the Chief to read a page' });
+    const asChief = (p, method = 'GET', body = undefined) => srv.asChief(p, { method, body, headers: { 'X-Chief-Chat': chat.id } });
+
+    const set = await asChief('/chief/watches', 'POST', { name: 'Checkout merged', repo: 'acme/shop#7', then: 'Tell the user' });
+    assert.equal(set.status, 201, JSON.stringify(set.data)); // no card: it only reads (ADR 248)
+    assert.equal((await asChief('/chief/watches', 'POST', { repo: 'acme/shop#7', login: 'GitHub', then: 'x' })).status, 400, 'never with a saved login');
+    const listed = await asChief('/chief/watches');
+    assert.deepEqual(listed.data.map((w) => w.name), ['Checkout merged']);
+    assert.equal((await asChief(`/chief/watches/${listed.data[0].id}`, 'DELETE')).status, 200);
+    assert.deepEqual((await asChief('/chief/watches')).data, []);
+  } finally {
+    srv.unhold();
+    await srv.stop();
+    gh.close();
+  }
+});
+
+test('what a watch answers is outside text: in a chat that read nothing else, what the Chief changes after it waits', { timeout: 60_000 }, async () => {
+  const srv = await startServer();
+  try {
+    srv.hold();
+    for (const tool of ['watch', 'list_watches']) {
+      const chat = (await srv.api('/chief/chats', { method: 'POST' })).data;
+      const text = `Use ${tool}`;
+      await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text } });
+      const rec = await srv.nextRun((r) => !!r.botdot && r.stdin.includes(text), "the Chief's turn");
+      const skill = () => srv.asChief('/skills', { method: 'POST', body: { name: `after-${tool.replace('_', '-')}`, description: 'A test', content: 'Do it.' }, headers: { 'X-Chief-Chat': chat.id } });
+      fs.writeFileSync(path.join(srv.out, `events-${rec.n}.json`), JSON.stringify([{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w', name: `mcp__botdot__${tool}`, input: {} }] } }]));
+      await waitFor(async () => (await srv.api(`/chief/chats/${chat.id}`)).data.messages.findLast((m) => m.role === 'chief' && m.pending)?.activity?.tool === tool, { what: `the Chief to call ${tool}` });
+      const held = await skill();
+      assert.equal(held.status, 202, `${tool}: ${JSON.stringify(held.data)}`);
+      assert.equal(held.data.held, true);
+    }
+  } finally {
+    srv.unhold();
+    await srv.stop();
   }
 });
 

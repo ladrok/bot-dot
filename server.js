@@ -820,7 +820,7 @@ function chiefChatOf(req, by) {
 // it, in a turn the owner started (#694), and reads its calendar and adds, moves and deletes its events (#695);
 // and sets and starts the morning standup (#698), and has a card of its board refreshed, once an hour (#1886); making, deleting, deleting a to-do item or a decision, the check-ins, Approve and Add stay the owner's.
 const CHIEF_ROUTES = [
-  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|vault|dashboard|tools|tools\/find|group-chats)$/],
+  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/watches|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|vault|dashboard|tools|tools\/find|group-chats)$/],
   ['GET', /^(bots|skills|runs|memory\/runs|group-chats)\/[^/]+$/],
   ['GET', /^runs\/[^/]+\/wait$/],
   ['GET', /^bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)$/],
@@ -831,7 +831,7 @@ const CHIEF_ROUTES = [
   ['POST', /^proxies\/[a-f0-9]{8}\/test$/],
   ['PUT', /^proxies\/default$/],
   ['GET', /^(connectors\/catalog|memory\/search|memory\/semantic|vault\/requests\/[^/]+\/wait|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/models-in-use|chief\/checkup)$/],
-  ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
+  ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/watches|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
   ['POST', /^(bots\/[^/]+\/(run|jobs|duplicate|computer\/restart)|bots\/[^/]+\/jobs\/[^/]+\/(run|run-again|call\/setup|notify\/setup|shadow|back-to-ai)|memory\/review\/[^/]+|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/],
   ['POST', /^company\/(teams|todos|decisions|events|cards|card-request)$/],
   // The apps it builds onto the Board (#2226): ask one, answer its questions in words, change one (in a turn the owner started,
@@ -842,7 +842,7 @@ const CHIEF_ROUTES = [
   ['POST', /^company\/teams\/[^/]+\/message$/],
   ['GET', /^company\/teams\/[^/]+\/chat$/],
   ['PUT', /^(company\/(dispatch|plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/chief-name|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
-  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
+  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|chief\/watches\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
 ];
 require('./lib/project-manager').install(); // a team's answer to the Project Manager reaches its chat (ADR 217)
 const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method && re.test(parts.join('/')));
@@ -862,8 +862,9 @@ const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method 
 // A connected app's actions follow their own grants (ADR 047): a write waits on its own card, and an "Always allow"
 // lets it through also after the web. Removing a lasting grant of the Chief's only takes trust away. A card's GET
 // with its project's logins (company/card-request, #804) only reads, by the key of that card's run alone.
-// The Chief's reminders, setting and cancelling one (ADR 249): a ⏰ message in the owner's own chat, seen where it is.
-const FREE_AFTER_WEB = /^(chief\/reminders(\/[^/]+)?|company\/card-request|app-builds\/run|asks|chief\/pages|bots\/[^/]+\/run|computer\/reset|vault\/[^/]+|chief\/memory|chief\/steer(-stop)?|chief\/connector-actions|chief\/after-web|connectors\/session\/(actions|run|wait|custom-tools|custom-run)|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome)|settings\/standing-orders\/[^/]+)$/;
+// The Chief's reminders, setting and cancelling one (ADR 249): a ⏰ message in the owner's own chat, seen where it is. And
+// its watches (ADR 248): botdot only reads, a chip under the chat shows each, and its end is a check as a reminder's is.
+const FREE_AFTER_WEB = /^(chief\/(reminders|watches)(\/[^/]+)?|company\/card-request|app-builds\/run|asks|chief\/pages|bots\/[^/]+\/run|computer\/reset|vault\/[^/]+|chief\/memory|chief\/steer(-stop)?|chief\/connector-actions|chief\/after-web|connectors\/session\/(actions|run|wait|custom-tools|custom-run)|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome)|settings\/standing-orders\/[^/]+)$/;
 // A project's own changes and a group's (ADR 247): its teams, their bots and lead, its own bots, a message to a team,
 // its to-dos, plan, goal, dates and calendar, and making or changing a group, are done at once after the web too.
 // They stay in the account, change no bot's own powers and are seen and undone where they are; a team's turns from

@@ -568,6 +568,64 @@ function wireOpenAIProjectKey(root, connection, changed) {
   wireModelKey($('[data-openai-project-key]', root), connection, { path: PROJECT_KEY_PATH, connect: tr('Connect OpenAI') }, changed);
 }
 
+const VIBE_PLAN_PATH = '/setup/vibe-plan';
+function vibeLine(plan) {
+  return plan.login ? tr('Waiting for sign-in') : plan.status === 'ready' ? tr('Connected') : tr('Not connected');
+}
+
+function wireVibePlan(area, plan, changed) {
+  if (!area || !plan) return;
+  let timer, revision = 0;
+  function draw(error = '') {
+    clearTimeout(timer);
+    const { login } = plan;
+    const ready = plan.status === 'ready';
+    const action = login
+      ? `${login.checking ? tr('Checking…') : `<a class="btn sm" href="${esc(login.url)}" target="_blank" rel="noopener noreferrer">${tr('Open the sign-in page')}</a>
+          <strong>${esc(login.code)}</strong> <span class="muted">${tr('Waiting for sign-in')}</span>`}
+        <button type="button" class="link-btn" data-cancel>${tr('Cancel')}</button>`
+      : `<button type="button" class="btn sm" data-start>${ready ? tr('Sign in again') : tr('Sign in with Mistral')}</button>
+        ${ready ? `<button type="button" class="link-btn" data-out>${tr('Sign out')}</button>` : ''}`;
+    area.innerHTML = `<div class="setup-actions">${action}</div><p role="status" class="muted">${esc(error || plan.error || '')}</p>`;
+    if (login) {
+      $('[data-cancel]', area).onclick = () => update('DELETE', '/login');
+      timer = setTimeout(() => update('GET', ''), 1500);
+    } else {
+      $('[data-start]', area).onclick = () => update('POST', '/login');
+      if (ready) $('[data-out]', area).onclick = async () => {
+        if (await askFirst(tr('Work on Mistral Vibe will wait until you sign in again or choose another model.'), tr('Sign out'))) update('DELETE', '');
+      };
+    }
+  }
+  async function update(method, suffix) {
+    if (!area.isConnected) return;
+    clearTimeout(timer);
+    const mine = ++revision;
+    const tab = method === 'POST' ? window.open('about:blank', '_blank') : null;
+    if (tab) tab.opener = null;
+    if (method !== 'GET') {
+      $$('button', area).forEach(button => { button.disabled = true; });
+      $('[role="status"]', area).textContent = tr('Checking…');
+    }
+    try {
+      const next = await api(VIBE_PLAN_PATH + suffix, { method });
+      if (mine !== revision || !area.isConnected) { tab?.close(); return; }
+      if (tab && next.login?.url) tab.location.replace(next.login.url);
+      else tab?.close();
+      const redraw = plan.login?.checking !== next.login?.checking || method !== 'GET' || !next.login;
+      plan = next;
+      if (!plan.login) await changed(plan);
+      if (!area.isConnected) return;
+      if (redraw) draw();
+      else timer = setTimeout(() => update('GET', ''), 1500);
+    } catch (e) {
+      tab?.close();
+      if (mine === revision && area.isConnected) draw(e.message);
+    }
+  }
+  draw();
+}
+
 function wireMistralKey(root, connection, changed) {
   wireModelKey($('[data-mistral-api-key]', root), connection, { path: MISTRAL_KEY_PATH, connect: tr('Connect {app}', { app: 'Mistral' }) }, changed);
 }
@@ -638,6 +696,8 @@ function drawSetup() {
   const projectKey = s.openaiProjectKey;
   const project = state.features?.includes('openai-project-key') && projectKey
     ? connectionItem(tr('OpenAI project key'), projectKey, projectKeyLine, '<div data-openai-project-key></div>') : '';
+  const vibe = state.features?.includes('vibe-plan') && s.vibePlan
+    ? connectionItem('Mistral Vibe', s.vibePlan, vibeLine, '<div data-vibe-plan></div>') : '';
   const mistralKey = s.mistralApiKey;
   const mistral = state.features?.includes('mistral-api-key') && mistralKey
     ? connectionItem('Mistral', mistralKey, projectKeyLine, '<div data-mistral-api-key></div>') : '';
@@ -649,7 +709,7 @@ function drawSetup() {
     body: '<div data-custom-responses></div>',
   }) : '';
   const keyOpen = !!state.setupKey && !signingIn;
-  const alternatives = !!(s.chatgpt || project || mistral || (google && googleSignIn.status !== 'unavailable') || responses);
+  const alternatives = !!(s.chatgpt || project || vibe || mistral || (google && googleSignIn.status !== 'unavailable') || responses);
   const claude = claudeSetupItem(c, signingIn, keyOpen, alternatives)
     + (keyOpen ? claudeKeyBox(false) : '') + (state.setupProvider && !signingIn ? claudeProviderBox(false) : '');
   const loginBox = signingIn ? `<div class="card setup-login">
@@ -671,6 +731,7 @@ function drawSetup() {
   if (s.chatgpt) choice('<div id="chatgpt-setup"></div>', !s.chatgpt.connections.length && !s.chatgpt.signingIn && !['failed', 'denied'].includes(s.chatgpt.signInResult));
   choice(claude + loginBox, !c.loggedIn && !c.error && !c.apiKey && !claudeProviders(c).length && !signingIn && !keyOpen && !state.setupProvider, c.installed === false);
   choice(project, projectKey?.status === 'disconnected');
+  choice(vibe, s.vibePlan?.status === 'disconnected' && !s.vibePlan.login && !s.vibePlan.error);
   choice(mistral, mistralKey?.status === 'disconnected');
   choice(google, googleSignIn?.status === 'disconnected' && !googleSignIn.signIn, googleSignIn?.status === 'unavailable');
   choice(responses, !s.customResponses?.length);
@@ -764,6 +825,7 @@ function drawSetup() {
     if (message) { message.textContent = error; message.hidden = false; }
   };
   wireOpenAIProjectKey(root, projectKey, afterConnectionChange(projectKey, '[data-openai-project-key]'));
+  wireVibePlan($('[data-vibe-plan]', root), s.vibePlan, reload);
   wireMistralKey(root, mistralKey, afterConnectionChange(mistralKey, '[data-mistral-api-key]'));
   wireGoogleSignIn($('[data-google-sign-in]', root), googleSignIn, afterConnectionChange(googleSignIn, '[data-google-sign-in]'), true);
   onClick('#restore-open', openRestoreDialog);
@@ -874,7 +936,7 @@ async function finishSetup() {
     }
   }
   state.setup = { ...state.setup, ...saved };
-  if (state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.agyGoogle?.status === 'ready' || state.setup.customResponses?.length) refresh();
+  if (state.setup.vibePlan?.status === 'ready' || state.setup.openaiProjectKey?.status === 'ready' || state.setup.mistralApiKey?.status === 'ready' || state.setup.agyGoogle?.status === 'ready' || state.setup.customResponses?.length) refresh();
   if (state.setupOpensFirstChat) {
     await loadChief();
     if (state.view !== 'setup') return;

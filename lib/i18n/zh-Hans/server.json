@@ -987,5 +987,7 @@
   "Its proxy": "它的代理",
   "None, until you set one for it again: its browser and commands go out from its computer's own address": "无，直到你再次为它设置代理：它的浏览器和命令将从其电脑自身的地址访问网络",
   "Bitwarden is locked": "Bitwarden 已锁定",
-  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} 需要一个已保存的登录信息。解锁前，机器人无法使用。"
+  "{name} wants a saved login. Bots can't use them until you unlock it.": "{name} 需要一个已保存的登录信息。解锁前，机器人无法使用。",
+  "Sign in with Mistral or choose another model.": "请使用 Mistral 登录，或选择其他模型。",
+  "Could not verify the Mistral sign-in. Try again.": "无法验证 Mistral 登录。请重试。"
 }

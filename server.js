@@ -465,7 +465,7 @@ async function versionInfo() {
   const u = await updates.status().catch(() => null);
   const revision = u?.version?.revision || GIT_REV;
   // whatsNew: the newest note this version ships, so the front door can say what a waiting update brings (#303).
-  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(vibeRuntime.available() ? [mistral.CONNECTION] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
+  return { app: 'bot-dot', version: PKG_VERSION, revision, short: revision ? revision.slice(0, 7) : null, apiVersion: API_VERSION, features: [...(UPDATES_BY_ADMIN ? FEATURES.filter((f) => f !== 'updates') : FEATURES), ...(push.relayOn() ? ['apns-push'] : []), ...(vibeRuntime.planAvailable() ? ['vibe-plan'] : []), ...(vibeRuntime.available() ? [mistral.CONNECTION] : [])], docker: fs.existsSync('/.dockerenv'), boat: B.boatReady(), android: withoutFile(androidApp() || {}), whatsNew: whatsNew.newest(), web: pageStamp() };
 }
 
 // What needs the owner, now: for the feed's first message and to notice changes.
@@ -637,6 +637,15 @@ function projectKeyFailed(version, status, retryAfter) {
   if (!B.settings.projectKey.current(version)) return;
   if (status === 401 && B.settings.projectKey.invalidate(version)) projectKeyChanged();
   if (status === 429) modelLimit(PROJECT_KEY, retryAfter);
+}
+function vibePlanChanged(revoke, remove = false) {
+  if (revoke) {
+    const reason = remove ? 'model-connection-removed' : 'model-connection-changed';
+    B.stopAllRuns(reason, 'vibe-plan', revoke);
+    chief.stopAll(reason, 'vibe-plan', revoke);
+  }
+  if (B.settings.vibePlan.ready()) B.connectionBack('vibe-plan');
+  modelHoldsChanged();
 }
 function mistralStatus() {
   const view = B.settings.mistralKey.status();
@@ -1052,7 +1061,7 @@ const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefus
   // A bot whose proxy doesn't answer asks to go on without it (ADR 367).
   proxyAsk: require('./lib/proxy-ask').create({ asks, proxies: B.proxies, accountProxy: () => B.settings.get().proxy, asked: (runId) => B.noteAskedOwner(runId) }), backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
-  customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, googleChanged, googleStatus, modelHoldsChanged, streamEvents,
+  customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, vibePlanChanged, googleChanged, googleStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
   fromFrontDoor: (req) => !!req.socket[FROM_FRONT_DOOR], activity, updateIdle, ...shared };
 // A bot's computer and its jobs: bots.js and vault.js hand those requests on to them.

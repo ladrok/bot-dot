@@ -797,5 +797,7 @@
   "Move up": "上へ移動",
   "Move down": "下へ移動",
   "Select text": "テキストを選択",
-  "Select the words to quote.": "引用する言葉を選んでください。"
+  "Select the words to quote.": "引用する言葉を選んでください。",
+  "Sign in with Mistral": "Mistral でサインイン",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe での作業は、再度サインインするか別のモデルを選ぶまで待機します。"
 }

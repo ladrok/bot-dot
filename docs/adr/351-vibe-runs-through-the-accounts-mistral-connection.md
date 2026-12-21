@@ -1,6 +1,6 @@
 # ADR-351: Vibe runs through the account's Mistral connection
 
-- **Status:** Accepted (2026-12-11).
+- **Status:** Accepted (2026-12-11). Amended for Mistral plans by [ADR 369](369-mistral-plan-sign-in-runs-through-vibe.md).
 - **Owning task:** [#2207](https://github.com/ladrok/bot-dot/issues/2207).
 - **Supersedes:** [ADR 347](347-one-installed-bot-can-reply-through-vibe.md).
 - **Builds on:** [ADR 348](348-mistral-is-an-account-model-connection.md), [ADR 349](349-vibe-uses-the-tools-granted-to-its-run.md), [ADR 350](350-mistral-serves-the-chief-and-bots-in-their-working-contexts.md).

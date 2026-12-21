@@ -90,6 +90,8 @@ struct ModelSetupView: View {
             KeyControls(model: model, state: state, account: .openaiKey, title: tr("OpenAI project key"), line: state.hint(of: .openaiKey))
         case .chatgpt:
             ChatgptControls(model: model, state: state, inSetup: true)
+        case .vibe:
+            VibeControls(model: model, state: state)
         case .mistral:
             KeyControls(model: model, state: state, account: .mistral, title: "Mistral", line: state.hint(of: .mistral))
         case .google:

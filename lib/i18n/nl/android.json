@@ -819,5 +819,7 @@
   "Move up": "Omhoog",
   "Move down": "Omlaag",
   "Select text": "Tekst selecteren",
-  "Select the words to quote.": "Selecteer de woorden die je wilt citeren."
+  "Select the words to quote.": "Selecteer de woorden die je wilt citeren.",
+  "Sign in with Mistral": "Inloggen met Mistral",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Het werk met Mistral Vibe wacht tot je opnieuw inlogt of een ander model kiest."
 }

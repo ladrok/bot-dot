@@ -419,6 +419,14 @@ fun SettingsScreen(
                     }
                 }
 
+                val vibePlan = setup?.vibePlan
+                if (modelApi != null && vibePlan != null) FoldSection("Mistral Vibe", vibePlan.label) {
+                    VibePlanControls(modelApi, vibePlan) { updated ->
+                        setup = setup?.copy(vibePlan = updated)
+                        if (updated.login == null) runCatching { modelApi.settings() }.onSuccess { info = it; edit = it.settings }
+                    }
+                }
+
                 val mistralKey = setup?.mistralApiKey
                 if (modelApi != null && mistralKey != null) FoldSection("Mistral", mistralKey.label) {
                     ModelApiKeyControls(modelApi, ModelKeyConnection.Mistral, mistralKey) { updated ->

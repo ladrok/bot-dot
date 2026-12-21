@@ -76,6 +76,7 @@ struct AccountsKeysView: View {
                 if setup.openaiProjectKey != nil {
                     KeyControls(model: model, state: state, account: .openaiKey, title: tr("OpenAI project key"), line: state.value(of: .openaiKey))
                 }
+                if setup.vibePlan != nil { VibeControls(model: model, state: state) }
                 if setup.mistralApiKey != nil {
                     KeyControls(model: model, state: state, account: .mistral, title: "Mistral", line: state.value(of: .mistral))
                 }
@@ -334,5 +335,54 @@ struct GoogleControls: View {
         }
         if busy { Text(tr("Checking…")).font(.footnote).foregroundStyle(.secondary) }
         ConnectionNoteText(note: state.note(of: .google))
+    }
+}
+
+struct VibeControls: View {
+    let model: ModelConnectionsModel
+    let state: ModelConnectionsState
+    @State private var signingOut = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let busy = state.busy(of: .vibe)
+        if let plan = state.setup?.vibePlan {
+            Section {
+                LabeledContent("Mistral Vibe", value: plan.label)
+                if let login = plan.login {
+                    if let link = login.url, let url = URL(string: link) {
+                        Button(tr("Open the sign-in page")) { openURL(url) }
+                    }
+                    if let code = login.code { Text(code).monospaced().textSelection(.enabled) }
+                    if login.checking { Text(tr("Checking…")) }
+                    Button(tr("Cancel")) { Task { _ = await model.run { try await $0.vibeCancel() } } }
+                } else {
+                    Button(plan.status == "ready" ? tr("Sign in again") : tr("Sign in with Mistral")) {
+                        Task {
+                            if await model.run({ try await $0.vibeStart() }),
+                               let link = model.state?.setup?.vibePlan?.login?.url, let url = URL(string: link) {
+                                openURL(url)
+                            }
+                        }
+                    }
+                    if plan.status == "ready" {
+                        Button(tr("Sign out"), role: .destructive) { signingOut = true }
+                    }
+                }
+                if busy { ProgressView() }
+                if let error = plan.error { Text(error).foregroundStyle(.red) }
+                ConnectionNoteText(note: state.note(of: .vibe))
+            }
+            .disabled(busy)
+            .task(id: plan.login != nil) {
+                if plan.login != nil { try? await model.store.waitForVibe() }
+            }
+            .alert(tr("Sign out"), isPresented: $signingOut) {
+                Button(tr("Sign out"), role: .destructive) { Task { _ = await model.run { try await $0.vibeSignOut() } } }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("Work on Mistral Vibe will wait until you sign in again or choose another model."))
+            }
+        }
     }
 }

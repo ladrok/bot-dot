@@ -2234,5 +2234,7 @@
   "Reading the files": "Lecture des fichiers",
   "Available to this bot": "Disponible pour ce bot",
   "Join a room": "Rejoindre un salon",
-  "That isn't a room's invite link.": "Ce n'est pas un lien d'invitation à un salon."
+  "That isn't a room's invite link.": "Ce n'est pas un lien d'invitation à un salon.",
+  "Sign in with Mistral": "Se connecter avec Mistral",
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Le travail avec Mistral Vibe attendra que tu te reconnectes ou que tu choisisses un autre modèle."
 }

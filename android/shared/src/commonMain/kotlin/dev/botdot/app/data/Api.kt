@@ -808,6 +808,11 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     suspend fun verifyModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("POST", connection.path))
     suspend fun removeModelApiKey(connection: ModelKeyConnection): ModelApiKey = json.decodeFromString(send("DELETE", connection.path))
 
+    suspend fun vibePlan(): VibePlan = json.decodeFromString(get("/setup/vibe-plan"))
+    suspend fun vibeStart(): VibePlan = json.decodeFromString(send("POST", "/setup/vibe-plan/login"))
+    suspend fun vibeCancel(): VibePlan = json.decodeFromString(send("DELETE", "/setup/vibe-plan/login"))
+    suspend fun vibeSignOut(): VibePlan = json.decodeFromString(send("DELETE", "/setup/vibe-plan"))
+
     suspend fun googleSignIn(): GoogleSignIn = json.decodeFromString(get("/setup/agy-google"))
     suspend fun googleStart(): GoogleSignIn = json.decodeFromString(send("POST", "/setup/agy-google/login"))
     suspend fun googleCancel(): GoogleSignIn = json.decodeFromString(send("DELETE", "/setup/agy-google/login"))

@@ -1547,7 +1547,7 @@ data class SettingsInfo(
 
     fun canThink(id: String): Boolean {
         val model = shownModel(id)
-        if (effectiveModel(model).startsWith("codex:custom-responses-") || effectiveModel(model).startsWith("vibe:mistral:") || effectiveModel(model).startsWith("agy:google:")) return false
+        if (effectiveModel(model).startsWith("codex:custom-responses-") || effectiveModel(model).startsWith("vibe:") || effectiveModel(model).startsWith("agy:google:")) return false
         return if (mixed) models.firstOrNull { it.id == effectiveModel(model) }?.effort ?: !effectiveModel(model).startsWith("codex:project-key:")
         else if (provider == null) BotSettings.canThink(models, model)
         else models.firstOrNull { it.id == model.ifEmpty { provider.main } }?.effort == true
@@ -1588,6 +1588,7 @@ data class SettingsInfo(
     /** A model's name, with its provider's first when it is not Claude's: "DeepSeek · DeepSeek V4 Pro". */
     fun modelLabel(id: String): String {
         val shown = shownModel(id)
+        if (shown == "vibe:plan:default") return "Mistral Vibe"
         val choice = models.firstOrNull { it.id == shown } ?: return when {
             shown.startsWith("codex:custom-responses-") -> shown.substringAfter(':').substringAfter(':')
             shown.startsWith("vibe:mistral:") -> "Mistral · ${shown.removePrefix("vibe:mistral:")}"
@@ -1785,6 +1786,19 @@ data class GoogleSignIn(
 @Serializable
 data class GoogleLink(val link: String, val expiresAt: String = "")
 
+@Serializable
+data class VibeLogin(val url: String? = null, val code: String? = null, val checking: Boolean = false)
+
+@Serializable
+data class VibePlan(val status: String = "disconnected", val login: VibeLogin? = null, val error: String? = null) {
+    val unused: Boolean get() = status == "disconnected" && login == null && error == null
+    val label: String get() = when {
+        login != null -> tr("Waiting for sign-in")
+        status == "ready" -> tr("Connected")
+        else -> tr("Not connected")
+    }
+}
+
 enum class ModelKeyConnection(internal val path: String) {
     OpenAI("/setup/openai-project-key"),
     Mistral("/setup/mistral-api-key"),
@@ -1803,12 +1817,13 @@ data class SetupInfo(
     val chatgpt: ChatgptPlan? = null,
     val chatgptReady: Boolean = false,
     val openaiProjectKey: OpenAIProjectKey? = null,
+    val vibePlan: VibePlan? = null,
     val mistralApiKey: ModelApiKey? = null,
     val agyGoogle: GoogleSignIn? = null,
     val modelReady: Boolean? = null,
     val customResponses: List<CustomResponsesConnection>? = null,
 ) {
-    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || mistralApiKey != null || agyGoogle?.available == true || customResponses != null) && !claude.loggedIn))
+    val opensModelSetup: Boolean get() = !done && (chatgpt != null || ((openaiProjectKey != null || vibePlan != null || mistralApiKey != null || agyGoogle?.available == true || customResponses != null) && !claude.loggedIn))
     val canFinishModelSetup: Boolean get() = modelReady ?: (chatgptReady || claude.loggedIn)
 }
 

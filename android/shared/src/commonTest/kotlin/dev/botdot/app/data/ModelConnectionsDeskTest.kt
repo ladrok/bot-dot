@@ -17,6 +17,15 @@ class ModelConnectionsDeskTest {
 
     private fun state(json: String, features: List<String> = emptyList()) = ModelConnectionsState(setup = setup(json), features = features)
 
+    @Test fun vibeSignInStaysVisibleWhileWaitingAndShowsThePlanWhenConnected() {
+        val pending = state("""{"modelReady":true,"vibePlan":{"status":"disconnected","login":{"code":"ABCD"}}}""")
+        assertTrue(ModelConnection.VIBE in pending.setupChoices!!.main)
+        val ready = state("""{"modelReady":true,"vibePlan":{"status":"ready"}}""")
+        assertEquals(tr("Connected"), ready.value(ModelConnection.VIBE))
+        val unused = state("""{"modelReady":true,"vibePlan":{"status":"disconnected"}}""")
+        assertTrue(ModelConnection.VIBE in unused.setupChoices!!.other)
+    }
+
     @Test fun setupListsWhatCanBeConnectedAndWhatCannot() {
         val s = state("""{"done":false,"claude":{"installed":true,"loggedIn":false},"modelReady":false,
             "mistralApiKey":{"status":"disconnected"},"agyGoogle":{"status":"unavailable","reason":"Not on this machine."}}""")

@@ -637,19 +637,27 @@ test('no workflow bumps Claude Code', () => {
   }
 });
 
-// Build all: one click starts the three release workflows as runs by hand, so each keeps its version, tests and
+// Build all: one click starts the four release workflows as runs by hand, so each keeps its version, tests and
 // publishing; it holds no secret and never builds anything itself.
-test('Build all starts the Android, image and desktop releases as their own runs and follows them', () => {
+test('Build all starts the Android, image, desktop and iOS releases as their own runs and follows them', () => {
   const wf = workflow('build-all.yml');
   assert.deepEqual(Object.keys(wf.on), ['workflow_dispatch']);
   assert.doesNotMatch(JSON.stringify(wf), /secrets\.|environment/);
   const runs = (job) => wf.jobs[job].steps.map((st) => st.run || '').join('\n');
   assert.match(runs('android'), /build-all\.sh start android\.yml/);
   assert.match(runs('desktop'), /build-all\.sh start desktop-release\.yml/);
+  assert.match(runs('ios'), /build-all\.sh start ios-release\.yml/);
   assert.equal(wf.jobs.images.needs, 'android', 'the image carries the newest released app');
   assert.match(wf.jobs.images.if, /!cancelled\(\)/, 'the images are built when Android fails');
   assert.match(runs('images'), /build-all\.sh find images\.yml/, 'it follows the build the Android run started');
   assert.equal(wf.jobs.desktop.needs, undefined, 'the desktop app builds beside them');
+  assert.equal(wf.jobs.ios.needs, undefined, 'and so does the iOS app');
+  // Build all starts each release with no inputs, so every input of one needs a default.
+  for (const file of ['android.yml', 'images.yml', 'desktop-release.yml', 'ios-release.yml']) {
+    for (const [name, input] of Object.entries(workflow(file).on.workflow_dispatch?.inputs || {})) {
+      assert.ok(!input.required || input.default, `${file}: the input ${name} has a default`);
+    }
+  }
   for (const job of Object.values(wf.jobs)) assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
   // What it relies on: a run of Android by hand starts the image build itself.
   const step = workflow('android.yml').jobs.publish.steps.find((st) => /gh workflow run images\.yml/.test(st.run || ''));

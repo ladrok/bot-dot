@@ -1,10 +1,13 @@
 # Releases everything in one click (Actions → Build all → Run workflow, on main): the Android app (android.yml), then
-# the server images that carry it (images.yml), and beside them the desktop app (desktop-release.yml).
+# the server images that carry it (images.yml), and beside them the desktop app (desktop-release.yml) and the iOS app
+# (ios-release.yml, to TestFlight).
 #
 # It starts each one as its own run, exactly as a run by hand would, and follows it: each keeps its own version
 # (its run number), its tests before publishing, and its own page in Actions. A run of Android by hand starts the
 # image build itself once the app is released, so this follows that run; when Android fails, the images are still
-# built, with the last released app. This run fails when any of the three does, and its summary links each.
+# built, with the last released app. The iOS app goes out as the version ios-release.yml has as its default; another
+# version is a run of iOS release by hand. Android and iOS each ask the owner for their one approval (release-approval).
+# This run fails when any of the four does, and its summary links each.
 # Cancelling this run leaves the runs it started going: cancel those in Actions.
 name: Build all
 
@@ -70,3 +73,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Desktop
         run: deploy/build-all.sh wait "$(deploy/build-all.sh start desktop-release.yml)" Desktop
+
+  ios:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Longer than the others: it waits for the owner's approval, then tests and archives on a Mac (one took 133 minutes).
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: iOS
+        run: deploy/build-all.sh wait "$(deploy/build-all.sh start ios-release.yml)" iOS

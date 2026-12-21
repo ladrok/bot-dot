@@ -316,6 +316,7 @@ struct LoginForm: View {
         if let line = model.replacesLine(key, type: form.type, username: username ?? form.typed) {
             Text(line).font(.subheadline).foregroundStyle(.secondary)
         }
+        Text(form.lead).font(.subheadline).foregroundStyle(.secondary)
         if !form.types.isEmpty {
             Picker(form.typeLabel, selection: Binding(get: { form.type }, set: { model.choose(key, $0) })) {
                 ForEach(form.types, id: \.id) { Text($0.label).tag($0.id) }

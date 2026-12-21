@@ -472,6 +472,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     // Who is next, of the one message the rule picks (Groups.next): its heads stand under the working lines.
     val namedHere by remember { derivedStateOf { newestNames(vm.rows.filterIsInstance<GroupItem.Reply>().map { it.run.id to it.run.cards.takeIf { _ -> it.run.status == "success" } }) } }
     val next by remember { derivedStateOf { Groups.next(vm.rows.filterIsInstance<GroupItem.Message>().map { it.message }, vm.working) } }
+    val needs = rememberNeeds(app, chatKey, namedHere)
     // From a search match, a question in Needs you or a tapped notification: go to that reply (older pages until it is
     // there), open the fold it is in and mark it for a moment, as a tap on the question an answer quotes does.
     var marked by remember { mutableStateOf<String?>(null) }
@@ -597,7 +598,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                 waiting.forEach { m -> androidx.compose.runtime.key(m.id) { WaitingMessage(m.text, m.attachments, waitsWords(m, bots), onSteer = if (canSteerGroup(features) && waitsLine(m, bots).isNotEmpty()) ({ vm.steer(m) }) else null) { vm.takeBack(m) }; m.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.align(Alignment.End).padding(end = Space.s8)) } } }
                             }
                             if (sent != null && vm.working.isNotEmpty()) SentBubble(sent, above = false, sentArrives)
-                            ChatNeeds(app, chatKey, except = namedHere.values.flatten().toSet()) // what stands under a reply, not again here
+                            ChatNeeds(needs)
                         }
                     }
                     if (vm.loaded && vm.rows.isEmpty() && vm.sent == null) item {
@@ -641,7 +642,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                         GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
                                     }
                                 }
-                                if (x.run.status == "success") NamedCards(app, chatKey, namedHere[x.run.id])
+                                if (x.run.status == "success") NamedCards(needs, namedHere[x.run.id])
                                 // Its hand-on gave no turn (a paused member, a bot outside the group, a writer that left): one faint line each.
                                 x.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(start = Space.s8)) }
                             }

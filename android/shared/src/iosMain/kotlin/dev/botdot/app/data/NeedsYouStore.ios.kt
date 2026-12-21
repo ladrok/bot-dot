@@ -18,8 +18,8 @@ class NeedsYouStore(home: HomeStore, chat: String?) {
     private val scope = MainScope()
     private val store = home.store
     private val api = home.api
-    // With a chat ("chief", a bot's id, "group:<id>"): the cards at its end and those its messages name (Android's ChatNeeds).
-    private val desk = NeedsDesk(store, api, scope, chat) { shortClock(it) }
+    // With a chat ("chief", a bot's id, "group:<id>"): the cards at its end and those its messages name (ChatPlace).
+    private val desk = NeedsDesk(store, api, scope, chat, time = { shortClock(it) })
 
     /** In a chat: the ids of the cards each of its messages names, which stand under them and not at its end. */
     fun namedHere(lists: List<List<String>>) = desk.namedHere(lists)
@@ -27,6 +27,7 @@ class NeedsYouStore(home: HomeStore, chat: String?) {
     init {
         // The live feed: a card answered elsewhere, or withdrawn by its bot, goes from the list.
         scope.followFeed(api, store)
+        if (chat != null) scope.launch { desk.load() } // Needs you reads its lists itself
     }
 
     /** Calls [onChange] with Needs you now and after every change, until the returned job is cancelled or [close]. */
@@ -60,7 +61,7 @@ class NeedsYouStore(home: HomeStore, chat: String?) {
 
     /** The answers typed on a question's card. */
     @Throws(Exception::class)
-    suspend fun answer(key: String, answers: List<String>) = desk.answer(key, answers)
+    suspend fun answer(key: String, answers: List<String>) { desk.answer(key, answers) }
 
     /** Back in the app, after a sign-in page in the browser. */
     @Throws(Exception::class)

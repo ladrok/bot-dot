@@ -56,9 +56,9 @@ class NeedsDeskTest {
         suspend fun posts(): List<Sent> = sent().filter { it.method == "POST" }
     }
 
-    private fun TestScope.desk(on: Api = api, chat: String? = null): Pair<Store, NeedsDesk> {
+    private fun TestScope.desk(on: Api = api, chat: String? = null, secrets: NeedsSecrets = NeedsSecrets(), openApps: (() -> Unit)? = null): Pair<Store, NeedsDesk> {
         val store = Store(backgroundScope, MutableStateFlow(null))
-        val desk = NeedsDesk(store, on, backgroundScope, chat) { "13:52" }
+        val desk = NeedsDesk(store, on, backgroundScope, chat, secrets, openApps) { "13:52" }
         store.version.set(VersionInfo(features = listOf(VaultTypes.FEATURE)))
         store.chief.set(ChiefOverview())
         store.dashboard.set(Dashboard())
@@ -381,10 +381,31 @@ class NeedsDeskTest {
         runCurrent()
         assertFalse(desk.saveLogin("r:r2", assertNotNull(desk.state.value.cards.single().login).type, "me", "hunter2", ""))
         runCurrent()
-        assertEquals("Bitwarden is locked: enter your master password too.", desk.state.value.notice)
         val card = desk.state.value.cards.single()
+        assertEquals("Bitwarden is locked: enter your master password too.", card.failed, "on its card, where its password is empty again")
         assertNull(card.busy)
         assertEquals("me", assertNotNull(card.login).typed, "the card is back as it was left")
+    }
+
+    @Test fun aCardAnsweredElsewhereGoesWhenItsAnswerIsRefused() = runTest {
+        var status = 409
+        val botdot = FakeBotdot { if (it.method == "POST") status to """{"error":"It was answered already"}""" else 200 to "{}" }
+        val store = Store(backgroundScope, MutableStateFlow(botdot.api))
+        runCurrent() // the Store takes its botdot first, and starts from nothing: what is set here comes after
+        val desk = NeedsDesk(store, botdot.api, backgroundScope, "b") { "13:52" }
+        store.needs.set(loginRequest())
+        runCurrent()
+        suspend fun reads() = botdot.sent().count { it.method == "GET" }
+        val before = reads()
+        desk.press("r:r2", NeedsDesk.NO)
+        val after = reads()
+        assertTrue(after > before, "botdot knows better: the lists are read again")
+        store.needs.set(loginRequest())
+        runCurrent()
+        assertEquals("It was answered already", desk.state.value.cards.single().failed)
+        status = 502
+        desk.press("r:r2", NeedsDesk.NO)
+        assertEquals(after, reads(), "not when botdot is not there")
     }
 
     @Test fun aBotsPlanForTheChiefOpensItsChat() = runTest {
@@ -642,7 +663,126 @@ class NeedsDeskTest {
         assertNull(list.single().actLabel, "its buttons are its own, not one main button")
     }
 
-    // ---------- in a chat (Android's ChatNeeds) ----------
+    // ---------- what Android draws of it too (ADR 377) ----------
+
+    @Test fun questionsStandAboveTheCards() = runTest {
+        val (store, desk) = desk()
+        store.groups.set(Group.list("""[{"id":"dev","name":"Dev","asks":{"botId":"z","botName":"Coder","text":"Which day?","runId":"r1"}}]"""))
+        store.bots.set(listOf(bot("""{"id":"b","name":"Mail Sorter","asks":{"text":"Archive the old mail?","runId":"r9"},"jobs":[{"id":"1","name":"Digest","approved":false,"prompt":"Sum up"}]}""")))
+        store.needs.set(Needs())
+        runCurrent()
+        assertEquals(listOf("q:b:r9", "group:dev", "j:b:1"), desk.state.value.cards.map { it.key })
+        assertEquals(3, desk.state.value.open, "a bot that asks waits as a card does: the list is not done")
+        assertNull(desk.state.value.allDone)
+        assertEquals("r9", desk.state.value.cards.first().answer?.of, "what is typed and not sent is kept by the reply that asks")
+    }
+
+    @Test fun whatTheStoreHoldsIsShownAtOnce() = runTest {
+        val store = Store(backgroundScope, MutableStateFlow(null))
+        store.bots.set(emptyList())
+        store.needs.set(Needs(asks = listOf(ask(permission))))
+        assertEquals(listOf("a:a1"), NeedsDesk(store, api, backgroundScope).state.value.cards.map { it.key }, "before anything ran: no empty screen first")
+    }
+
+    @Test fun aClosedCardKeepsTheRestForWhenItOpens() = runTest {
+        val (store, desk) = desk()
+        store.bots.set(listOf(bot("""{"id":"ops","name":"Ops","jobs":[{"id":"j1","name":"Disk check","kind":"script","cron":"0 9 * * *","approved":true,"script":"df -h","change":{"at":"x","by":"bot","script":"df -h /","summary":"It looks at the main disk alone."}}]}""")))
+        store.needs.set(Needs())
+        runCurrent()
+        val card = desk.state.value.cards.single()
+        assertTrue(card.folds)
+        val closed = card.blocks.filter { it.shows == NeedsWhen.ALWAYS }
+        assertEquals("It looks at the main disk alone.", closed.first().text)
+        assertEquals(SEE_FULL_CHANGE, closed.first().more)
+        assertTrue(closed.none { it.look == NeedsLook.CODE }, "the scripts wait for the card to open")
+        assertEquals(listOf("df -h", "df -h /"), card.blocks.filter { it.look == NeedsLook.CODE }.map { it.text })
+        assertTrue(assertNotNull(card.buttons.first { it.id == NeedsDesk.ALWAYS }.ask).grave)
+        // A card that is typed into never folds.
+        store.bots.set(emptyList())
+        store.needs.set(loginRequest())
+        runCurrent()
+        assertFalse(desk.state.value.cards.single().folds)
+        assertEquals("It goes straight into your vault. The bot never sees the password.", desk.state.value.cards.single().login?.lead)
+    }
+
+    @Test fun anAnswerToAQuestionSaysWhetherItWent() = runTest {
+        var tries = 0
+        val botdot = FakeBotdot { r -> if (r.path == "/bots/b/run" && ++tries == 1) 500 to """{"error":"botdot is busy"}""" else 200 to """{"id":"run2"}""" }
+        val (store, desk) = desk(botdot.api)
+        store.bots.set(listOf(bot("""{"id":"b","name":"B","asks":{"text":"Archive?","runId":"r9"}}""")))
+        store.needs.set(Needs())
+        runCurrent()
+        assertFalse(desk.answer("q:b:r9", listOf("Yes")), "refused: the phone keeps what was typed")
+        assertFalse(desk.answer("q:b:r9", listOf("  ")), "nothing to send")
+        assertTrue(desk.answer("q:b:r9", listOf("Yes")))
+    }
+
+    @Test fun anUnlockGoesOnAfterItsScreenAndEveryScreenShowsIt() = runTest {
+        val said = mutableListOf<String>()
+        val secrets = NeedsSecrets { said += it }
+        val open = Mutex(locked = true)
+        val botdot = FakeBotdot { r -> if (r.path.endsWith("/unlock")) open.withLock { }; 200 to "{}" }
+        val (store, first) = desk(botdot.api, secrets = secrets)
+        store.bots.set(emptyList())
+        store.needs.set(locked())
+        runCurrent()
+        val going = launch { first.unlock("right one") }
+        runCurrent()
+        assertEquals("Unlocking Password Manager…", first.state.value.cards.single().busy)
+        first.close()
+        val second = NeedsDesk(store, botdot.api, backgroundScope, secrets = secrets)
+        runCurrent()
+        assertEquals("Unlocking Password Manager…", second.state.value.cards.single().busy)
+        open.unlock()
+        going.join()
+        runCurrent()
+        assertEquals(listOf("Bitwarden is unlocked"), said, "said once, by the phone, whatever is on screen")
+        assertNull(second.state.value.cards.single().busy)
+        assertNull(second.state.value.notice)
+    }
+
+    @Test fun openAppsStandsOnlyWhereThePhoneHasThatScreen() = runTest {
+        val card = ask("""{"id":"c1","kind":"connect-app","title":"Set up Composio","name":"Gmail","act":{"verb":"open","screen":"connectors","label":"Open Apps"},"bot":{"id":"b","name":"B"}}""")
+        var opened = 0
+        for ((openApps, labels) in listOf<Pair<(() -> Unit)?, List<String>>>(null to listOf("Not now"), { opened++; Unit } to listOf("Not now", "Open Apps"))) {
+            val (store, desk) = desk(openApps = openApps)
+            store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+            store.bots.set(emptyList())
+            store.needs.set(Needs(asks = listOf(card)))
+            runCurrent()
+            assertEquals(labels, desk.state.value.cards.single().buttons.map { it.label })
+            desk.press("a:c1", NeedsDesk.YES)
+        }
+        assertEquals(1, opened)
+    }
+
+    @Test fun anAskTheRunsYesCouldNotAnswerSaysWhyOnItsOwnCard() = runTest {
+        val botdot = FakeBotdot { r -> if (r.path == "/asks/batch/run1") 200 to """{"answers":[{"id":"a1","ok":true},{"id":"a2","ok":false,"error":"That app is gone."}]}""" else 404 to "{}" }
+        val (store, desk) = desk(botdot.api)
+        store.bots.set(emptyList())
+        store.needs.set(Needs(asks = listOf("a1", "a2").map { ask("""{"id":"$it","kind":"permission","permission":"web","bot":{"id":"b","name":"B"},"batch":{"id":"run1","title":"B waits for 2 things"}}""") }))
+        runCurrent()
+        assertEquals(listOf(listOf("b:run1", "a:a1", "a:a2")), needsGroups(desk.state.value.cards).map { g -> g.map { it.key } }, "one card with each ask's own under it")
+        desk.press("b:run1", NeedsDesk.YES)
+        runCurrent()
+        assertEquals("That app is gone.", desk.state.value.cards.first { it.key == "a:a2" }.failed)
+    }
+
+    // ---------- in a chat (ChatPlace) ----------
+
+    @Test fun aLoginDeclinedInAChatStaysAsALineUnderItsMessage() = runTest {
+        val botdot = FakeBotdot { 200 to "{}" }
+        val (store, desk) = desk(botdot.api, chat = "b")
+        store.bots.set(emptyList())
+        store.needs.set(loginRequest())
+        runCurrent()
+        assertTrue(botdot.sent().isEmpty(), "a chat's cards are read by who keeps the store")
+        desk.press("r:r2", NeedsDesk.NO)
+        runCurrent()
+        assertTrue(desk.state.value.cards.isEmpty())
+        val line = NamedCards.of(desk.state.value.named, listOf("r2")).single()
+        assertEquals("A login for shop.example" to "Declined", line.title to line.blocks.single().text)
+    }
 
     @Test fun aBotsChatHasItsOwnCardsUnnamedWithItsSuggestionAndNoApproveAll() = runTest {
         val (store, desk) = desk(chat = "coder")

@@ -57,7 +57,6 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import dev.botdot.app.data.tr
 import okio.Path.Companion.toOkioPath
 
 /** The app's shared pieces: settings, the API for the chosen botdot, the live feed, what it has, notifications. */
@@ -105,38 +104,10 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** The tile Home asked the Board's page to show: that page scrolls to it once and clears this (ADR 283). */
     var boardTile: String? by androidx.compose.runtime.mutableStateOf(null)
 
-    /** True while Bitwarden unlocks. It runs here, not in a screen, so you can keep using the app meanwhile. */
-    val bwUnlocking = MutableStateFlow(false)
-    /** Why the last unlock didn't work, shown on the Bitwarden card until the next try. */
-    val bwUnlockError = MutableStateFlow<String?>(null)
+    /** Bitwarden unlocking and the logins being saved: they run here, not in a screen, so you can keep using the app meanwhile. */
+    val secrets = dev.botdot.app.data.NeedsSecrets { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
 
-    fun unlockBitwarden(api: Api, masterPassword: String) {
-        if (bwUnlocking.value) return
-        bwUnlocking.value = true
-        bwUnlockError.value = null
-        scope.launch {
-            val r = runCatching { api.unlockBitwarden(masterPassword) }
-            val error = r.exceptionOrNull()?.let { dev.botdot.app.data.unlockFailed(it) }
-            bwUnlockError.value = error
-            bwUnlocking.value = false
-            Toast.makeText(this@BotDotApp, error ?: tr("Bitwarden is unlocked"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** Logins being saved (their request ids). Like unlocking, it runs here so you needn't wait for it. */
-    val savingLogins = MutableStateFlow(setOf<String>())
-
-    fun saveLogin(api: Api, requestId: String, body: kotlinx.serialization.json.JsonObject, botName: String) {
-        if (requestId in savingLogins.value) return
-        savingLogins.value += requestId
-        scope.launch {
-            val r = runCatching { api.answerRequest(requestId, body) }
-            val error = r.exceptionOrNull()?.let { dev.botdot.app.data.loginNotSaved(it) }
-            store.needs.refresh()
-            savingLogins.value -= requestId
-            Toast.makeText(this@BotDotApp, error ?: tr("Saved. {botName} will continue.", "botName" to botName), Toast.LENGTH_SHORT).show()
-        }
-    }
+    fun unlockBitwarden(api: Api, masterPassword: String) { scope.launch { secrets.unlock(api, masterPassword) } }
 
     /** The front door's session, kept on the phone (ADR 028): every request to botdot carries it. */
     val session by lazy { Session.onPhone(this) }

@@ -3,6 +3,7 @@ package dev.botdot.app.ui
 import dev.botdot.app.data.connectorTooLong
 import dev.botdot.app.data.TOO_LONG
 import dev.botdot.app.data.connectorAlways
+import dev.botdot.app.data.connectorLine
 import dev.botdot.app.data.connectorOnce
 import dev.botdot.app.data.connectorDetails
 import dev.botdot.app.data.without
@@ -130,31 +131,31 @@ class ConnectorCardTest {
 
     @Test fun aRunThatWaitsSaysSoUnderTheTitle() {
         val a = ask(",$rows,\"held\":true")
-        assertEquals("Mail Writer waits for your answer", connectorState("Mail Writer", a.held, a.stoppedAt, clock))
+        assertEquals("Mail Writer waits for your answer", connectorLine("Mail Writer", a.held, a.stoppedAt, clock))
         // Held, whatever else the ask says.
-        assertEquals("Mail Writer waits for your answer", connectorState("Mail Writer", true, "2026-10-05T13:52:00.000Z", clock))
+        assertEquals("Mail Writer waits for your answer", connectorLine("Mail Writer", true, "2026-10-05T13:52:00.000Z", clock))
     }
 
     @Test fun oneThatStoppedWaitingSaysWhen() {
         val a = ask(",$rows,\"held\":false,\"stoppedAt\":\"2026-10-05T13:52:00.000Z\",\"then\":{\"who\":\"bot\",\"text\":\"It carries on when you allow it.\"}")
-        assertEquals("Mail Writer stopped waiting at 13:52", connectorState("Mail Writer", a.held, a.stoppedAt, clock))
+        assertEquals("Mail Writer stopped waiting at 13:52", connectorLine("Mail Writer", a.held, a.stoppedAt, clock))
         assertEquals("It carries on when you allow it.", a.then?.line())
     }
 
     @Test fun withoutTheStateTheLineIsTodays() {
         // An older server; not held but no time; a time this app cannot read.
         val old = ask("")
-        assertNull(connectorState("Mail Writer", old.held, old.stoppedAt, clock))
-        assertNull(connectorState("Mail Writer", false, null, clock))
-        assertNull(connectorState("Mail Writer", null, "2026-10-05T13:52:00.000Z", clock))
-        assertNull(connectorState("Mail Writer", false, "ten minutes ago")) // the app's own short time reads no such time
+        assertNull(connectorLine("Mail Writer", old.held, old.stoppedAt, clock))
+        assertNull(connectorLine("Mail Writer", false, null, clock))
+        assertNull(connectorLine("Mail Writer", null, "2026-10-05T13:52:00.000Z", clock))
+        assertNull(connectorLine("Mail Writer", false, "ten minutes ago", ::shortTime)) // the app's own short time reads no such time
         val odd = ask(",\"held\":\"false\",\"stoppedAt\":7")
-        assertNull(connectorState("Mail Writer", odd.held, odd.stoppedAt, clock))
+        assertNull(connectorLine("Mail Writer", odd.held, odd.stoppedAt, clock))
     }
 
     @Test fun theAppsShortTimeIsUsed() {
         // The same words as the times beside the chat's messages, in the phone's time zone.
         val at = "2020-03-04T13:52:00.000Z"
-        assertEquals("Mail Writer stopped waiting at ${shortTime(at)}", connectorState("Mail Writer", false, at))
+        assertEquals("Mail Writer stopped waiting at ${shortTime(at)}", connectorLine("Mail Writer", false, at, ::shortTime))
     }
 }

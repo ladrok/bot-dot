@@ -51,7 +51,7 @@ function page({ answer = () => [200, { rooms: [ROOM], invites: [INVITE] }], myBo
     md: (t) => `<p>${esc(t)}</p>`, copyBtn: () => '', msgTime: (iso) => String(iso).slice(11, 16), plain: (t) => t,
     escMentions: (t) => esc(t), botFigure: (c) => `<div class="avatar head" data-c="${c}"></div>`,
     Unread: { tint: (c) => c, line: () => '<div class="new-line"></div>' }, ICON: { back: '<back>' }, BACK_BTN: '<button data-back></button>',
-    composerHTML: () => '<form class="composer"></form>', wireComposer() {},
+    composerHTML: () => '<form class="composer"></form>', MessageBox: { wire() {} },
   });
   vm.runInContext(`${src}\nObject.assign(this, { rooms, door, setRoomsOn, loadRooms, loadRoomChat, roomsRowHTML, drawRoomsKeys, roomsListHTML, roomThreadHTML, roomMessageHTML, roomMentionBots, roomWorkingHTML, sendToRoom, answerInvite, openRoomSettings, roomById, roomNews, markRoomRead, roomsBadge, newLineFor, joinFromLink, joinHash, roomLinkHTML, openRoomMaker, roomLinkToken, openJoinBox });`, ctx);
   const flush = () => new Promise((r) => setImmediate(r));
@@ -203,7 +203,7 @@ test('web: a message is sent with its key, and the bots at work show with one St
   const w = p.ctx.roomWorkingHTML(ROOM, [{ account: 'ann', bot: 'scout' }]);
   assert.match(w, /<b>Scout · ann<\/b> · Answering/);
   assert.equal((w.match(/data-room-stop/g) || []).length, 1);
-  // A refused send rejects: the message box keeps the text (wireComposer).
+  // A refused send rejects: the message box keeps the text (message-box.js).
   const no = page({ answer: (url, opts) => (opts.method === 'POST' ? [400, { error: 'At most 4000 characters.' }] : [200, { rooms: [ROOM], invites: [] }]) });
   no.ctx.setRoomsOn(true, 'me');
   await no.flush();

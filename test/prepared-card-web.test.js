@@ -11,7 +11,7 @@ const page = vm.createContext({ ...noDrafts, ...words, esc, state, CHIEF_COLOR: 
 vm.runInContext(read('unread.js'), page);
 vm.runInContext(read('ratings.js'), page);
 vm.runInContext(`${cut('function md(', '// Link bare web addresses after rendering')}
-  ${cut('const fmtSize = ', '// Files botdot already has')}
+  ${cut('const fmtSize = ', '// Quote (#97, quote.js)')}
   ${cut('function actionBot(a)', '// What Approve sends to answer')}
   Object.assign(this, { chiefBubble });`, page);
 const { chiefBubble } = page;

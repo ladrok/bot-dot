@@ -58,7 +58,7 @@ test('web: a delegated reply keeps cards and attachments and does not look for f
     ${read('answer-view.js')}
     ${read('answer-text.js')}
     ${read('answer-view-draw.js')}
-    ${cut('const fileHref = ', '// Files botdot already has')}
+    ${cut('const fileHref = ', '// Quote (#97, quote.js)')}
     ${cut('function botThreadHTML(bot, runs, newFirst = null) {', '// The notes other bots left for a bot')}
     this.botThreadHTML = botThreadHTML; this.AnswerViews = AnswerViews;`, ctx);
   ctx.AnswerViews.use(require('../lib/ui-catalog.json'));

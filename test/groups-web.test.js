@@ -45,7 +45,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
     Figure: { svg: (st, color) => `<svg class="fig" data-st="${st}" data-c="${color}"></svg>`, small: (color) => `<svg class="fig fig-small" data-c="${color}"></svg>`, CHIEF: null },
     CHIEF_BOT: { id: 'chief', name: 'Chief of Staff', color: '#d85a30', jobs: [] }, CHIEF_COLOR: '#d85a30', BACK_BTN: '<back>', ICON: {},
     CSS: { escape: (s) => s }, localStorage: { getItem: (k) => stores[k] ?? null, setItem: (k, v) => { stores[k] = v; } },
-    signedOut: { on: false }, newLine: lib.Unread.lineKeeper(), failedSends: new Map(), openingLines: lib.OpeningLine.keeper(),
+    signedOut: { on: false }, newLine: lib.Unread.lineKeeper(), MessageBox: { wire() {}, leave() {}, takeBack() {} }, openingLines: lib.OpeningLine.keeper(),
     api: async (path, opts = {}) => { said.calls.push([opts.method || 'GET', path, ...(opts.body ? [plain(opts.body)] : [])]); const a = await answer(path, opts); if (a instanceof Error) throw a; return a; },
     toast: (text, bad) => said.toasts.push([text, !!bad]), refresh: async () => { said.refreshed++; }, renderContacts: () => { said.contacts++; },
     flashSaved: () => { said.saved = (said.saved || 0) + 1; }, // "Saved" at the panel's top right (settings.js)
@@ -57,7 +57,7 @@ function page({ features = ['groups', 'unread'], bots = BOTS, groups = [DEV], re
     botMark: (b) => `<svg class="fig fig-small" aria-hidden="true" data-bot="${b.id}" data-c="${b.color}"></svg>`,
     md: (t) => `<p>${esc(t)}</p>`, copyBtn: (t) => `<button class="copy-btn" data-copy="${esc(t)}"></button>`, learnedChips: () => '', learnedOpens: () => '',
     friendlyProblem: () => 'Something went wrong.', dur: (ms) => `${Math.round(ms / 1000)}s`, msgTime: (iso) => String(iso).slice(11, 16), shortTime: (iso) => (iso ? String(iso).slice(11, 16) : ''),
-    mentionSig: () => state.bots.map((b) => b.name).join('|'), messageKey: () => 'k'.repeat(32), withFailed: (a, b) => a || b, readyFiles: (l) => l || [],
+    mentionSig: () => state.bots.map((b) => b.name).join('|'), messageKey: () => 'k'.repeat(32),
     dashStrip: () => '<button class="dash" data-contact="dashboard"></button>', fitStrip() {}, chiefFigure: () => '<chief>', hitHTML: () => '', openChiefChat() {}, openGroupMenu() {}, reducedMotion: () => true,
     $: (sel, root) => (root ? root.querySelector(sel) : doc[sel] ?? null), $$: (sel, root) => (root ? root.querySelectorAll(sel) : Array.isArray(doc[sel]) ? doc[sel] : []),
     document: { activeElement: null }, gaps: [], scrollToNew() {}, redrawChat: (thread, atEnd, draw) => { draw(); if (atEnd) thread.scrollTop = thread.scrollHeight; }, wireChoices() {}, markSearch() {}, setSendBusy() {}, openRun: (id) => said.opened.push(id),
@@ -762,7 +762,7 @@ test('web: a mention is drawn as today, and typing "@" in a group suggests its m
   const h = p.ctx.groupMessageHTML(message('m1', '@Coder and @Weather: which <branch>?'), 'group:g1');
   assert.match(h, /<div class="clamp"><span class="mention" title="@Coder"><svg class="fig fig-small"><\/svg>Coder<\/span> and @Weather: which &lt;branch&gt;\?<\/div>/);
   // The message box of a group is wired to its members and uploads to the group.
-  assert.match(src, /wireComposer\(\$\('form.composer', root\), \(text, files, k\) => sendToGroup\(g\.id, text, files, k\), \(\) => key, key\);/);
+  assert.match(src, /MessageBox\.wire\(\$\('form.composer', root\), key, \(m\) => sendToGroup\(g\.id, m\.text, m\.files, m\.key\)\);/);
   assert.match(src, /const key = `group:\$\{g\.id\}`;/);
 });
 
@@ -928,12 +928,12 @@ test('web: a message that waits for a busy member is drawn as waiting and says f
   assert.equal(p.ctx.waitsLine({ waitsFor: [] }), '');
   // "Take back" removes it and puts its text and files into the message box.
   const back = [];
-  const form = { _takeBack: (text, files) => back.push([text, files.map((f) => f.name)]) };
-  p.doc['#view-group form.composer'] = form;
+  p.ctx.MessageBox.takeBack = (form, chat, message) => back.push([form === p.doc['#view-group form.composer'], chat, message.text, message.attachments.map((f) => f.name)]);
+  p.doc['#view-group form.composer'] = {};
   p.doc['#view-group'] = { dataset: { group: 'g1' } };
   await p.ctx.takeBackInGroup('g1', 'm2', { disabled: false });
   assert.deepEqual(p.said.calls[0], ['DELETE', '/group-chats/g1/messages/m2']);
-  assert.deepEqual(back, [['@Coder also bump the version.', ['notes.txt']]]);
+  assert.deepEqual(back, [[true, 'group:g1', '@Coder also bump the version.', ['notes.txt']]]);
   assert.equal(c.items.has('m2'), false);
   // Its turn came first: the line above the box says so, and the chat is read again.
   const late = page({ reply: async (path, opts) => (opts.method === 'DELETE' ? refused('It has already started.', 409) : { items: [] }) });
@@ -1126,7 +1126,7 @@ test('web: the owner writes once: the message is sent to the group with its file
   const q = page();
   const drawn = q.ctx.groupThreadHTML(q.group(), q.chat([older, asked], { asks: { botId: 'coder', botName: 'Coder', text: 'Which branch?', runId: 'r2', at: at(2) } }));
   assert.deepEqual([...drawn.matchAll(/data-choice="([^"]*)"/g)].map((m) => m[1]), ['main', 'dark-mode']);
-  assert.match(src, /wireChoices\(items, \(t, k\) => sendFrom\(form, \(\) => sendToGroup\(g\.id, t, \[\], k\)\)\);/, 'an answer is a message to the group');
+  assert.match(src, /wireChoices\(items, \(t, k\) => MessageBox\.sendFrom\(form, \(\) => sendToGroup\(g\.id, t, \[\], k\)\)\);/, 'an answer is a message to the group');
 });
 
 // ---------- the sent message, there at once (ALV-005; a bot's chat and the Chief's: test/sent-at-once-web.test.js) ----------

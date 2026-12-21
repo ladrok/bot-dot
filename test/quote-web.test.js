@@ -99,7 +99,7 @@ function chat() {
   const ta = { value: '', scrollHeight: 120, scrollTop: 0, focused: false, cursor: null,
     dispatchEvent: (e) => events.push(e.type), focus() { ta.focused = true; }, setSelectionRange(a, b) { ta.cursor = [a, b]; } };
   const refs = [];
-  const form = { text: ta, isConnected: true, _quote(source, text) { refs.push(Quote.passage(source, text)); } };
+  const form = { text: ta, isConnected: true };
   const view = h('section', { class: 'view' });
   const thread = h('div', { class: 'chat-thread' });
   const bot = h('div', { class: 'bubble from-bot' }, h('div', { class: 'md' }, h('p', {}, 'The backup ran at 3:00.')));
@@ -112,6 +112,7 @@ function chat() {
   let selection = null, cleared = 0;
   const ctx = vm.createContext({ ...words,
     Quote, Math, Number,
+    MessageBox: { quote(to, source, text) { assert.equal(to, form); refs.push(Quote.passage(source, text)); } },
     document: {
       body: { append: (el) => assert.equal(el, btn) },
       createElement: (tag) => { assert.equal(tag, 'button'); return btn; },

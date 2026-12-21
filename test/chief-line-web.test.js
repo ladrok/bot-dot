@@ -237,7 +237,7 @@ function feed({ view = 'chief', chatId = 'c1', stream = null, sending = false } 
   const did = { shown: [], placed: 0 };
   const ctx = vm.createContext({ ...words, ...noDrafts,
     ...feedStandIns(), JSON, window: { EventSource: true }, state, setTimeout: () => 0, clearTimeout() {},
-    chiefTurns: new Map(), openingLines: OpeningLine.keeper(), sendingIn: new WeakSet(sending ? [form] : []),
+    chiefTurns: new Map(), openingLines: OpeningLine.keeper(), MessageBox: { openChat() {}, sending: (f) => sending && f === form },
     $: (sel) => (sel === '#view-chief form.composer' ? form : null),
     placeStatusLines: () => did.placed++, showChat: (id) => did.shown.push(id),
     EventSource: class { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); } },
@@ -312,7 +312,7 @@ test('web: a chat that is read takes its reply that is going on, and what waits,
   let chat = { id: 'c1', busy: true, openingLine: null, queued: [{ id: 'q7', text: 'And the weather?', attachments: [], at: 'x' }, { text: 'no id' }],
     messages: [{ role: 'user', text: 'Ask Web Surfer.' }, { role: 'chief', pending: true, activity: { tool: 'wait_for_run', text: 'Waiting for Web Surfer' } }] };
   const ctx = vm.createContext({ ...words,
-    state, chiefTurns: new Map(), chiefQueued: new Map(), openingLines: OpeningLine.keeper(), OpeningLine,
+    state, chiefTurns: new Map(), chiefQueued: new Map(), openingLines: OpeningLine.keeper(), OpeningLine, MessageBox: { openChat() {} },
     $: (sel) => (sel === '#chat-thread' ? t : sel === '#view-chief form.composer' ? form : null), $$: () => [],
     api: async () => chat, newLine: { first: () => null }, toast: () => assert.fail('no toast'), matchMedia: () => ({ matches: true }),
     writeHash() {}, sayPresent() {}, syncRead() {}, mentionSig: () => 'names', messageHTML: (m) => `<div class="bubble-row">${m.text || ''}</div>`,

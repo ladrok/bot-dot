@@ -1,5 +1,8 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.GroupLine
+import dev.botdot.app.data.GroupLines
+import dev.botdot.app.data.GroupChat
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.FeedEvent
 import dev.botdot.app.data.Group
@@ -33,9 +36,9 @@ class GroupWorkingLineTest {
 
     /** The line under the chat, and the group's row, as the screens word them. */
     private fun TurnLines.under(w: GroupWorking, features: List<String>? = with) =
-        workingWords(memberName(bots, w.botId), value.value[w.runId], OpeningLine.ofRun(w.workingLine, w.openingLine, features))
+        GroupChat.workingWords(memberName(bots, w.botId), value.value[w.runId], OpeningLine.ofRun(w.workingLine, w.openingLine, features))
     private fun TurnLines.row(at: String) =
-        groupLine(Group.list("""[{"id":"g1","name":"Dev","members":["coder","reviewer"],"working":["$at"]}]""").single(), bots, value.value)
+        GroupLines.of(Group.list("""[{"id":"g1","name":"Dev","members":["coder","reviewer"],"working":["$at"]}]""").single(), bots, value.value)
     private val coder = GroupWorking("coder", "r1")
     private val reviewer = GroupWorking("reviewer", "r2")
 

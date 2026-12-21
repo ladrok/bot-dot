@@ -82,9 +82,7 @@ import dev.botdot.app.data.Attachment
 import dev.botdot.app.data.ChiefChat
 import dev.botdot.app.data.ChiefChatSummary
 import dev.botdot.app.data.ChiefMessage
-import dev.botdot.app.data.ChiefJobs
 import dev.botdot.app.data.DocumentView
-import dev.botdot.app.data.EmptyChatJobs
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.Mentions
 import dev.botdot.app.data.PlanView
@@ -132,10 +130,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val messageDraft = vm.messageDraft
     // Its plan above the message box (docs/api.md, "The plan"): the pending reply's, or the last reply's that was
     // stopped or failed before its plan was done, until dismissed. Folded to its one line unless opened in this chat.
-    val planChat = "chief:${chatId.orEmpty()}"
-    var planFolded by remember(chatId) { mutableStateOf(app.plans.folded(planChat)) }
-    var planDismissed by remember(chatId) { mutableStateOf(0) } // a dismissal draws the chat again
-    val planView = remember(chat, planDismissed) { chat?.let { c -> PlanView.ofChief(c.id, c.messages, app.plans::dismissed) } }
+    val planView = vm.plan
 
     LaunchedEffect(vm) { vm.notes.collect { scope.launch { snack.showSnackbar(it) } } }
     // From a search match: go to that message (older ones first, if it's not loaded yet).
@@ -151,7 +146,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
         val last = now.offset + now.messages.size - 1
         if (k in now.offset..last) listState.scrollToItem(1 + (last - k)) // newest first, below what waits for your OK
     }
-    LaunchedEffect(messageDraft) { messageDraft.input.notes.collect { snack.showError(it) } }
+    LaunchedEffect(messageDraft) { messageDraft.typed.notes.collect { snack.showError(it) } }
     LaunchedEffect(vm) {
         // The share belongs to the account that opened this screen, even across a sign-in or rotation.
         if (!tookShared && (shared.isNotEmpty() || sharedText.isNotEmpty())) {
@@ -191,7 +186,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
 
     // While the Chief replies: what it's doing, in the server's words ("Reading nytimes.com…").
     val busy = vm.busy
-    val watches by vm.watches.collectAsState() // what the Chief watches: chips at the end of the chat
+    val watches = vm.watches // what the Chief watches: chips at the end of the chat
     val lines by app.store.lines.lines.collectAsState() // what it said it is about to do
 
     // From the message box: a message that did not go comes back into it, with the line that says why.
@@ -207,20 +202,20 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
     val viewLater = vm.queued.map { it.text } + listOfNotNull(vm.sent?.text)
     val viewChat = remember(messageDraft, chatId, chat?.messages, chat?.offset, viewLater) { ViewChat(ViewChats.chief(chatId, chat?.messages.orEmpty(), chat?.offset ?: 0, viewLater)) { t, k -> sendFrom(t, k) } }
     // A new chat (#727): the box in the middle, under its head and name, and its own jobs (#408) under it. Gone with the first message.
-    val empty = vm.ready && chat?.messages.isNullOrEmpty() && vm.sent == null && vm.queued.isEmpty()
+    val empty = vm.empty
     val voice = dev.botdot.app.voice.rememberVoiceControl(vm.voice, features, snack)
     @Composable fun box() = androidx.compose.runtime.key(messageDraft) {
         Composer(
             reference = if (pointed == null) null else ({ ReferenceRow(tr("Board"), pointed.label, removeLabel = tr("Remove {name} from this message", "name" to pointed.label)) { app.cardTarget = null } }),
             placeholder = tr("Message the Chief…"),
-            files = messageDraft.input.files,
+            files = messageDraft.typed.attached,
             busy = boxStops(busy, features),
             outbox = messageDraft.outbox,
             onSend = { t, a -> send(t, a) },
             focusOn = pointed,
             onStop = { vm.stop() },
             onError = { scope.launch { snack.showError(it) } },
-            draft = messageDraft.input.text,
+            draft = messageDraft.typed.text,
             onSignIn = onSignIn.takeIf { signedOut },
             backAt = backAt,
             backAtName = backAtName,
@@ -230,15 +225,6 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
             voice = voice,
         )
     }
-    var ownJobs by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-    LaunchedEffect(empty, features) {
-        if (empty && ChiefJobs.shows(features)) ownJobs = runCatching { app.api.value?.chiefJobs() }.getOrNull()?.let { EmptyChatJobs.chiefJobs(it) } ?: emptyList()
-    }
-    fun runOwnJob(id: String) = scope.launch {
-        val r = runCatching { app.api.value!!.runChiefJob(id) }
-        snack.showSnackbar(r.fold({ tr("Started") }, { it.message ?: tr("Couldn't start it") }))
-    }
-
     // What "@" mentions in this chat are matched against: the composer's suggestions, your bubbles. And where Quote
     // puts text selected in a message: this chat's message box (QuoteUi.kt).
     // Where this chat opens on the web page, for the link under a diagram (Markdown.kt).
@@ -261,20 +247,18 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                 RecentChatsRow(RecentChats.of(chats, chatId)) { vm.open(it) }
             } },
             bottomBar = { if (vm.ready && !empty) Column {
-                PlanDock(planView, CHIEF_COLOR, LocalChiefName.current, planFolded,
-                    onFold = { planFolded = it; app.plans.setFolded(planChat, it) },
-                    onDismiss = { planView?.let { app.plans.dismiss(it.id) }; planDismissed++ })
+                PlanDock(planView, CHIEF_COLOR, LocalChiefName.current, vm.planFolded, onFold = { vm.foldPlan(it) }, onDismiss = { vm.dismissPlan() })
                 box()
             } },
         ) { pad ->
             if (vm.loadFailed && !vm.ready) {
                 Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                    SecondaryButton(onClick = { scope.launch { vm.load() } }) { Text(tr("Try again"), color = p.text) }
+                    SecondaryButton(onClick = { vm.tryAgain() }) { Text(tr("Try again"), color = p.text) }
                 }
                 return@Scaffold
             }
             if (empty) {
-                EmptyChat(pad, chiefName, ownJobs, onJob = { runOwnJob(it) },
+                EmptyChat(pad, chiefName, vm.jobs.map { it.id to it.name }, onJob = { vm.runJob(it) },
                     figure = { BotFigure(CHIEF_COLOR, if (busy) "working" else "idle", 56, FigureDef.CHIEF) }) { box() }
                 return@Scaffold
             }

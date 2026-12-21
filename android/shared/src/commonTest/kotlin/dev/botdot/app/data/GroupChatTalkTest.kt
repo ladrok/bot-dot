@@ -627,6 +627,23 @@ class GroupChatTalkTest {
         assertEquals(listOf(Plan.DONE, Plan.DOING, Plan.TODO), p.steps.map { it.status })
     }
 
+    @Test fun aPlanThatChangesWhileTheMemberWorksIsDrawnAtOnce() = runTest {
+        val (_, chat) = chat(FakeBotdot { a -> if (a.path == "/group-chats/g1/chat") 200 to page(emptyList(), working = """[{"botId":"b1","runId":"r1"}]""") else 404 to "{}" })
+        chat.start()
+        until("the member at work") { chat.state.value.turns.isNotEmpty() }
+        assertNull(chat.state.value.plan)
+        fun plan(plan: String, group: String = "g1") = FeedEvent(null, "group_run_plan", Api.JSON.parseToJsonElement("""{"groupId":"$group","runId":"r1","botId":"b1","plan":$plan}""").jsonObject)
+        events.emit(plan("""{"steps":[{"text":"Read the issue","status":"doing"},{"text":"Write the fix","status":"todo"}]}""", group = "g2"))
+        runCurrent()
+        assertNull(chat.state.value.plan, "another group's")
+        events.emit(plan("""{"steps":[{"text":"Read the issue","status":"doing"},{"text":"Write the fix","status":"todo"}]}"""))
+        until("its plan, without the chat being read again") { chat.state.value.plan?.stepLine == "step 1 of 2" }
+        events.emit(plan("""{"steps":[{"text":"Read the issue","status":"done"},{"text":"Write the fix","status":"doing"}]}"""))
+        until("its next step") { chat.state.value.plan?.stepLine == "step 2 of 2" }
+        events.emit(plan("null"))
+        until("a plan taken away") { chat.state.value.plan == null }
+    }
+
     @Test fun stopHereEndsTheStoppedLineOnABotdotThatHasIt() = runTest {
         var stopped = true
         val fake = FakeBotdot { a ->

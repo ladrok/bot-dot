@@ -4,13 +4,11 @@ import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Group
 import dev.botdot.app.data.GroupMessage
 import dev.botdot.app.data.Groups
-import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.TurnLine
 import dev.botdot.app.data.TurnLines
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
-import dev.botdot.app.data.plainText
 
 // What the app says of a group, in the words the web page uses for the same thing (public/groups.js), and where
 // a group and a bot stand in the list. Nothing here asks the botdot server anything.
@@ -19,8 +17,7 @@ import dev.botdot.app.data.plainText
 internal const val GONE_COLOR = dev.botdot.app.data.GroupLines.GONE_COLOR
 
 /** "Coder", "Coder and Reviewer", "Coder, Reviewer and Issue Writer". */
-internal fun namesList(names: List<String>): String =
-    if (names.size > 1) tr("{names} and {last}", "names" to names.dropLast(1).joinToString(", "), "last" to names.last()) else names.firstOrNull().orEmpty()
+internal fun namesList(names: List<String>): String = dev.botdot.app.data.GroupChat.namesList(names)
 
 /** What a screen reader is told of the heads of who is next in a group, which carry no words: "Next: Reviewer and Issue Writer". */
 internal fun nextWords(names: List<String>): String = if (names.isEmpty()) "" else tr("Next: {names}", "names" to namesList(names))
@@ -49,40 +46,11 @@ internal fun groupLine(g: Group, bots: List<Bot>, lines: Map<String, TurnLine>):
 /** What the search box finds a group by: its name, its category and its members' names. */
 internal fun groupSearchText(g: Group, bots: List<Bot>): String = dev.botdot.app.data.HomeSearch.groupText(g, bots)
 
-/** Under a message of the owner's that waits for busy members: for whom. "" when it waits for nobody. */
-internal fun waitsLine(m: GroupMessage, bots: List<Bot>): String {
-    val names = m.waitsFor.map { memberName(bots, it) }
-    return if (names.isEmpty()) "" else if (names.size > 1) tr("Waits until {names} are free", "names" to namesList(names)) else tr("Waits until {names} is free", "names" to namesList(names))
-}
+/** Under a message of the owner's that waits for busy members: the shared [dev.botdot.app.data.GroupChat.waitsLine]. */
+internal fun waitsLine(m: GroupMessage, bots: List<Bot>): String = dev.botdot.app.data.GroupChat.waitsLine(m, bots)
 
-/** Under an owner's message nobody answered: who had nothing to add, in one faint line. "" when it was answered. */
-internal fun silentLine(m: GroupMessage, bots: List<Bot>): String {
-    val names = m.silent.map { memberName(bots, it) }
-    return if (names.isEmpty()) "" else trn(names.size, "{names} had nothing to add", "{names} had nothing to add", "names" to namesList(names))
-}
-
-/** Under a message that waits while Claude is signed out: no turn is given until the sign-in. */
-internal val WAITS_FOR_SIGN_IN: String get() = tr("Waits until Claude is signed in")
-
-/**
- * A message none of whose turns has started, and that waits: for a busy member, until a run of the member's that the owner
- * steered it into has read it (ADR 253), or for Claude to be signed in. It is drawn at the end of the chat, faded, with
- * "Take back", as a waiting message in a bot's chat is.
- */
-internal fun waitsWhole(m: GroupMessage, bots: List<Bot>, signedOut: Boolean): Boolean =
-    !m.byChief && m.canTakeBack && (waitsLine(m, bots).isNotEmpty() || m.steering.isNotEmpty() || signedOut)
-
-/** What stands under a message that waits whole: for whom, "Steering…" once its busy members were steered, or the sign-in. */
-internal fun waitsWords(m: GroupMessage, bots: List<Bot>): String =
-    waitsLine(m, bots).ifEmpty { if (m.steering.isNotEmpty()) dev.botdot.app.data.STEERING else WAITS_FOR_SIGN_IN }
-
-/**
- * One working line at the end of a group's chat: its member's name, and what it is doing in the server's words.
- * [line]: what the feed and the chat said of its turn. [opening]: the turn's line as its entry in the chat's
- * `working` has it ([OpeningLine.ofRun]), until they said one.
- */
-internal fun workingWords(name: String, line: TurnLine?, opening: String?): String = "$name · " +
-    if (line?.held == true) OpeningLine.WAITING_FOR_OK else "${OpeningLine.text(line?.text).ifEmpty { OpeningLine.text(opening) }.ifEmpty { tr("Working") }}…"
+/** Under an owner's message nobody answered: the shared [dev.botdot.app.data.GroupChat.silentLine]. */
+internal fun silentLine(m: GroupMessage, bots: List<Bot>): String = dev.botdot.app.data.GroupChat.silentLine(m, bots)
 
 /** A group with no message yet: its members, and that all of them read what is written there. */
 internal fun emptyGroupWords(names: List<String>): String =

@@ -4,6 +4,10 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 
@@ -52,6 +56,10 @@ fun stillStarting(starting: List<Queued>, runs: List<Run>): List<Queued> =
 /** The owner's own messages among a bot's [runs] and those that wait for it: what [SentMessage.unlessIn] looks through. */
 fun ownWords(runs: List<Run>, queued: List<Queued>): List<Queued> =
     runs.filter { Unread.mine(it) }.map { Queued(it.id, it.prompt, it.attachments.orEmpty()) } + queued
+
+/** The owner's messages in a group's chat ([rows]). */
+fun ownWords(rows: List<GroupItem>): List<Queued> =
+    rows.filterIsInstance<GroupItem.Message>().map { Queued(it.message.id, it.message.text, it.message.attachments) }
 
 /** As [ownWords], of a Chief chat: a message there has no id, and is named by its place in the whole chat. */
 fun ownWords(chat: ChiefChat?): List<Queued> = chat?.let { c ->
@@ -355,6 +363,10 @@ class Outbox {
         get() = sentState.value
         private set(v) { sentState.value = v }
 
+    private val _ended = MutableStateFlow(0)
+    /** Counts the sends that ended: a chat opened again while one was on its way hears of it here. */
+    val ended: StateFlow<Int> = _ended.asStateFlow()
+
     /** The message on its way belongs to [chat] now: a first message, whose Chief chat was just made. */
     fun sentIn(chat: String) { sent = sent?.copy(chat = chat) }
 
@@ -398,6 +410,7 @@ class Outbox {
         } finally {
             sending = false
             sent = null
+            _ended.update { it + 1 }
         }
     }
 

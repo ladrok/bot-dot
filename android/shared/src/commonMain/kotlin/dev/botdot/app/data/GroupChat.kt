@@ -15,9 +15,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -25,8 +28,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import dev.botdot.app.markdown.draftSource
 
-// A group's chat for both phones (ADR 242), with the rules of Android's GroupChatModel (ui/GroupChatScreen.kt) and
-// the words of its GroupWords.kt. Android's group chat moves onto this in #1391; until then the two say the same.
+// A group's chat for both phones (ADR 242, ADR 375): Android's GroupChatModel (ui/GroupChatScreen.kt) and the iPhone's
+// read its state and call what the owner does.
 
 /** A member's reply in a group, under its member's name and in its colour. */
 class GroupReplyView(
@@ -207,6 +210,12 @@ class GroupChatState(
     val pinned: Boolean = false,
     /** The reply the "New" line is drawn above ([GroupChat.arrive]): the first new one when the chat came on screen; null for none. */
     val newFirst: String? = null,
+    /** Every message and reply the chat holds, oldest first, those of [waiting] too: Android draws its rows from them. */
+    val items: List<GroupItem> = emptyList(),
+    /** The run whose reply asks the group's open question: its answer buttons stand under it. */
+    val asking: String? = null,
+    /** [plan] with the turn it is of, as Android's dock takes it. */
+    val planOf: Pair<GroupWorking, PlanView>? = null,
     /** How [viewChat] is made: only when read. */
     bubbles: () -> List<ViewBubble> = { emptyList() },
 ) {
@@ -219,12 +228,13 @@ class GroupChatState(
  * scrolled up, each member's reply under its own name, the members at work with their lines (TurnLines) and drafts,
  * who is next, the stopped line, the messages that wait, the group's open question with its answer buttons, the
  * question a tapped answer answers, the owner's message on its way, and the members panel: its name, its members and
- * its notes. It follows the live feed's [events] for this group.
+ * its notes. It follows the live feed's [events] for this group. [apiOf] is botdot as the app has it now (null while it
+ * is not connected); a [scope] that outlives the screen lets a send, a Take back or a Stop go on when the chat is left.
  */
 @OptIn(FlowPreview::class)
 class GroupChat(
     private val scope: CoroutineScope,
-    private val api: Api,
+    private val apiOf: () -> Api?,
     private val store: Store,
     private val events: Flow<FeedEvent>,
     val groupId: String,
@@ -234,11 +244,15 @@ class GroupChat(
      */
     private val reading: ReadReport? = null,
 ) {
+    constructor(scope: CoroutineScope, api: Api, store: Store, events: Flow<FeedEvent>, groupId: String, reading: ReadReport? = null) :
+        this(scope, { api }, store, events, groupId, reading)
+
+    private val api: Api get() = apiOf() ?: throw ApiException(NOT_CONNECTED)
     // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
     // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
     // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
     private val pagesGeneration = store.chatPages.generation
-    private val kept = store.chatPages.group(api.baseUrl, groupId)
+    private val kept = apiOf()?.let { store.chatPages.group(it.baseUrl, groupId) }
     private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
     private var working: List<GroupWorking> = emptyList()
     private var asks: GroupAsks? = null
@@ -247,6 +261,8 @@ class GroupChat(
     // Botdot's newest page is in: what the chat holds is no longer the kept page.
     private var confirmed = false
     private var loadingOlder = false
+    // How many of its newest items a read asks for: as far back as the chat was taken, so those stay as botdot has them.
+    private var want = PAGE
     private var asked = 0
     private var taken = 0
     private val heldDrafts = ReplyDraft.Group()
@@ -257,14 +273,19 @@ class GroupChat(
     private var notice: String? = null
     private var panelError: String? = null
     private var noticeCount = 0
+    private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** Every [GroupChatState.notice] as it is said, none missed when two come at once. */
+    val notices: SharedFlow<String> = _notices
     private var notes: List<GroupNote>? = null
     private var notesAsked = false
     private val taking = HashSet<String>()
-    private val outbox = Outbox.of(groupKey(groupId))
+    /** What its message box is told about a send: under way, failed and why, the message to take back. */
+    val outbox = Outbox.of(groupKey(groupId))
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val jobs = mutableListOf<Job>()
     private val streams = mutableMapOf<String, Job>()
     private var stopped = false
+    private var drawn = true
     // What the owner chose with the small × here, by run: it wins over a list the server has not changed yet.
     private val choicesPut = HashMap<String, Boolean>()
     // One key per question card while its answers stay the same.
@@ -298,6 +319,10 @@ class GroupChat(
             }
         }
         jobs += scope.launch { store.chiefName.collect { publish() } }
+        // A send that outlived the chat it began in ends here too: its bubble goes, and what failed is back in the box.
+        jobs += scope.launch { outbox.ended.collect { publish() } }
+        // Its features can come after the chat: a botdot with drafts, whose turns at work are followed from then on.
+        jobs += scope.launch { store.version.value.map { ReplyDraft.shows(it?.features) }.distinctUntilChanged().collect { follow() } }
         jobs += scope.launch { events.collect { on(it) } }
         jobs += scope.launch { kicks.debounce(250).collect { load() } }
     }
@@ -313,6 +338,18 @@ class GroupChat(
         notesAsked = false
         unreport()
         keep()
+    }
+
+    /**
+     * Whether the chat is drawn: one that stands under another screen follows no reply as it is written, and what it
+     * had of them goes. A chat is drawn unless it is told otherwise.
+     */
+    fun drawn(on: Boolean) {
+        if (on == drawn) return
+        drawn = on
+        if (!on) heldDrafts.clear()
+        follow()
+        publish()
     }
 
     private fun unreport() {
@@ -368,13 +405,13 @@ class GroupChat(
 
     /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        if (confirmed) store.chatPages.keepGroup(api.baseUrl, groupId, held.rows(), held.more, pagesGeneration)
+        if (confirmed) apiOf()?.let { store.chatPages.keepGroup(it.baseUrl, groupId, held.rows(), held.more, pagesGeneration) }
     }
 
-    private fun on(ev: FeedEvent) {
+    private suspend fun on(ev: FeedEvent) {
         val d = ev.data
         when {
-            ev.type == "reset" -> kicks.tryEmit(Unit)
+            ev.type == "reset" -> load()
             !ev.type.startsWith("group_") || d.str("groupId") != groupId -> Unit
             // A page asked a moment before answers as the chat was then: the chat is read again after it.
             ev.type == "group_message" -> { GroupMessage.of(d["message"])?.let { if (held.hold(it)) publish() }; kicks.tryEmit(Unit) }
@@ -395,6 +432,8 @@ class GroupChat(
                 publish()
                 kicks.tryEmit(Unit)
             }
+            // A member's plan as it changes, sent whole; none takes the one it had away.
+            ev.type == "group_run_plan" -> { val run = d.str("runId"); working = working.map { if (it.runId == run) it.copy(plan = Plan.of(d["plan"])) else it }; publish() }
             ev.type == "group_asks" -> { asks = GroupAsks.of(d["asks"]); publish() }
             ev.type == "group_limit" -> { limit = GroupLimit.of(d["limit"]); publish(); kicks.tryEmit(Unit) }
             ev.type == "group_notes" -> scope.launch { readNotes() }
@@ -405,10 +444,12 @@ class GroupChat(
     @Throws(Exception::class)
     suspend fun load() = read(PAGE)
 
-    // The newest [count] items: what is held of them is put in place.
+    // The newest [count] items, or as many as the chat was taken back to: what is held of them is put in place.
     private suspend fun read(count: Int) {
+        val a = apiOf() ?: return
+        want = minOf(maxOf(want, count), REACH)
         val mine = ++asked
-        val page = try { api.groupChat(groupId, count) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val page = try { a.groupChat(groupId, want) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             if (!loaded) say(e.message ?: tr("Couldn't load"))
             return
         }
@@ -449,7 +490,7 @@ class GroupChat(
     suspend fun send(text: String): Boolean {
         val attachments = files
         files = emptyList()
-        return sendWith(text, attachments, box = true)
+        return submit(text, attachments, box = true)
     }
 
     /**
@@ -457,11 +498,11 @@ class GroupChat(
      * once by [key] (ViewDrafts.keyFor). Whether it went.
      */
     @Throws(Exception::class)
-    suspend fun sendView(text: String, key: String): Boolean = sendWith(text, emptyList(), box = false, key = key)
+    suspend fun sendView(text: String, key: String): Boolean = submit(text, emptyList(), box = false, key = key)
 
     /** An answer button under the group's open question was tapped: its words are the owner's message to the group. */
     @Throws(Exception::class)
-    suspend fun answer(choice: String): Boolean = sendWith(choice, emptyList(), box = false)
+    suspend fun answer(choice: String): Boolean = submit(choice, emptyList(), box = false)
 
     /**
      * A member's several questions answered at once, in one message to the group ([questionsAnswer]): nothing with every
@@ -473,7 +514,7 @@ class GroupChat(
         if (r.questions.isEmpty() || answers.none { it.isNotBlank() }) return false
         val text = questionsAnswer(r.questions, answers)
         val key = (cardKeys[runId]?.takeIf { it.first == text } ?: (text to newMessageKey()).also { cardKeys[runId] = it }).second
-        return sendWith(text, emptyList(), box = false, key = key)
+        return submit(text, emptyList(), box = false, key = key)
     }
 
     /** As [BotChat.dismissChoices], for a member's reply in the group. */
@@ -489,7 +530,13 @@ class GroupChat(
         }
     }
 
-    private suspend fun sendWith(text: String, attachments: List<Attachment>, box: Boolean, key: String? = null): Boolean {
+    /**
+     * Sends [text] with [attachments] that are the caller's own (Android's message box keeps its files itself); true once
+     * it went. [box]: it came from the message box, and goes back there when it failed ([Outbox.send]); [key] is the one
+     * it is taken once by.
+     */
+    @Throws(Exception::class)
+    suspend fun submit(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null): Boolean {
         val known = ownWords().mapTo(HashSet()) { it.id }
         // "Go on", typed while the group is stopped at the limit, is no message: nothing is drawn for it.
         val draw = !(limit != null && isGoOn(text))
@@ -728,7 +775,7 @@ class GroupChat(
     private fun follow() {
         // Left: a send or a turn that ends after it follows no run, so no stream outlives the screen.
         if (stopped) return
-        val at = if (ReplyDraft.shows(store.version.value.value?.features)) working.associateBy { it.runId } else emptyMap()
+        val at = if (drawn && ReplyDraft.shows(store.version.value.value?.features)) working.associateBy { it.runId } else emptyMap()
         streams.keys.filter { it !in at }.forEach { streams.remove(it)?.cancel() }
         for ((id, w) in at) {
             if (streams[id]?.isActive == true) continue
@@ -744,11 +791,11 @@ class GroupChat(
 
     // ---------- what is drawn ----------
 
-    private fun say(words: String) { notice = words; noticeCount++; publish() }
+    private fun say(words: String) { notice = words; noticeCount++; _notices.tryEmit(words); publish() }
 
     private fun publish() { _state.value = snapshot() }
 
-    private fun ownWords(): List<Queued> = held.rows().filterIsInstance<GroupItem.Message>().map { Queued(it.message.id, it.message.text, it.message.attachments) }
+    private fun ownWords(): List<Queued> = ownWords(held.rows())
 
     private fun snapshot(): GroupChatState {
         val bots = store.bots.value.value.orEmpty()
@@ -829,6 +876,9 @@ class GroupChat(
             pinned = (g?.pinned ?: 0) > 0,
             bubbles = { ViewChats.group(rows, listOfNotNull(sent?.text)) },
             newFirst = newFirst,
+            items = rows,
+            asking = asks?.runId,
+            planOf = GroupWorking.planOf(working),
         )
     }
 

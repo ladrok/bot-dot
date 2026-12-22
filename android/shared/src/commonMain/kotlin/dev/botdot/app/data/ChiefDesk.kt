@@ -3,6 +3,7 @@ package dev.botdot.app.data
 import dev.botdot.app.answerview.ViewChatRead
 import dev.botdot.app.answerview.ViewChats
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -233,13 +235,21 @@ data class ChiefState(
     val jobs: List<JobChip> = emptyList(),
     /** What the Chief watches (ChiefWatches): a chip each at the end of the chat, with ✕ ([ChiefDesk.stopWatch]); none from an older botdot. */
     val watches: List<Watch> = emptyList(),
+    /** The part of the chat that is loaded, as botdot has it: Android draws its messages from it. Null: none yet, or a new chat. */
+    val chat: ChiefChat? = null,
+    /** The place in the whole chat of the message the "New" line is at, loaded or not ([newAt] is the row it is drawn above). */
+    val newFirst: Int? = null,
+    /** What the Chief did so far while it replies, oldest first, and the reply as it is written; none when it rests. */
+    val activity: List<String> = emptyList(),
+    val draft: String = "",
 )
 
 /**
  * What the Chief's message box keeps for one conversation beside its words and its outbox ([ChiefDrafts]): the files
- * picked for its next message. [key] names it for the box ([ChiefState.draftKey]).
+ * picked for its next message. [key] names it for the box ([ChiefState.draftKey]). Android's adds the cursor and the files
+ * it uploads itself.
  */
-class ChiefPicked internal constructor() {
+open class ChiefPicked {
     val key = messageKey()
     internal var files: List<Attachment> = emptyList()
     // Files on their way up for this conversation's next message.
@@ -250,12 +260,14 @@ class ChiefPicked internal constructor() {
  * The Chief of Staff's chat, kept while it is on screen, for both phones (ADR 242): its latest conversation (or a new
  * one, made by the first message), older messages as it is scrolled up, what the Chief is doing while it replies and
  * the reply as it is written, what waits, 👍 and 👎 under its unasked messages. It follows the live feed's [events]
- * for this chat. The rules are Android's ChiefChatModel's (ui/ChatModels.kt).
+ * for this chat. Android's ChiefChatModel (ui/ChatModels.kt) and the iPhone's draw it (ADR 375). [apiOf] is the botdot of
+ * the account that opened the chat (null once it is signed out); a [scope] that outlives the screen lets a send, a Take
+ * back or a Stop go on when the chat is left.
  */
 @OptIn(FlowPreview::class)
 class ChiefDesk(
     private val scope: CoroutineScope,
-    private val api: Api,
+    private val apiOf: () -> Api?,
     private val store: Store,
     private val events: Flow<FeedEvent>,
     /** The conversation to open (a notification's `"chief:<chatId>"`); null: the latest. */
@@ -272,47 +284,68 @@ class ChiefDesk(
      * This account's drafts, one per conversation (#2449), as Android keeps them (ChiefDrafts, its BotDotApp): the words
      * left unsent, the files picked, a failed message and its key stay with the conversation they were for.
      */
-    private val drafts: ChiefDrafts<ChiefPicked> = ChiefDrafts({ api }) { ChiefPicked() },
+    private val drafts: ChiefDrafts<ChiefPicked>,
+    /** Opens on a new conversation, made by its first message, whatever the latest is. */
+    startNew: Boolean = false,
 ) {
+    constructor(
+        scope: CoroutineScope, api: Api, store: Store, events: Flow<FeedEvent>, startChat: String? = null, plans: PlanMemory = PlanMemory(),
+        reading: ReadReport? = null, drafts: ChiefDrafts<ChiefPicked> = ChiefDrafts({ api }) { ChiefPicked() },
+    ) : this(scope, { api }, store, events, startChat, plans, reading, drafts)
+
+    private val api: Api get() = apiOf() ?: throw ApiException(NOT_CONNECTED)
     // The messages it last had of this conversation, if this botdot has them (#2067): drawn at once, until botdot's own
     // page comes. For the latest conversation, the one the list of conversations names first, when that is held.
     // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
     private val pagesGeneration = store.chatPages.generation
-    private val kept = (startChat ?: store.chief.value.value?.chats?.firstOrNull()?.id)?.let { store.chatPages.chief(api.baseUrl, it) }
+    private val kept = (startChat ?: store.chief.value.value?.chats?.firstOrNull()?.id)?.takeUnless { startNew }?.let { id -> apiOf()?.let { store.chatPages.chief(it.baseUrl, id) } }
     // The conversation's draft: its id, its outbox, its files. A new chat's has no id until its first message made it.
-    private var chatDraft = drafts.forChat(kept?.id ?: startChat)
+    private var chatDraft = drafts.forChat(kept?.id ?: startChat.takeUnless { startNew })
         set(v) { field = v; shown[v.input.key] = v }
     private val chatId: String? get() = chatDraft.chatId
     // The drafts this chat has shown, by [ChiefState.draftKey]: the box leaves its words with the one they were typed in.
     private val shown = hashMapOf(chatDraft.input.key to chatDraft)
     // Opening on the latest conversation, until one is picked or a new one asked for ([open]).
-    private var pickLatest = startChat == null && kept == null
+    private var pickLatest = startChat == null && kept == null && !startNew
+    // The draft of the conversation this chat opened on, once it is known.
+    private val opened = CompletableDeferred<ChiefDrafts<ChiefPicked>.Draft>().also { if (!pickLatest) it.complete(chatDraft) }
+    /** The draft the message box shows: its words, its files and its outbox. Another once [ChiefState.draftKey] is another. */
+    val box: ChiefDrafts<ChiefPicked>.Draft get() = chatDraft
+    /**
+     * The draft of the conversation this chat opened on, waited for while the latest is not known yet: what another app
+     * shared belongs to it, also when the owner goes to another conversation meanwhile.
+     */
+    suspend fun openedOn(): ChiefDrafts<ChiefPicked>.Draft = opened.await()
     // One key per card while it is shown: a second tap on the same answer is taken once.
     private val cardKeys = HashMap<String, Pair<String, String>>()
     // Quick answers the owner put away or brought back here, by QuickAnswers.chiefKey: ahead of the server's list.
     private val choicesPut = HashMap<String, Boolean>()
     private var chat: ChiefChat? = kept
-    private var loaded = kept != null
+    private var loaded = kept != null || startNew
     // Botdot's last page of it is in: what the chat holds is no longer the kept page.
     private var confirmed = false
     private var failed: String? = null
     private var loadingOlder = false
-    private var activity: String? = null
+    private var did: List<String> = emptyList() // what the Chief did so far while it replies
+    private val activity: String? get() = did.lastOrNull()
     private var draft = ""
     private var files: List<Attachment>
         get() = chatDraft.input.files
         set(v) { chatDraft.input.files = v }
     private var notice: String? = null
     private var noticeCount = 0
+    private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** Every [ChiefState.notice] as it is said, none missed when two come at once. */
+    val notices: SharedFlow<String> = _notices
     private val taking = HashSet<String>()
     private val outbox get() = chatDraft.outbox
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var wholeDue = false
     private val jobs = mutableListOf<Job>()
-    // The Chief's own jobs an empty chat offers, read each time the chat on screen is empty (Android's LaunchedEffect(empty)).
+    // The Chief's own jobs an empty chat offers, read each time the chat on screen is empty.
     private var ownJobs: List<JobChip> = emptyList()
     // What the Chief watches, read and followed while the chat is on screen.
-    private val watches = ChiefWatches(scope, { api }, store) { say(it) }
+    private val watches = ChiefWatches(scope, apiOf, store) { say(it) }
     private var jobsRead = false
     private var stopped = false
     private var following: String? = null
@@ -362,6 +395,8 @@ class ChiefDesk(
         jobs += scope.launch { store.chiefName.collect { publish() } }
         jobs += scope.launch { store.chief.value.collect { publish() } } // its conversations, as the list draws them
         jobs += scope.launch { store.version.value.collect { publish() } } // its features: which cards it draws, read after the chat
+        // A send that outlived the chat it began in ends here too: its bubble goes, and what failed is back in the box.
+        jobs += scope.launch { state.map { it.draftKey }.distinctUntilChanged().collectLatest { outbox.ended.collect { publish() } } }
         jobs += scope.launch { store.needs.value.collect { publish() } } // the cards that wait: a new version's note opens its card while it does
         // The bots, for the chips' live screen and a mail card's bot: drawn again when the list comes or changes, and
         // read once when nothing has read it yet.
@@ -388,7 +423,8 @@ class ChiefDesk(
 
     /** What the chat holds of its last messages, for the next time it opens (#2067): only what botdot has said. */
     private fun keep() {
-        if (confirmed) chat?.let { store.chatPages.keepChief(api.baseUrl, it, pagesGeneration) }
+        val a = apiOf() ?: return
+        if (confirmed) chat?.let { store.chatPages.keepChief(a.baseUrl, it, pagesGeneration) }
     }
 
     private fun kick(whole: Boolean) { if (whole) wholeDue = true; kicks.tryEmit(Unit) }
@@ -396,18 +432,24 @@ class ChiefDesk(
     /** Its last page, from scratch: the latest conversation's when none is open yet. */
     @Throws(Exception::class)
     suspend fun load() {
+        val a = apiOf() ?: return
         if (chatId == null && pickLatest) {
             val chats = store.chief.value.value ?: run { store.chief.refresh(); store.chief.value.value }
             // Its list unread: not a botdot without conversations. Nothing is drawn as new, so a message can't start one.
             if (chats == null) { failed = store.chief.error.value ?: tr("Couldn't load"); publish(); return }
             // A first message may have made a conversation meanwhile: that one stays.
+            if (!pickLatest) return // another conversation or a new one was picked while the list was read
             if (chatId == null) chatDraft = drafts.forChat(chats.chats.firstOrNull()?.id)
             pickLatest = false
+            opened.complete(chatDraft)
         }
         val id = chatId ?: run { loaded = true; failed = null; publish(); return }
-        val r = runCatching { api.chiefChat(id, limit = PAGE) }
+        val r = runCatching { a.chiefChat(id, limit = PAGE) }
         r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-        r.onSuccess { if (id == chatId) { chat = it; loaded = true; confirmed = true; failed = null; keep(); follow() } }.onFailure { if (!loaded) failed = it.message ?: tr("Couldn't load") else say(it.message ?: tr("Couldn't load")) }
+        if (id != chatId) return // another conversation was opened meanwhile
+        val read = r.getOrNull()?.takeIf { it.id == id }
+        if (read != null) { chat = read; loaded = true; confirmed = true; failed = null; keep(); follow() }
+        else (r.exceptionOrNull()?.message ?: tr("Couldn't load")).let { if (loaded) say(it) else failed = it }
         publish()
     }
 
@@ -419,7 +461,8 @@ class ChiefDesk(
         pickLatest = false
         if (id == chatId && chat != null) return
         chatDraft = drafts.forChat(id)
-        chat = id?.let { store.chatPages.chief(api.baseUrl, it) } // what it last had, until botdot's page comes (#2067)
+        opened.complete(chatDraft)
+        chat = id?.let { apiOf()?.let { a -> store.chatPages.chief(a.baseUrl, id) } } // what it last had, until botdot's page comes (#2067)
         confirmed = false
         loaded = id == null || chat != null
         failed = null
@@ -628,10 +671,13 @@ class ChiefDesk(
     private suspend fun sendKeyed(text: String, key: String): Boolean = post(chatDraft, text, emptyList(), box = false, key = key)
 
     /**
-     * [text] and [attachments] sent from the draft [from], as Android's ChiefChatModel.send: it goes on to that
+     * [text] and [attachments] sent from the draft [from] ([ChiefDesk.box] as the owner saw it on Send): it goes on to that
      * conversation (a new one made first) even when another opens meanwhile, and what fails comes back in that draft.
+     * [box]: it came from the message box; [key] is the one it is taken once by; [card]: the tile it is about; [unsaid]:
+     * it was spoken, and what the voice had not said ([sendSpoken]). Whether it went.
      */
-    private suspend fun post(
+    @Throws(Exception::class)
+    suspend fun post(
         from: ChiefDrafts<ChiefPicked>.Draft, text: String, attachments: List<Attachment>, box: Boolean, key: String?,
         card: CardEdit.Target? = null, unsaid: String? = null,
     ): Boolean {
@@ -639,7 +685,7 @@ class ChiefDesk(
         val went = from.outbox.send(text, attachments, box = box, key = key, once = takesOnce(store.version.value.value?.features), chat = from.chatId, known = known, context = card) { k ->
             publish() // the message on its way is drawn at once
             // The answer is the chat: the message is in it at once, or in its list while it waits for the reply to end.
-            val now = from.deliver(text, attachments, k, card, unsaid) { publish() }
+            val now = from.deliver(text, attachments, k, card, unsaid) { created -> if (chatDraft === from) chat = created; publish() }
             if (now != null && chatDraft === from) withAnswer(chat?.takeIf { it.id == now.id }, now)?.let { chat = it; follow() }
         }
         publish()
@@ -650,15 +696,16 @@ class ChiefDesk(
     /** Its end again (or all of the loaded part: [whole]), put in place. */
     @Throws(Exception::class)
     suspend fun refresh(whole: Boolean = false) {
+        val a = apiOf() ?: return
         val had = chat ?: return load()
         if (!confirmed || had.total < 0) return load() // the kept page, or an older botdot: it sends all of it anyway
         val id = had.id
         val from = if (whole) had.offset else maxOf(had.offset, had.offset + had.messages.size - TAIL)
-        val r = runCatching { api.chiefChat(id, offset = from) }
+        val r = runCatching { a.chiefChat(id, offset = from) }
         r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         r.onSuccess { part ->
             val now = chat ?: return@onSuccess
-            if (id != chatId || now.id != id) return@onSuccess
+            if (id != chatId || now.id != id || part.id != id) return@onSuccess
             chat = part.copy(offset = now.offset, messages = now.messages.take(from - now.offset) + part.messages)
             follow()
         }.onFailure { say(it.message ?: tr("Couldn't load")) }
@@ -889,21 +936,21 @@ class ChiefDesk(
         chat?.let { c -> if (c.busy) store.lines.say("chief:${c.id}", c.openingLine) else store.lines.end("chief:${c.id}") }
         val id = chatId?.takeIf { busy }
         if (id == following) {
-            if (id == null) { activity = null; draft = "" }
+            if (id == null) { did = emptyList(); draft = "" }
             return
         }
         following = id
         stream?.cancel()
-        activity = null
+        did = emptyList()
         draft = ""
         if (id == null) return
-        activity = OpeningLine.chiefActivity(chat?.messages?.lastOrNull { it.pending }?.activity).ifEmpty { null }
+        did = listOf(OpeningLine.chiefActivity(chat?.messages?.lastOrNull { it.pending }?.activity)).filter { it.isNotEmpty() }
         stream = scope.launch {
             runCatching {
                 api.chiefStream(id).collect { (type, o) ->
                     when (type) {
                         "activity" -> {
-                            activity = OpeningLine.chiefActivity(o)
+                            did = did + OpeningLine.chiefActivity(o)
                             chat?.messages?.lastOrNull { it.pending && it.role == "chief" }?.at?.let { _lined.tryEmit(VoiceLine(chiefReplyId(it), o.str("text"), o.str("spoken").trim().ifEmpty { null })) }
                             publish()
                         }
@@ -914,7 +961,7 @@ class ChiefDesk(
                             publish()
                         }
                         "plan" -> { chat = chat?.let { c -> c.copy(messages = c.messages.map { m -> if (m.pending && m.role == "chief") m.copy(planValue = o["plan"]?.takeIf { it !is JsonNull }) else m }) }; publish() }
-                        "done" -> { activity = null; store.lines.end("chief:$id"); publish() } // its draft stands until the reply is read
+                        "done" -> { did = emptyList(); store.lines.end("chief:$id"); publish() } // its draft stands until the reply is read
                         "action", "steered", "btw" -> kick(false)
                     }
                 }
@@ -938,7 +985,7 @@ class ChiefDesk(
         }
     }
 
-    private fun say(words: String) { notice = words; noticeCount++; publish() }
+    private fun say(words: String) { notice = words; noticeCount++; _notices.tryEmit(words); publish() }
 
     private fun publish() {
         report()
@@ -1040,6 +1087,10 @@ class ChiefDesk(
             empty = empty,
             jobs = if (empty) ownJobs else emptyList(),
             watches = watches.list.value,
+            chat = c,
+            newFirst = newFirst,
+            activity = did,
+            draft = draft,
         )
     }
 

@@ -1,6 +1,7 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.GroupLine
+import dev.botdot.app.data.GroupChat
 import dev.botdot.app.data.GroupLines
 import dev.botdot.app.data.SettingsPanel
 import dev.botdot.app.data.Panel
@@ -90,16 +91,16 @@ class GroupWordsTest {
         assertEquals("Waits until Coder and Reviewer are free", waitsLine(message(""""waitsFor":["coder","reviewer"]"""), bots))
         assertEquals("", waitsLine(message(""""waitsFor":[],"next":["coder"]"""), bots))
         // None of its turns has started and it waits: at the end of the chat, with "Take back".
-        assertTrue(waitsWhole(message(""""waitsFor":["coder"],"canTakeBack":true"""), bots, signedOut = false))
-        assertFalse("its first turns went: it stays in its place, and says for whom it still waits", waitsWhole(message(""""waitsFor":["coder"],"canTakeBack":false"""), bots, signedOut = false))
-        assertFalse("its first turn is about to start", waitsWhole(message(""""waitsFor":[],"next":["coder"],"canTakeBack":true"""), bots, signedOut = false))
+        assertTrue(GroupChat.waitsWhole(message(""""waitsFor":["coder"],"canTakeBack":true"""), bots, signedOut = false))
+        assertFalse("its first turns went: it stays in its place, and says for whom it still waits", GroupChat.waitsWhole(message(""""waitsFor":["coder"],"canTakeBack":false"""), bots, signedOut = false))
+        assertFalse("its first turn is about to start", GroupChat.waitsWhole(message(""""waitsFor":[],"next":["coder"],"canTakeBack":true"""), bots, signedOut = false))
         // While Claude is signed out no turn is given: the message waits for the sign-in.
         val held = message(""""waitsFor":[],"next":["coder","reviewer"],"canTakeBack":true""")
-        assertTrue(waitsWhole(held, bots, signedOut = true))
-        assertEquals("Waits until Claude is signed in", waitsWords(held, bots))
-        assertEquals("Waits until Coder is free", waitsWords(message(""""waitsFor":["coder"],"canTakeBack":true"""), bots))
+        assertTrue(GroupChat.waitsWhole(held, bots, signedOut = true))
+        assertEquals("Waits until Claude is signed in", GroupChat.waitsWords(held, bots))
+        assertEquals("Waits until Coder is free", GroupChat.waitsWords(message(""""waitsFor":["coder"],"canTakeBack":true"""), bots))
         // A line stopped at the limit waits for "Go on", not for a member.
-        assertFalse(waitsWhole(message(""""waitsFor":[],"next":["coder"],"atLimit":true,"canTakeBack":false"""), bots, signedOut = false))
+        assertFalse(GroupChat.waitsWhole(message(""""waitsFor":[],"next":["coder"],"atLimit":true,"canTakeBack":false"""), bots, signedOut = false))
     }
 
     @Test fun theStoppedLineHasStopHereOnlyOnABotdotThatAnnouncesIt() {
@@ -113,22 +114,22 @@ class GroupWordsTest {
         // Steered (`group-steer`, ADR 253): no member is waited for, but no run has read it yet: still at the end, "Steering…", with "Take back".
         val steered = message(""""waitsFor":[],"steering":["coder"],"next":["coder"],"canTakeBack":true""")
         assertEquals(listOf("coder"), steered.steering)
-        assertTrue(waitsWhole(steered, bots, signedOut = false))
-        assertEquals("Steering…", waitsWords(steered, bots))
+        assertTrue(GroupChat.waitsWhole(steered, bots, signedOut = false))
+        assertEquals("Steering…", GroupChat.waitsWords(steered, bots))
         // Read by the run: an ordinary message again.
-        assertFalse(waitsWhole(message(""""waitsFor":[],"next":[],"canTakeBack":false"""), bots, signedOut = false))
+        assertFalse(GroupChat.waitsWhole(message(""""waitsFor":[],"next":[],"canTakeBack":false"""), bots, signedOut = false))
         // Some members steered, one still waits: it says for whom, and can be steered again.
-        assertEquals("Waits until Reviewer is free", waitsWords(message(""""waitsFor":["reviewer"],"steering":["coder"],"canTakeBack":true"""), bots))
+        assertEquals("Waits until Reviewer is free", GroupChat.waitsWords(message(""""waitsFor":["reviewer"],"steering":["coder"],"canTakeBack":true"""), bots))
         assertTrue(dev.botdot.app.data.canSteerGroup(listOf("groups", "group-steer")))
         assertFalse(dev.botdot.app.data.canSteerGroup(listOf("groups")))
         assertFalse(dev.botdot.app.data.canSteerGroup(null))
     }
 
     @Test fun underTheChatStandsOneLinePerWorkingMember() {
-        assertEquals("Coder · Working…", workingWords("Coder", null, null))
-        assertEquals("the chat's own word for it, until the feed says one", "Coder · Reading the issue…", workingWords("Coder", null, "Reading the issue"))
-        assertEquals("Coder · Writing the fix…", workingWords("Coder", TurnLine("g1", "coder", "Writing the fix"), "Reading the issue"))
-        assertEquals("its run waits for the owner's OK", "Coder · Waiting for your OK", workingWords("Coder", TurnLine("g1", "coder", "Writing the fix", held = true), null))
+        assertEquals("Coder · Working…", GroupChat.workingWords("Coder", null, null))
+        assertEquals("the chat's own word for it, until the feed says one", "Coder · Reading the issue…", GroupChat.workingWords("Coder", null, "Reading the issue"))
+        assertEquals("Coder · Writing the fix…", GroupChat.workingWords("Coder", TurnLine("g1", "coder", "Writing the fix"), "Reading the issue"))
+        assertEquals("its run waits for the owner's OK", "Coder · Waiting for your OK", GroupChat.workingWords("Coder", TurnLine("g1", "coder", "Writing the fix", held = true), null))
     }
 
     @Test fun theWordsOfTheEmptyChatThePickerAndACardInNeedsYou() {

@@ -1,28 +1,7 @@
 package dev.botdot.app.ui
 
-import dev.botdot.app.markdown.chatOnWeb
-import dev.botdot.app.markdown.sitesShown
-import dev.botdot.app.markdown.productCardsShown
-import dev.botdot.app.answerview.ViewChats
-import dev.botdot.app.data.LearnedChips
-import dev.botdot.app.data.NOT_CONNECTED
-import dev.botdot.app.data.hasChoicesDismiss
-import dev.botdot.app.data.Ended
-import dev.botdot.app.data.endedWords
-import dev.botdot.app.data.replyText
-import dev.botdot.app.data.takesOnce
-import dev.botdot.app.data.lineWith
-import dev.botdot.app.data.isGoOn
-import dev.botdot.app.data.stopNote
-import dev.botdot.app.data.SentMessage
-import dev.botdot.app.data.Outbox
-import dev.botdot.app.data.canSteerGroup
-import dev.botdot.app.data.canStopHere
-import dev.botdot.app.markdown.draftSource
-import dev.botdot.app.data.CHIEF_COLOR
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -60,10 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.Role
-import dev.botdot.app.data.RunSteps
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,342 +52,150 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.botdot.app.BotDotApp
+import dev.botdot.app.answerview.ViewChats
 import dev.botdot.app.data.ApiException
+import dev.botdot.app.data.AskedBot
 import dev.botdot.app.data.Attachment
 import dev.botdot.app.data.Bot
+import dev.botdot.app.data.CHIEF_COLOR
 import dev.botdot.app.data.DocumentView
+import dev.botdot.app.data.Ended
 import dev.botdot.app.data.FigureDef
-import dev.botdot.app.data.GroupAsks
-import dev.botdot.app.data.GroupChatItems
-import dev.botdot.app.data.GroupChatPage
+import dev.botdot.app.data.GroupChat
+import dev.botdot.app.data.GroupDraftView
 import dev.botdot.app.data.GroupItem
-import dev.botdot.app.data.GroupLimit
 import dev.botdot.app.data.GroupMessage
 import dev.botdot.app.data.GroupQuestion
-import dev.botdot.app.data.GroupSent
+import dev.botdot.app.data.GroupTurnView
+import dev.botdot.app.data.GroupWaitingView
 import dev.botdot.app.data.GroupWorking
 import dev.botdot.app.data.Groups
+import dev.botdot.app.data.LearnedChips
 import dev.botdot.app.data.MEMORY_CHIPS
 import dev.botdot.app.data.Mentions
-import dev.botdot.app.data.OpeningLine
-import dev.botdot.app.data.Plan
+import dev.botdot.app.data.NOT_CONNECTED
+import dev.botdot.app.data.PlanView
 import dev.botdot.app.data.ReplyDraft
 import dev.botdot.app.data.Run
-import dev.botdot.app.data.RunEvent
-import dev.botdot.app.data.Unread
-import dev.botdot.app.data.AskedBot
+import dev.botdot.app.data.RunSteps
+import dev.botdot.app.data.SentMessage
 import dev.botdot.app.data.announces
+import dev.botdot.app.data.canStopHere
+import dev.botdot.app.data.endedWords
 import dev.botdot.app.data.groupKey
+import dev.botdot.app.data.hasChoicesDismiss
 import dev.botdot.app.data.hasGroupAll
 import dev.botdot.app.data.hasGroupAllAnywhere
-import dev.botdot.app.data.isTrue
-import dev.botdot.app.data.str
+import dev.botdot.app.data.lineWith
+import dev.botdot.app.data.replyText
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
+import dev.botdot.app.markdown.chatOnWeb
+import dev.botdot.app.markdown.productCardsShown
+import dev.botdot.app.markdown.sitesShown
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * A group's chat, kept while it is open (and while the phone turns): the owner's messages and the replies as the
- * botdot server hands them out, the members at work, the open question and the stopped line. The one message the
- * app draws itself is the owner's own, from Send until the server's answer or the feed has it ([sent]).
+ * A group's chat on screen, kept while it is open (and while the phone turns): the shared [GroupChat] has the owner's
+ * messages and the members' replies, who works and what they write, the open question, the stopped line and every rule of
+ * sending, steering, taking back and stopping (ADR 375), and this reads its [state] for the screen. What is its own is
+ * the files attached in the message box, which are Android's.
  */
-@OptIn(FlowPreview::class)
 class GroupChatModel(private val app: BotDotApp, val groupId: String) : ViewModel() {
-    private val _notes = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    // The app's scope, not the screen's: a send, a Take back or a Stop goes on when the chat is left.
+    private val chat = GroupChat(app.scope, { app.api.value }, app.store, app.feed.events, groupId)
+    private val own = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Something to say at the bottom of the screen ("Couldn't load"). */
-    val notes: SharedFlow<String> = _notes
+    val notes: Flow<String> = merge(chat.notices, own)
 
     /** A file is uploaded to the group, where no bot reads it: each member with a turn on the message is handed a copy. */
-    val files = PendingFiles(viewModelScope, app, { app.api.value }, { groupKey(groupId) }) { _notes.tryEmit(it) }
+    val files = PendingFiles(viewModelScope, app, { app.api.value }, { groupKey(groupId) }) { own.tryEmit(it) }
 
-    // The newest items it had when it was left, if this botdot has them (#2067): drawn at once, until botdot's own page
-    // comes. Not who was at work, nor the question and the limit: those are said by botdot's page.
-    // The generation of the pages it keeps its own with: a sign-out in between drops them (ADR 028).
-    private val pagesGeneration = app.store.chatPages.generation
-    private val kept = app.api.value?.let { app.store.chatPages.group(it.baseUrl, groupId) }
-    private val held = GroupChatItems().also { h -> kept?.let { h.take(GroupChatPage(it.items, it.more)) } }
-    // Botdot's newest page is in: what the chat holds is no longer the kept page.
-    private var confirmed = false
-    /** The chat's rows, oldest first. */
-    var rows by mutableStateOf<List<GroupItem>>(held.rows())
+    /** The chat as the shared [GroupChat] says it. Each part below changes the screen only when it changes itself. */
+    var state by mutableStateOf(chat.state.value)
         private set
-    /** The members at work in the group, in the order they started. */
-    var working by mutableStateOf<List<GroupWorking>>(emptyList())
-        private set
-    /** The group's open question: the answer buttons stand under the reply that asked. */
-    var asks by mutableStateOf<GroupAsks?>(null)
-        private set
-    /** The line that stopped at the limit of replies, or null. */
-    var limit by mutableStateOf<GroupLimit?>(null)
-        private set
-    var loaded by mutableStateOf(kept != null)
-        private set
-    private var want = PAGE
-    private var asked = 0
-    private var taken = 0
-    private var loadingOlder = false
-
-    private fun publish() { rows = held.rows(); publishDrafts() }
-
-    /** The replies of the turns at work as they are written, each with its turn (ReplyDraft): under the replies. */
-    var drafts by mutableStateOf<List<Pair<GroupWorking, String>>>(emptyList())
-        private set
-    private val heldDrafts = ReplyDraft.Group()
-    private fun publishDrafts() { drafts = heldDrafts.shown(rows.filterIsInstance<GroupItem.Reply>().mapTo(HashSet()) { it.id }) }
-
-    /**
-     * While the chat is on screen (the screen calls it, and leaving it ends it): from a server with drafts, the run
-     * stream of each turn at work is followed for its draft. The feed sends no draft. A turn that ended keeps its
-     * draft until its reply is among the rows; a pass takes it away (group_run_finished), and so does leaving.
-     */
-    suspend fun followDrafts() = coroutineScope {
-        val streams = HashMap<String, Job>()
-        try {
-            snapshotFlow { working.toList() }.collect { now ->
-                val at = if (ReplyDraft.shows(app.store.version.value.value?.features)) now.associateBy { it.runId } else emptyMap()
-                streams.keys.filter { it !in at }.forEach { streams.remove(it)?.cancel() }
-                for ((id, w) in at) if (id !in streams) streams[id] = launch {
-                    // A stream that dropped while the turn still works (a dead socket fails after a quiet spell, #1078)
-                    // is followed again; one that ended is done, and the turn's end takes it away.
-                    while (isActive) {
-                        val failed = runCatching { app.api.value?.runStream(id)?.collect { ev -> if (ev is RunEvent.Draft) { heldDrafts.say(w, ev.text); publishDrafts() } } }.exceptionOrNull()
-                        if (failed == null || failed is kotlinx.coroutines.CancellationException) break
-                        delay(2_000)
-                    }
-                }
-            }
-        } finally {
-            heldDrafts.clear()
-            publishDrafts()
-        }
-    }
-
+    /** Everything the chat holds, oldest first; those of [waiting] too. */
+    val rows: List<GroupItem> by derivedStateOf { state.items }
+    /** The messages that wait whole, at the end of the chat: with "Take back", and "Steer" while a busy member can be steered to. */
+    val waiting: List<GroupWaitingView> by derivedStateOf { state.waiting }
+    /** The members at work, one line each in the order they started. */
+    val turns: List<GroupTurnView> by derivedStateOf { state.turns }
+    /** The replies of the turns at work as they are written (ReplyDraft): under the replies. */
+    val drafts: List<GroupDraftView> by derivedStateOf { state.drafts }
+    /** The plan of a member at work, above the message box (docs/api.md, "The plan"). */
+    val plan: Pair<GroupWorking, PlanView>? by derivedStateOf { state.planOf }
+    /** Who is next: the members whose turn has not come. */
+    val next: List<Bot> by derivedStateOf { state.next }
+    /** The run whose reply asks the group's open question: the answer buttons stand under it. */
+    val asking: String? by derivedStateOf { state.asking }
+    /** The line that the group stopped at the limit of replies, or null. */
+    val limit: String? by derivedStateOf { state.limit }
+    val loaded: Boolean by derivedStateOf { state.loaded }
     /** The reply the "New" line is drawn above: the server's first new reply when the chat came on screen. Kept until the chat is left. */
-    var newFirst by mutableStateOf<String?>(null)
-        private set
-
-    /** As [BotChatModel.arrive]: where the server says the group's new replies begin now, asked before the chat is reported as read. */
-    suspend fun arrive(): Boolean {
-        val asked = runCatching { withTimeoutOrNull(ASK_MS) { app.api.value?.group(groupId) } }.getOrNull()
-        currentCoroutineContext().ensureActive() // the chat was left meanwhile: nothing is placed, nothing reported
-        val now = asked ?: app.store.groups.value.value?.firstOrNull { it.id == groupId } ?: return false
-        val first = Unread.line(newFirst, now.unread, now.firstUnread)
-        if (first == newFirst) return false
-        newFirst = first
-        return true
-    }
-
-    /** The chat was left: its line goes. */
-    fun leave() { newFirst = null }
-
-    /** Waits for the chat, and brings in the reply the line is at: one from while the app was away, or one further back. */
-    suspend fun reachNew(): Boolean = newFirst?.let { reach(it) } ?: false
-
-    /** Waits for the chat, and brings in the reply of run [id]: one from while the app was away, or one further back. */
-    suspend fun reach(id: String): Boolean {
-        snapshotFlow { loaded }.first { it }
-        if (!held.has(id)) load()
-        if (!held.has(id) && held.more) load(REACH)
-        return held.has(id)
-    }
-
-    private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-
-    init {
-        viewModelScope.launch { app.api.filterNotNull().first(); load() }
-        // What the feed says of this group changes what the chat holds at once; the chat is read again after it.
-        viewModelScope.launch {
-            app.feed.events.collect { ev ->
-                val d = ev.data
-                when {
-                    ev.type == "reset" -> load()
-                    !ev.type.startsWith("group_") || d.str("groupId") != groupId -> Unit
-                    // A page asked a moment before either answers as the chat was then: the chat is read again after it.
-                    ev.type == "group_message" -> { GroupMessage.of(d["message"])?.let { if (held.hold(it)) publish() }; kicks.tryEmit(Unit) }
-                    ev.type == "group_message_gone" -> { if (held.remove(d.str("id"))) publish(); kicks.tryEmit(Unit) }
-                    ev.type == "group_run_started" -> {
-                        val run = d.str("id")
-                        if (run.isNotEmpty() && d.str("botId").isNotEmpty() && working.none { it.runId == run }) working = working + GroupWorking(d.str("botId"), run, d.str("groupMessageId").ifEmpty { null }, d.str("startedAt").ifEmpty { null })
-                        kicks.tryEmit(Unit)
-                    }
-                    ev.type == "group_run_finished" -> {
-                        working = working.filterNot { it.runId == d.str("id") }
-                        if (isTrue(d["passed"])) { heldDrafts.passed(d.str("id")); publishDrafts() } // a pass leaves nothing, not even its draft
-                        kicks.tryEmit(Unit)
-                    }
-                    // A member's plan changed: on its turn as the chat holds it, drawn above the message box.
-                    ev.type == "group_run_plan" -> d.str("runId").let { run -> working = working.map { if (it.runId == run) it.copy(plan = Plan.of(d["plan"])) else it } }
-                    ev.type == "group_asks" -> asks = GroupAsks.of(d["asks"])
-                    ev.type == "group_limit" -> { limit = GroupLimit.of(d["limit"]); kicks.tryEmit(Unit) }
-                }
-            }
-        }
-        viewModelScope.launch { kicks.debounce(250).collect { load() } }
-    }
-
-    /** The chat's newest items (again). [reach]: read this many of them, when more than the usual page. */
-    suspend fun load(reach: Int = 0) {
-        val a = app.api.value ?: return
-        want = minOf(maxOf(want, reach), REACH)
-        val mine = ++asked
-        val page = try { a.groupChat(groupId, want) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            if (!loaded) _notes.tryEmit(e.message ?: tr("Couldn't load"))
-            return
-        }
-        if (mine < taken) return // a later answer is drawn already
-        taken = mine
-        // The first page from botdot replaces the kept one: items between them were never read, and a kept one may be gone.
-        if (!confirmed) held.reset()
-        held.take(page)
-        working = page.working
-        asks = page.asks
-        limit = page.limit
-        app.store.turnLines.read(groupId, page.working) // each member's line, as the chat has it now
-        loaded = true
-        confirmed = true
-        keep()
-        publish()
-    }
-
-    override fun onCleared() { keep() }
-
-    /** What the chat holds of its newest items, for the next time it opens (#2067): only what botdot has said. */
-    private fun keep() {
-        val a = app.api.value ?: return
-        if (confirmed) app.store.chatPages.keepGroup(a.baseUrl, groupId, held.rows(), held.more, pagesGeneration)
-    }
-
-    /** The page before the oldest item held (the chat was scrolled up). */
-    fun loadOlder() {
-        if (!held.more || loadingOlder || !loaded) return
-        val oldest = held.oldest?.id ?: return
-        loadingOlder = true
-        viewModelScope.launch {
-            runCatching { app.api.value?.groupChat(groupId, PAGE, before = oldest) }.onSuccess { page -> if (page != null) { held.take(page, older = true); publish() } }
-            loadingOlder = false
-        }
-    }
+    val newFirst: String? by derivedStateOf { state.newFirst }
+    /** The owner's message on its way, until the answer or the feed has put the server's in the chat. */
+    val sent: SentMessage? by derivedStateOf { state.sent }
 
     /** What its message box is told about a send: under way, failed and why, the message to take back. */
-    val outbox = Outbox.of(groupKey(groupId))
+    val outbox get() = chat.outbox
 
-    private fun took(sent: GroupSent) {
-        sent.held.forEach { held.hold(it) }
-        if (sent.wentOn) limit = null // "Go on", typed: no message of its own, and the line is no longer stopped
-        publish()
+    init {
+        chat.drawn(false) // until the screen draws it
+        viewModelScope.launch { chat.state.collect { state = it } }
+        // Nothing is asked before the app is connected.
+        viewModelScope.launch { app.api.filterNotNull().first(); chat.start() }
     }
+
+    override fun onCleared() = chat.stop()
+
+    /** The chat is on screen, or stands under another one: only then are its replies followed as they are written. */
+    fun drawn(on: Boolean) = chat.drawn(on)
+
+    /** As [BotChatModel.arrive]: where the server says the group's new replies begin now, asked before the chat is reported as read. */
+    suspend fun arrive(): Boolean = chat.arrive()
+
+    /** The chat was left: its line goes. */
+    fun leave() = chat.clearNew()
+
+    /** Waits for the chat, and brings in the reply the line is at: one from while the app was away, or one further back. */
+    suspend fun reachNew(): Boolean = chat.reachNew()
+
+    /** Waits for the chat, and brings in the reply of run [id] (a search match, a question in Needs you). True when it is there. */
+    suspend fun reach(id: String): Boolean = chat.goTo(id)
+
+    /** The page before the oldest item held (the chat was scrolled up). */
+    fun loadOlder() = chat.loadOlder()
 
     /**
      * The owner writes in the group: one message, and the server gives the turns. True once it went. [box]: it came
      * from the message box, and goes back there when it failed. As [BotChatModel.send], the request outlives the screen.
      */
-    fun send(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null): Deferred<Boolean> {
-        val known = ownWords(rows).mapTo(HashSet()) { it.id }
-        // "Go on", typed while the group is stopped at the limit, is no message: nothing is drawn for it.
-        val draw = !(limit != null && isGoOn(text))
+    fun send(text: String, attachments: List<Attachment>, box: Boolean = true, key: String? = null): Deferred<Boolean> =
         // Begun in the tap itself: the message is in the chat before anything else is drawn.
-        return app.scope.async(start = CoroutineStart.UNDISPATCHED) {
-            outbox.send(text, attachments, box, key, once = takesOnce(app.store.version.value.value?.features), known = known, draw = draw) { k ->
-                took((app.api.value ?: throw ApiException(NOT_CONNECTED)).sendToGroup(groupId, text, attachments, k))
-            }
-        }.also { sent -> viewModelScope.launch { sent.await(); load() } }
-    }
+        app.scope.async(start = CoroutineStart.UNDISPATCHED) { chat.submit(text, attachments, box, key) }
 
-    /** As [BotChatModel.sent]: the owner's message on its way, until the answer or the feed has put the server's in the chat. */
-    val sent: SentMessage? by derivedStateOf { outbox.sent?.unlessIn(ownWords(rows)) }
+    /** "Take back" on a message none of whose turns has started, and "Steer" on one that waits (ADR 253). */
+    fun takeBack(m: GroupMessage) = chat.takeBack(m)
+    fun steer(m: GroupMessage) = chat.steer(m)
 
-    private val taking = HashSet<String>()
+    /** "Stop all", and Stop on one member's working line. */
+    fun stopAll() = chat.stopAll()
+    fun stopMember(runId: String) = chat.stopMember(runId)
 
-    /** "Take back" on a message none of whose turns has started, as [BotChatModel.takeBack]. */
-    fun takeBack(m: GroupMessage) {
-        if (!taking.add(m.id)) return
-        val back = app.scope.async { outbox.takeBack { (app.api.value ?: throw ApiException(NOT_CONNECTED)).takeBackFromGroup(groupId, m.id) } }
-        viewModelScope.launch {
-            if (back.await() && held.remove(m.id)) publish()
-            taking.remove(m.id)
-            load()
-        }
-    }
-
-    /**
-     * "Steer" on a message that waits (ADR 253): the run of the busy member that is going reads it at its next tool call, and
-     * until then it shows "Steering…". When botdot refused (no run can take it, or it has started), the box's line says why.
-     */
-    fun steer(m: GroupMessage) {
-        if (!taking.add(m.id)) return
-        viewModelScope.launch {
-            try {
-                (app.api.value ?: throw ApiException(NOT_CONNECTED)).steerInGroup(groupId, m.id)?.let { if (held.hold(it)) publish() }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                outbox.steerFailed(e)
-            } finally {
-                taking.remove(m.id)
-            }
-            load()
-        }
-    }
-
-    /** "Stop all": every run of the group at work ends, and the turns that would have followed never start. */
-    fun stopAll() {
-        viewModelScope.launch {
-            runCatching { app.api.value?.stopGroup(groupId) }.onError { _notes.tryEmit(it.message ?: tr("Couldn't stop")) }
-            load()
-        }
-    }
-
-    /** Stop on one member's working line: that run ends, the others at work go on, and its line goes on with the next member. */
-    fun stopMember(runId: String) {
-        viewModelScope.launch {
-            _notes.tryEmit(stopNote(runCatching { (app.api.value ?: throw ApiException(NOT_CONNECTED)).stopRun(runId) }))
-            load()
-        }
-    }
-
-    /** "Go on": the group stopped at the limit gets its next replies. A group that is no longer stopped says so in the server's words. */
-    fun goOn() {
-        viewModelScope.launch {
-            runCatching { (app.api.value ?: throw ApiException(NOT_CONNECTED)).goOn(groupId) }.onSuccess { if (it.wentOn) took(it) }.onError { _notes.tryEmit(it.message ?: tr("That didn't work")) }
-            load()
-        }
-    }
-
-    /** "Stop here" (`group-stop-here`, #2022): the stopped line is ended without "Go on"; one no longer stopped says so in the server's words. */
-    fun stopHere() {
-        viewModelScope.launch {
-            runCatching { (app.api.value ?: throw ApiException(NOT_CONNECTED)).stopHere(groupId) }.onSuccess { limit = null; publish() }.onError { _notes.tryEmit(it.message ?: tr("That didn't work")) }
-            load()
-        }
-    }
-
-    companion object {
-        const val PAGE = 50
-        const val REACH = 200 // the most one request reads: for a "New" line further back
-        private const val ASK_MS = 3_000L
-        private val NOT_CONNECTED: String get() = tr("Not connected to botdot")
-    }
+    /** "Go on" and "Stop here" on the stopped line. */
+    fun goOn() = chat.goOn()
+    fun stopHere() = chat.stopHere()
 }
-
-/** The owner's messages among a group's rows: what [SentMessage.unlessIn] looks through. */
-internal fun ownWords(rows: List<GroupItem>): List<dev.botdot.app.data.Queued> =
-    rows.filterIsInstance<GroupItem.Message>().map { dev.botdot.app.data.Queued(it.message.id, it.message.text, it.message.attachments) }
 
 /**
  * A group's chat: the owner's messages and every reply under its bot's name, in the bot's colour, with its head
@@ -427,7 +214,6 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     val groupsNow by app.store.groups.value.collectAsState()
     val group = remember(groupsNow, groupId) { groupsNow?.firstOrNull { it.id == groupId } }
     val members = remember(group, botsNow) { group?.let { Groups.members(it, bots) }.orEmpty() }
-    val turnLines by app.store.turnLines.value.collectAsState()
     val server by app.store.version.value.collectAsState()
     val features = server?.features
     val signedOut by app.store.claude.signedOut.collectAsState()
@@ -438,7 +224,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
     val chatKey = groupKey(groupId)
     // The plan of a member at work, above the message box (docs/api.md, "The plan"), folded as the owner left it here.
     var planFolded by remember(groupId) { mutableStateOf(app.plans.folded(chatKey)) }
-    val groupPlan = GroupWorking.planOf(vm.working)
+    val groupPlan = vm.plan
 
     LaunchedEffect(vm) { vm.notes.collect { scope.launch { snack.showSnackbar(it) } } }
     // Deleted, here or in another app: there is no chat to show. The list is read once more first: a group made a
@@ -454,24 +240,25 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
         snapshotFlow { listState.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - 4 } }
             .collect { near -> if (near) vm.loadOlder() }
     }
-    LaunchedEffect(vm, ReplyDraft.shows(features)) { vm.followDrafts() } // its turns' drafts, while the chat is on screen; again once the features are known
+    DisposableEffect(vm) { vm.drawn(true); onDispose { vm.drawn(false) } } // its turns' drafts, while the chat is on screen
     DisposableEffect(groupId) {
         app.notifier.visibleChat = chatKey
         onDispose { if (app.notifier.visibleChat == chatKey) app.notifier.visibleChat = null }
     }
     // The messages that wait whole stand at the end of the chat; the rest in their place, newest first for the list.
-    val waiting by remember(botsNow, signedOut) { derivedStateOf { vm.rows.filterIsInstance<GroupItem.Message>().map { it.message }.filter { waitsWhole(it, bots, signedOut) } } }
+    val waiting = vm.waiting
     // The members' replies a team's answer folds (ADR 201) stand under one row, open while the owner keeps it open.
     val openFolds = remember(groupId) { mutableStateMapOf<String, Boolean>() }
-    val shown by remember(botsNow, signedOut) { derivedStateOf { Groups.shown(vm.rows.filterNot { it is GroupItem.Message && waitsWhole(it.message, bots, signedOut) }, openFolds.keys.toSet()).asReversed() } }
+    val shown by remember(vm) { derivedStateOf {
+        val apart = vm.waiting.mapTo(HashSet()) { it.message.id }
+        Groups.shown(vm.rows.filterNot { it is GroupItem.Message && it.id in apart }, openFolds.keys.toSet()).asReversed()
+    } }
     // The head on the button to the newest message (ToLatestButton): the member whose reply is newest.
     @Composable fun newestHead() {
         val r = shown.firstNotNullOfOrNull { (it as? GroupItem.Reply)?.run } ?: return
         BotFigure(memberColor(bots, r.botId, r.botColor), "idle", 20, bots.firstOrNull { it.id == r.botId }?.outfit)
     }
-    // Who is next, of the one message the rule picks (Groups.next): its heads stand under the working lines.
     val namedHere by remember { derivedStateOf { newestNames(vm.rows.filterIsInstance<GroupItem.Reply>().map { it.run.id to it.run.cards.takeIf { _ -> it.run.status == "success" } }) } }
-    val next by remember { derivedStateOf { Groups.next(vm.rows.filterIsInstance<GroupItem.Message>().map { it.message }, vm.working) } }
     val needs = rememberNeeds(app, chatKey, namedHere)
     // From a search match, a question in Needs you or a tapped notification: go to that reply (older pages until it is
     // there), open the fold it is in and mark it for a moment, as a tap on the question an answer quotes does.
@@ -579,25 +366,27 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                     item(key = "tail") {
                         Column {
                             // The replies being written, under the member's name, each in the bubble its reply will have.
-                            vm.drafts.forEach { (w, text) -> androidx.compose.runtime.key(w.runId) { GroupDraft(text, bots.firstOrNull { it.id == w.botId }, memberName(bots, w.botId), memberColor(bots, w.botId)) } }
-                            vm.limit?.let { StoppedLine(it.words(it.names(bots)), onGoOn = { vm.goOn() }, onStopHere = if (canStopHere(features)) ({ vm.stopHere() }) else null) }
+                            vm.drafts.forEach { d -> androidx.compose.runtime.key(d.runId) { GroupDraft(d.text, d.bot, d.name, d.color) } }
+                            vm.limit?.let { StoppedLine(it, onGoOn = { vm.goOn() }, onStopHere = if (canStopHere(features)) ({ vm.stopHere() }) else null) }
                             // The owner's message on its way: above one line "Working…" while no member works, which the
                             // members' own lines replace; under what waits already while some do.
                             val sent = vm.sent
-                            if (sent != null && vm.working.isEmpty()) { SentBubble(sent, above = true, sentArrives); StatusLine(lineWith("", sent), null, room = true) }
-                            val stoppable = Groups.stoppable(vm.working)
-                            vm.working.forEachIndexed { i, w ->
-                                val line = turnLines[w.runId]
-                                StatusLine(workingWords(memberName(bots, w.botId), line, OpeningLine.ofRun(w.workingLine, w.openingLine, app.store.lines.features)), memberColor(bots, w.botId), still = line?.held == true,
-                                    onStop = if (i == vm.working.lastIndex) ({ vm.stopAll() }) else null, stopWord = tr("Stop all"),
-                                    onStopOne = if (w.runId in stoppable) ({ vm.stopMember(w.runId) }) else null, stopOneLabel = tr("Stop {name}", "name" to memberName(bots, w.botId)))
+                            if (sent != null && vm.turns.isEmpty()) { SentBubble(sent, above = true, sentArrives); StatusLine(lineWith("", sent), null, room = true) }
+                            vm.turns.forEachIndexed { i, w ->
+                                StatusLine(w.line, w.color, still = w.held,
+                                    onStop = if (i == vm.turns.lastIndex) ({ vm.stopAll() }) else null, stopWord = tr("Stop all"),
+                                    onStopOne = if (w.stops) ({ vm.stopMember(w.runId) }) else null, stopOneLabel = w.stopLabel)
                             }
                             // Who is next: the members whose turn has not come, also between two turns, when no line stands.
-                            NextHeads(Groups.heads(next, bots))
+                            NextHeads(vm.next)
                             if (waiting.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                                waiting.forEach { m -> androidx.compose.runtime.key(m.id) { WaitingMessage(m.text, m.attachments, waitsWords(m, bots), onSteer = if (canSteerGroup(features) && waitsLine(m, bots).isNotEmpty()) ({ vm.steer(m) }) else null) { vm.takeBack(m) }; m.noTurn?.lines().orEmpty().forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.align(Alignment.End).padding(end = Space.s8)) } } }
+                                waiting.forEach { w ->
+                                    val m = w.message
+                                    androidx.compose.runtime.key(m.id) { WaitingMessage(m.text, m.attachments, w.words, onSteer = if (w.steerable) ({ vm.steer(m) }) else null) { vm.takeBack(m) } }
+                                    w.noTurn.forEach { Text(it, color = p.faint, fontSize = Type.s12, modifier = Modifier.align(Alignment.End).padding(end = Space.s8)) }
+                                }
                             }
-                            if (sent != null && vm.working.isNotEmpty()) SentBubble(sent, above = false, sentArrives)
+                            if (sent != null && vm.turns.isNotEmpty()) SentBubble(sent, above = false, sentArrives)
                             ChatNeeds(needs)
                         }
                     }
@@ -639,7 +428,7 @@ fun GroupChatScreen(app: BotDotApp, groupId: String, onSettings: () -> Unit, onN
                                     val openChat = LocalOpenChat.current
                                     val onBot = replyNameOpens(bots, x.run.botId)?.let { id -> openChat?.let { open -> { open(id) } } }
                                     CompositionLocalProvider(LocalQuoteSource provides (bot?.name ?: x.run.botName)) {
-                                        GroupReply(x.run, bot, features, onBot, asks = vm.asks?.runId == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
+                                        GroupReply(x.run, bot, features, onBot, asks = vm.asking == x.run.id, putaway = if (hasChoicesDismiss(features)) Putaway(x.run.id, x.run.choicesDismissed) { app.api.value?.dismissChoices(x.run.id, it) ?: throw ApiException(NOT_CONNECTED) } else null) { text, key -> sendFrom(text, key) }
                                     }
                                 }
                                 if (x.run.status == "success") NamedCards(needs, namedHere[x.run.id])
@@ -705,7 +494,7 @@ private fun ManagerMessage(m: GroupMessage, lead: Bot?) {
     }
 }
 
-/** A member's reply as it is written (ReplyDraft): its head and name, as [GroupReply] has them, and its draft in a bubble. */
+/** A member's reply as it is written ([GroupDraftView]): its head and name, as [GroupReply] has them, and its draft in a bubble. */
 @Composable
 private fun GroupDraft(text: String, bot: Bot?, name: String, color: String?) {
     val p = LocalPaper.current
@@ -714,7 +503,7 @@ private fun GroupDraft(text: String, bot: Bot?, name: String, color: String?) {
         Spacer(Modifier.size(6.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
             Text(name, color = parseColor(color, p.muted), fontSize = Type.s12, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.s8))
-            TheirBubble { MarkdownText(draftSource(text), copy = false, draft = true) }
+            TheirBubble { MarkdownText(text, copy = false, draft = true) }
         }
     }
 }

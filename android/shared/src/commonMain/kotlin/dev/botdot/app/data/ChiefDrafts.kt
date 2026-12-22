@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
  * The phone supplies its own input state, such as Android's files picked by Uri. The draft
  * stays the same when the server gives the conversation its id, including a retry's key.
  */
-class ChiefDrafts<T>(private val current: () -> Api?, private val makeInput: (() -> Api?) -> T) {
+class ChiefDrafts<out T>(private val current: () -> Api?, private val makeInput: (() -> Api?) -> T) {
     private val api = current()
     private val signIn = api?.session?.signInGeneration
     val isCurrent get() = current() === api && api?.session?.signInGeneration == signIn

@@ -90,6 +90,22 @@ test('web: "Keep it up to date" closes the dialog at once and saves with the pil
   assert.match(opened[1].html, /the CI runs/);
 });
 
+test('web: a page whose job tells the owner nothing (ADR 378) shows no choice picked, and a save keeps that', async () => {
+  const { Pages, calls, ctx } = page();
+  let html = '';
+  const field = (value) => ({ value, onchange: null, classList: { toggle() {} } });
+  const els = { '#pg-go': { onclick: null }, '[name="pg-every"]:checked': field('day'), '#pg-time': field('08:00'), '#pg-check': field('') };
+  let closed;
+  ctx.openModal = (h) => { html = h; return { addEventListener: (_, fn) => { closed = fn; }, close: () => closed(), $: (sel) => els[sel] ?? null }; };
+  ctx.$ = (sel, m) => m.$(sel);
+  ctx.$$ = () => [];
+  const done = Pages.act('keep', 'ops', { slug: 'a', title: 'A', keep: { jobId: 'j1', every: 'day', time: '07:00', notify: 'never', check: '' } }, 'Ops');
+  assert.doesNotMatch(html, /name="pg-notify"[^>]*checked/);
+  els['#pg-go'].onclick();
+  await done;
+  assert.equal(calls[0][2].notify, 'never');
+});
+
 test('web: Board flips at once, and back when the server says no (#475)', async () => {
   const { Pages, ctx } = page({ features: ['document-viewer', 'pages', 'pages-board'], fails: { '/bots/ops/pages/a/board': 'No' } });
   const shown = [];

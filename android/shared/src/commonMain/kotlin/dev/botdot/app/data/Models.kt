@@ -84,12 +84,12 @@ data class Job(
     @SerialName("no") val noValue: JsonElement? = null,
     @SerialName("yes") val yesValue: JsonElement? = null,
     @SerialName("then") val thenValue: JsonElement? = null,
-    // Whether the owner hears of every run ("always") or only of what it reports ("report-only"), kept as it came.
+    // Whether the owner hears of every run ("always"), only of what it reports ("report-only") or of nothing ("never"), kept as it came.
     @SerialName("notify") val notifyValue: JsonElement? = null,
     // The Vault logins a script job's script may use (`job-logins`, ADR 085), kept as they came.
     @SerialName("logins") val loginsValue: JsonElement? = null,
 ) {
-    /** Its report setting, "always" or "report-only"; null from a server that does not say. */
+    /** Its report setting, "always", "report-only" or "never"; null from a server that does not say. */
     val notify: String? get() = notifyValue.textOrNull()
 
     /** The Vault logins its script may use, by name; empty without any, or from an older server. */

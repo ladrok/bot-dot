@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-10, the owner's go on "less heavy, less minding the bots": 3 tries, 5, 10 and 15 minutes after each failure)
 - **Changes:** BUSY-004 ("a failing job is said once"): a passing failure is tried again before it is told
+- **Also changed by:** [ADR 378](378-a-job-can-be-set-to-tell-the-owner-nothing-its-failures-neither.md) (a job on `never`: its failure is not told at all)
 - **Keeps:** the row, said once and held at night (BUSY-004); the run's own carry-on after a failing API (#1093)
 
 ## Context

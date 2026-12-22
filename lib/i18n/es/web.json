@@ -1263,6 +1263,7 @@
   "uses AI": "usa IA",
   "after every run": "después de cada ejecución",
   "only when it has something to report": "solo cuando tiene algo que informar",
+  "never, not even when it fails": "nunca, ni siquiera cuando falla",
   "changed by the Chief": "cambiada por el Jefe",
   "changed by itself": "cambiada por el propio bot",
   "changed": "cambiada",

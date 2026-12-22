@@ -1191,6 +1191,7 @@
   "uses AI": "memakai AI",
   "after every run": "setelah setiap proses",
   "only when it has something to report": "hanya kalau ada yang perlu dilaporkan",
+  "never, not even when it fails": "tidak pernah, bahkan saat gagal",
   "changed by the Chief": "diubah oleh Kepala Staf",
   "changed by itself": "diubah oleh bot sendiri",
   "changed": "diubah",

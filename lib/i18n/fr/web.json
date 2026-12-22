@@ -1263,6 +1263,7 @@
   "uses AI": "utilise l'IA",
   "after every run": "après chaque exécution",
   "only when it has something to report": "seulement s'il y a quelque chose à signaler",
+  "never, not even when it fails": "jamais, même en cas d'échec",
   "changed by the Chief": "modifié par le Chef",
   "changed by itself": "modifié par lui-même",
   "changed": "modifié",

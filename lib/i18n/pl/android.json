@@ -933,6 +933,7 @@
   "{names} and {last} run scripts: approve them on their cards.": "{names} i {last} uruchamiają skrypty: zatwierdź je na ich kartach.",
   "after every run": "po każdym przebiegu",
   "only when it has something to report": "tylko gdy ma coś do zgłoszenia",
+  "never, not even when it fails": "nigdy, nawet gdy się nie powiedzie",
   "only when it prints something": "tylko gdy coś wypisze",
   "only when it fails": "tylko gdy się nie powiedzie",
   "every time it runs": "przy każdym uruchomieniu",

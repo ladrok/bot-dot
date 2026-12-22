@@ -1191,6 +1191,7 @@
   "uses AI": "AIを使用",
   "after every run": "実行のたびに",
   "only when it has something to report": "報告があるときだけ",
+  "never, not even when it fails": "しない（失敗したときも）",
   "changed by the Chief": "チーフが変更",
   "changed by itself": "ボット自身が変更",
   "changed": "変更あり",

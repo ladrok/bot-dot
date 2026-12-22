@@ -108,7 +108,7 @@ const Pages = (() => {
           </div>
           <label class="field pg-time ${every === 'hour' ? 'hidden' : ''}">${tr('At')}<input type="time" id="pg-time" value="${esc(time)}"></label>
           <div class="field">${tr('Tell me')}
-            <label class="toggle"><input type="radio" name="pg-notify" value="report-only" ${keep?.notify !== 'always' ? 'checked' : ''}> ${tr('Only when something needs me')} <span class="hint muted">${tr('A quiet update otherwise. The page shows when it changed.')}</span></label>
+            <label class="toggle"><input type="radio" name="pg-notify" value="report-only" ${['always', 'never'].includes(keep?.notify) ? '' : 'checked'}> ${tr('Only when something needs me')} <span class="hint muted">${tr('A quiet update otherwise. The page shows when it changed.')}</span></label>
             <label class="toggle"><input type="radio" name="pg-notify" value="always" ${keep?.notify === 'always' ? 'checked' : ''}> ${tr("Every time it's updated")} <span class="hint muted">${tr('A short message with what changed.')}</span></label>
           </div>
           <label class="field">${tr('What to check')}<textarea id="pg-check" rows="3" maxlength="600">${esc(keep?.check ?? page.sources ?? '')}</textarea></label>
@@ -120,7 +120,8 @@ const Pages = (() => {
       $$('[name="pg-every"]', m).forEach((r) => (r.onchange = () => $('.pg-time', m).classList.toggle('hidden', r.value === 'hour' && r.checked)));
       m.addEventListener('close', () => (body ? saveKeep(botId, page, from, body).then(resolve) : resolve(false)), { once: true });
       $('#pg-go', m).onclick = () => {
-        body = { every: $('[name="pg-every"]:checked', m).value, time: $('#pg-time', m).value, notify: $('[name="pg-notify"]:checked', m).value, check: $('#pg-check', m).value };
+        body = { every: $('[name="pg-every"]:checked', m).value, time: $('#pg-time', m).value, notify: $('[name="pg-notify"]:checked', m)?.value ?? keep.notify, // none picked: the job is on "never", set by chat, and stays so
+          check: $('#pg-check', m).value };
         m.close();
       };
     });

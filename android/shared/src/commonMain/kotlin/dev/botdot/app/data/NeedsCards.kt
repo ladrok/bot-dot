@@ -79,7 +79,7 @@ fun scriptsLeft(names: List<String>): String? = when (names.size) {
  * schedule and the new one, and what goes beside what comes: [promptWas] is the approved text, struck above [prompt],
  * where the text changes; [scriptWas] the approved script above [script], where the script changes. [script] is null
  * for a job that runs none after the yes. [line]: [RUNS_AS_APPROVED] on a change. [also]: what else the change
- * changes, a line each: whether the owner hears of every run, when a script job asks the AI, and its logins (a new job lists them too). [summary]: what the
+ * changes, a line each: whether the owner hears of every run, when a script job asks the AI, and its logins (a new job lists them too, and says when the owner hears nothing of it). [summary]: what the
  * change changes in its proposer's one sentence, null where the server sends none: a closed card shows it in place of
  * what goes and what comes, which a tap brings.
  */
@@ -93,7 +93,7 @@ data class JobCard(
 )
 
 /** A job's report setting in words (`notify`, docs/api.md); a value this app does not know as it came. */
-private fun notifyWords(v: String) = when (v) { "always" -> tr("after every run"); "report-only" -> tr("only when it has something to report"); else -> v }
+private fun notifyWords(v: String) = when (v) { "always" -> tr("after every run"); "report-only" -> tr("only when it has something to report"); "never" -> tr("never, not even when it fails"); else -> v }
 
 /** When a script job asks the AI, in the words of the web page's job dialog (`aiWhen`); a value this app does not know as it came. */
 private fun aiWhenWords(v: String) = when (v) {
@@ -122,7 +122,7 @@ fun jobCard(j: Job): JobCard {
         val by = when (j.changedBy ?: j.createdBy) { "chief" -> tr("added by the Chief"); "bot" -> tr("added by itself"); else -> tr("changed") }
         val script = j.kind == "script"
         return JobCard(j.name, "$was · ${kindWords(script)} · $by", j.script.takeIf { script }, null, j.prompt, null, null, j.no ?: tr("Decline"), j.yes ?: tr("Approve"),
-            listOfNotNull(j.logins.takeIf { script && it.isNotEmpty() }?.let { tr("Logins: {logins}", "logins" to it.joinToString(", ")) }))
+            listOfNotNull(j.notify.takeIf { it == "never" }?.let { "${tr("Tells you")}: ${notifyWords(it)}" }, j.logins.takeIf { script && it.isNotEmpty() }?.let { tr("Logins: {logins}", "logins" to it.joinToString(", ")) }))
     }
     val by = when (c.by) { "chief" -> tr("changed by the Chief"); "bot" -> tr("changed by itself"); else -> tr("changed") }
     val now = c.words ?: was

@@ -1191,6 +1191,7 @@
   "uses AI": "使用 AI",
   "after every run": "每次运行后",
   "only when it has something to report": "仅在有事要报时",
+  "never, not even when it fails": "从不，失败时也不通知",
   "changed by the Chief": "由幕僚长修改",
   "changed by itself": "由它自己修改",
   "changed": "已修改",

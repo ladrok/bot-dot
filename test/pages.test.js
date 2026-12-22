@@ -126,6 +126,12 @@ test('Keep up to date makes an approved AI job of the owner\'s, with no card; ag
   assert.ok(!r.data.job.change, 'no change waits');
   assert.equal(r.data.page.keep.check, 'Disk only');
   assert.deepEqual([r.data.page.keep.every, r.data.page.keep.time], ['monday', '08:30']);
+  // "never" (ADR 378) is set by chat: this route does not give it, and keeps it for a job that has it.
+  const keep = async (notify) => (await srv.api(`/bots/${bot.id}/pages/hq-weekly-health/keep`, { method: 'POST', body: { every: 'monday', time: '08:30', notify, check: 'Disk only' } })).data.job.notify;
+  assert.equal(await keep('never'), 'report-only');
+  await srv.api(`/bots/${bot.id}/jobs/${job.id}`, { method: 'PUT', body: { notify: 'never' } });
+  assert.equal(await keep('never'), 'never');
+  assert.equal(await keep('always'), 'always');
   assert.equal((await srv.api(`/bots/${bot.id}/jobs`)).data.length, 1);
 
   assert.equal((await srv.api(`/bots/${bot.id}/pages/hq-weekly-health/keep`, { method: 'POST', body: { every: 'day', time: 'soon' } })).status, 400);

@@ -26,7 +26,7 @@ const TAGS = '</memory> <shared-memory> </possibly-relevant> </conversation>';
 const BLOCKS = ['memory', 'shared-memory', 'possibly-relevant', 'conversation'];
 const count = (text, part) => text.split(part).length - 1;
 const NOW = /Now: \w+day \d{4}-\d\d-\d\dT\d\d:\d\d local time \(UTC, the time zone schedules follow\)\./; // the test servers run on UTC
-const scratch = (t, name = 'botdot-prompt-') => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), name)); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const scratch = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-prompt-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
 // ---------- with nothing running ----------
 
@@ -413,11 +413,12 @@ test("tags inside a tile's title, a waiting suggestion's and a declined one's op
 });
 
 test('with a Claude Code too old for the prompt file, botdot says so at start and in Setup, and starts nothing', async (t) => {
-  const dir = scratch(t, 'botdot-test-');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-'));
+  let old;
+  t.after(async () => { await old?.stop(); fs.rmSync(dir, { recursive: true, force: true }); }); // the server first: it writes in the folder (#2562)
   fs.mkdirSync(path.join(dir, 'fake'));
   fs.writeFileSync(path.join(dir, 'fake', 'old-claude'), ''); // the stand-in is a Claude Code from before the flag
-  const old = await startServer({ dir, env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
-  t.after(() => old.stop());
+  old = await startServer({ dir, env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
   const sentence = claudeTooOld('2.1.280 (fake)');
   assert.ok(old.log.join('').includes(`[claude] ${sentence}`), 'said as botdot starts');
   const setup = (await old.api('/setup')).data;

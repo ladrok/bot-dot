@@ -257,7 +257,7 @@ const updateOffer = require('./lib/update-offer').create({ dataDir: B.DATA_DIR, 
 const backupAlert = require('./lib/backup-alert').create({ dataDir: B.DATA_DIR, post: (text) => chief.post(text), quietHours: () => B.settings.get().quietHours });
 // Tools installed on the botdot server for one bot, on the owner's OK (ADR 007).
 // A bot's ask for a connected app: its card, and a line in the Chief's chat (ADR 168).
-const connectedApps = connectedAppsLib.create({ connectAsks, post: (what, runIds) => chief.post(what, null, runIds) });
+const connectedApps = connectedAppsLib.create({ connectAsks, language: () => B.settings.get().language, post: (what, runIds) => chief.post(what, null, runIds) });
 // A change tried on a bot's past tasks before the owner sees it (ADR 101): one replay at a time, at the admin's pace;
 // the Chief's model judges.
 const replays = require('./lib/replay').create({
@@ -282,7 +282,7 @@ const chiefReview = require('./lib/chief-review').create({
   changes: (since) => B.bots.list().flatMap((b) => B.learn.proposalsSince(b.id, since).map((c) => ({ ...c, name: b.name, effect: chief.changeEffects.effectAt(b.id, c.at) }))),
 });
 B.onChiefReview(() => chiefReview.due());
-const tools = toolsLib.create({ dataDir: B.DATA_DIR, bots: B.bots, asks, audit, starts: B.toolStarts, tellChief: (turn) => chief.tell(turn), notify: (text) => chief.post(text), ownerWrote: (chatId) => chief.ownerWrote(chatId) });
+const tools = toolsLib.create({ dataDir: B.DATA_DIR, bots: B.bots, asks, audit, starts: B.toolStarts, tellChief: (turn) => chief.tell(turn), notify: (text) => chief.post(text), ownerWrote: (chatId) => chief.ownerWrote(chatId), language: () => B.settings.get().language });
 
 const PORT = Number(process.env.PORT) || 4747;
 // The server binds to loopback by default: people reach it through the front door.

@@ -1,5 +1,6 @@
 package dev.botdot.app.answerview
 
+import dev.botdot.app.data.BoardChart
 import dev.botdot.app.data.fixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +32,22 @@ class AnswerViewDrawTest {
         assertNull(flat.good)
     }
 
+    // #2560: an answer's chart is the block kit's, so both phones draw it as the Board's.
+    @Test fun aChartIsTheBlockKitsChart() {
+        val b = ViewDraw.chart(node("""{"type":"chart","style":"area","title":"Sales","unit":"k","labels":["Q1","Q2","Q3"],"series":[{"label":"EU","points":[-1,null,4]},{"points":[3,4,5]},{"points":[1,1,1]}],"source":"s"}"""))
+        assertEquals("Sales", b.text)
+        assertEquals(listOf("EU", null, null), b.series.map { it.label }, "a series the bot didn't name has no legend")
+        assertEquals(listOf(null, "ok", "warn"), b.series.map { it.color }, "colours by its number, the first the chart's own")
+        val plot = assertNotNull(BoardChart.plot(b))
+        assertTrue(plot.filled)
+        assertEquals(-1.0, plot.lo, "down to the lowest value")
+        assertEquals("5 k", plot.axisHi)
+        assertEquals(listOf(0, 1), plot.marks.filter { it.line == 0 }.map { it.run }, "a gap breaks the line")
+        assertEquals("EU 4 k · 5 k · 1 k", plot.tip(2))
+        assertEquals(false, assertNotNull(BoardChart.plot(ViewDraw.chart(node("""{"type":"chart","series":[{"points":[1,2]},{"points":[2,1]}],"source":"s"}""")))).filled, "several lines: no area")
+        assertEquals(listOf(0.5, 1.0), ViewDraw.chart(node("""{"type":"chart","style":"hbar","series":[{"points":[2,4]}],"source":"s"}""")).bars.map { it.ratio })
+    }
+
     @Test fun aProgressBarIsFullToItsValue() {
         val p = ViewDraw.progress(node("""{"type":"progress","label":"Done","value":140}"""))
         assertEquals(1.0, p.share)
@@ -41,13 +58,8 @@ class AnswerViewDrawTest {
     @Test fun aChartIsSaidByItsKindTitleAndPoints() {
         val c = node("""{"type":"chart","style":"bar","title":"Sales","labels":["Q1","Q2"],"series":[{"label":"EU","points":[1,null]},{"points":[3,4]}],"source":"s"}""")
         assertEquals("Bar chart, Sales, 2 points. Data shows the numbers as a table.", ViewDraw.chartSpoken(c))
-        assertEquals(listOf("EU", null), ViewDraw.series(c).map { it.label })
-        assertEquals(listOf("EU", "Series 2"), ViewDraw.series(c).map { it.name }, "an unnamed series of several is read by its number")
         assertEquals("Price: A 10, B 12", ViewDraw.comparisonSpoken(listOf("A", "B"), ViewDraw.items(node("""{"type":"comparison","options":["A","B"],"rows":[{"label":"Price","values":["10",12]}]}"""), "rows").single()))
         assertEquals("Store: Kraków, Sales: 12", ViewDraw.rowSpoken(listOf("Store", "Sales"), listOf("Kraków", "12")))
-        assertEquals(listOf(1.0, null), ViewDraw.series(c)[0].points)
-        assertEquals(listOf("Q1", "Q2"), ViewDraw.labels(c))
-        assertEquals(listOf("1", "2", "3"), ViewDraw.labels(node("""{"type":"chart","series":[{"points":[1,2,3]}],"source":"s"}""")))
         assertEquals("Donut chart", ViewDraw.chartKind(node("""{"type":"pie","donut":true,"slices":[{"label":"A","value":1}],"source":"s"}""")))
     }
 
@@ -107,8 +119,6 @@ class AnswerViewDrawTest {
         val row = ViewDraw.items(c, "rows").single()
         assertEquals("Price", row.text("label"))
         assertEquals(listOf("10", "12"), row.cells("values"))
-        val chart = node("""{"type":"chart","series":[{"points":[1,null]}],"source":"s"}""")
-        assertTrue(ViewDraw.series(chart)[0].values[1].isNaN(), "a gap")
         assertEquals(listOf(false, true), ViewDraw.rightColumns(node("""{"type":"table","columns":[{"label":"A"},{"label":"B","align":"right"}],"rows":[["x","1"]],"source":"s"}""")))
     }
 }

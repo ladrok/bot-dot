@@ -1,7 +1,9 @@
 package dev.botdot.app.answerview
 
 import dev.botdot.app.data.Api
+import dev.botdot.app.data.Block
 import dev.botdot.app.data.ChartBar
+import dev.botdot.app.data.ChartSeries
 import dev.botdot.app.data.DocumentView
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
@@ -34,12 +36,6 @@ class ViewGauge(val share: Double, val label: String, val value: String, val lo:
 
 /** A slice of a pie: its words, its value, its share of the whole (0 to 1) and the line under the pie that says both. */
 class ViewSlice(val label: String, val value: Double, val share: Double, val text: String)
-
-/** A series of a chart: its name in the legend (null: none shown), the name it is read by (its own, else "Series n" or "Value"), and its numbers, a gap as null. */
-class ViewSeries(val label: String?, val name: String, val points: List<Double?>) {
-    /** Its numbers with a gap as NaN, for a drawing that takes no nulls in a list (Swift's). */
-    val values: List<Double> get() = points.map { it ?: Double.NaN }
-}
 
 /** An item of a list of a component (a step, a key and value, an event, a row of a comparison, a picture of a gallery): its props read as the node's are. */
 class ViewItem(val props: JsonObject) {
@@ -150,15 +146,6 @@ object ViewDraw {
         return listOfNotNull(chartKind(n), n.text("title") ?: n.text("label"), points?.let { trn(it, "{n} point", "{n} points") }).joinToString(", ") + ". " + tr("Data shows the numbers as a table.")
     }
 
-    /** A chart's series, in order: named in the legend when the bot named them. */
-    fun series(n: ViewNode): List<ViewSeries> {
-        val all = n.objects("series")
-        return all.mapIndexed { i, s ->
-            val label = s.text("label")?.takeIf { it.isNotEmpty() }
-            ViewSeries(label, label ?: if (all.size > 1) tr("Series {n}", "n" to i + 1) else tr("Value"), (s["points"] as? JsonArray).orEmpty().map { it.asNumber() })
-        }
-    }
-
     /** A row of a table as a screen reader says it: each cell after its column's heading. */
     fun rowSpoken(head: List<String>, row: List<String>): String =
         row.mapIndexed { i, c -> (head.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { "$it: " }.orEmpty()) + c }.joinToString(", ")
@@ -175,11 +162,21 @@ object ViewDraw {
     /** A product's line under its name: its price and its store. */
     fun productLine(o: ViewItem): String = listOfNotNull(o.text("price"), o.text("store")).filter { it.isNotEmpty() }.joinToString(" · ")
 
-    /** A chart's labels along its axis: the bot's, else each point's number from 1. */
-    fun labels(n: ViewNode): List<String> {
-        val labels = n.strings("labels")
-        val len = series(n).maxOfOrNull { it.points.size } ?: 0
-        return (0 until max(len, labels.size)).map { labels.getOrNull(it) ?: "${it + 1}" }
+    /** The colour names the series of a chart take in turn, as the block kit names them (each phone's seriesColor has the same order); null: the chart's own colour. */
+    private val SERIES_COLORS = listOf(null, "ok", "warn", "bad", "muted", "text")
+
+    /** A chart's series, in order: named in the legend when the bot named them, a gap as null. */
+    private fun series(n: ViewNode): List<ChartSeries> = n.objects("series").mapIndexed { i, s ->
+        ChartSeries((s["points"] as? JsonArray).orEmpty().map { it.asNumber() }, s.text("label")?.takeIf { it.isNotEmpty() }, SERIES_COLORS[i % SERIES_COLORS.size])
+    }
+
+    /** A chart as the block kit's chart block, drawn as the Board's (BoardChart, #2560); the iPhone still draws horizontal bars by itself. */
+    fun chart(n: ViewNode): Block {
+        val style = n.text("style")
+        return Block(
+            type = "chart", text = n.text("title"), unit = n.text("unit"), style = style?.takeIf { it != "line" },
+            series = series(n), labels = n.strings("labels"), bars = if (style == "hbar") bars(n) else emptyList(),
+        )
     }
 
     /** A horizontal bar chart's bars: its first series, each bar as long as its share of the largest. */

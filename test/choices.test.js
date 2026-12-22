@@ -145,6 +145,9 @@ test('yesOf finds the choice that says yes, in any of the usual languages', () =
   assert.equal(yesOf(['Yes', 'Later', 'No']), 0);
   assert.equal(yesOf(['Send it', 'Change it first', 'Cancel']), -1); // three, none says yes
   assert.equal(yesOf(['Do 1', 'Do all', 'Not now']), -1); // two say yes: none is the yes
+  assert.equal(yesOf(['Aplicar', 'Ahora no']), 0); // "Not now" whose first word is no no (#2576)
+  assert.equal(yesOf(['Şimdi değil', 'Gönder']), 1);
+  assert.equal(yesOf(['Ahora', 'Mañana']), -1); // "ahora" alone is none
   assert.equal(yesOf(['Pasta', 'Curry']), -1);
   assert.equal(yesOf(['Yes']), -1);
   assert.equal(yesOf(null), -1);

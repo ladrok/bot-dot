@@ -74,6 +74,14 @@ test('web: one chart code: lines with gridlines, axes and a legend, bars, stacke
   assert.match(kitChart({ points: [5] }, '#111'), /class="faint">·</, 'one point: nothing to draw');
 });
 
+// SVG draws nothing for a polyline of one point; its point written twice is a round dot, as on the phones (#2561).
+test('web: a value between two missing values is a dot, a longer stretch a line', () => {
+  const { kitChart } = kit();
+  const lines = (html) => [...html.matchAll(/<polyline points="([^"]+)"/g)].map((m) => m[1]);
+  for (const style of ['line', 'area']) assert.deepEqual(lines(kitChart({ style, points: [0, null, 1, null, 2] }, '#111')), ['0.00,60.00 0.00,60.00', '50.00,30.00 50.00,30.00', '100.00,0.00 100.00,0.00'], style);
+  assert.deepEqual(lines(kitChart({ points: [0, 1, null, 2] }, '#111')), ['0.00,60.00 33.33,30.00', '100.00,0.00 100.00,0.00']);
+});
+
 const boardKit = () => {
   const ctx = vm.createContext({ ...words, botById: (id) => ({ b1: { name: 'Home Helper' }, b2: { name: 'Server Watch' } }[id]), setInterval() {}, state: {}, localStorage: { getItem: () => null } });
   vm.runInContext(`const sizeOfTile = (t) => t.size || (t.wide ? 'wide' : 'small');\n${cut('// A tile whose face is one number', 'function tileHTML(')}\n${cut('// The tiles under one heading as they are drawn', 'function renderDashboard() {')}\nthis.out = { isKpiTile, isControlRow, boardRuns, sectionBots, sectionSource, ageWords, newestAt };`, ctx);

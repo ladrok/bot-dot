@@ -510,3 +510,28 @@ test('no waiting turn of the Chief and no unread result in its chat hands a left
   // The owner's own chat still shows what was posted there.
   assert.ok((await own.api(`/chief/chats/${chat.id}`)).data.messages.some((m) => /SARAJEVO/.test(m.text)));
 });
+
+// ---------- the copies of the old memory files (#2568) ----------
+
+test("the server's start clears the copies of the bots deleted before and keeps a living bot's; deleting that bot takes its copy", async (t) => {
+  let own = await startServer();
+  t.after(async () => { await own.stop(); fs.rmSync(own.dir, { recursive: true, force: true }); });
+  const b = await bot(own);
+  const copies = path.join(own.dir, 'data', 'learning', 'before-memory-db');
+  const old = (text) => JSON.stringify({ memory: [{ id: 'old1', text, at: '2026-01-01T00:00:00.000Z', by: 'bot' }], history: [] });
+  // The living bot's old file is moved at this start, as at an update from a botdot of before memory.db.
+  own = await restartServer(own, (data) => {
+    fs.mkdirSync(copies, { recursive: true });
+    fs.writeFileSync(path.join(data, 'learning', `${b.id}.json`), old('The gate code is NARWHAL'));
+    fs.writeFileSync(path.join(copies, 'deleted-long-ago.json'), old('The other code is WALRUS'));
+    const db = new DatabaseSync(path.join(data, 'memory.db'));
+    db.exec("DELETE FROM meta WHERE key = 'migrated_learning'");
+    db.close();
+  });
+  assert.deepEqual(fs.readdirSync(copies), [`${b.id}.json`]);
+  assert.equal((await own.api(`/bots/${b.id}/learning`)).data.memory[0].text, 'The gate code is NARWHAL');
+  assert.match(own.log.join(''), /removed what 1 deleted bot had left in data\/learning/);
+  assert.doesNotMatch(own.log.join(''), /NARWHAL|WALRUS/);
+  assert.equal((await own.api(`/bots/${b.id}`, { method: 'DELETE' })).status, 200);
+  assert.deepEqual(fs.readdirSync(copies), []);
+});

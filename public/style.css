@@ -1545,6 +1545,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .kit-plot.axes { margin-left: var(--sp-32); }
 .kit-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .kit-plot .grid line { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 3 4; }
+.kit-plot .grid line.zero { stroke: var(--faint); stroke-dasharray: none; }
 .kit-plot polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .kit-plot polygon.fill { stroke: none; opacity: .14; }
 .kit-plot rect { stroke: none; }

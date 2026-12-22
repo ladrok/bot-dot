@@ -3,7 +3,7 @@ import XCTest
 import BotdotShared
 @testable import BotDot
 
-/// An answer's line and area charts are drawn as the Board's (#2560), and both as the web page's and Android's
+/// An answer's charts and histograms are drawn as the Board's (#2560, #2571), and both as the web page's and Android's
 /// (test/browser/chart-gaps.cjs, ChartFillUiTest.kt): the faint area, gaps, a value alone between two, below zero.
 @MainActor
 final class AnswerChartTests: XCTestCase {
@@ -27,6 +27,11 @@ final class AnswerChartTests: XCTestCase {
         ("negative", #"{"type":"chart","series":[{"points":[-10,10]}],"source":"Log"}"#),
         ("bar", #"{"type":"chart","style":"bar","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,-1]}],"source":"CRM"}"#),
         ("stacked", #"{"type":"chart","style":"stacked","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,1]}],"source":"CRM"}"#),
+        ("stacked-below", #"{"type":"chart","style":"stacked","title":"Cash","unit":"k","labels":["Mon","Fri"],"series":[{"label":"In","points":[2,5,3,0,-2]},{"label":"Out","points":[-3,1,-4,null,-1]},{"label":"Other","points":[1,0,-1,2,-3]}],"source":"CRM"}"#),
+        ("bars-below", #"{"type":"chart","style":"bar","labels":["Mon","Wed"],"series":[{"points":[-2,-4,-1]}],"source":"CRM"}"#),
+        ("hbar", #"{"type":"chart","style":"hbar","title":"Stores","unit":"k","labels":["Kraków","Warszawa","Gdynia"],"series":[{"points":[2,4,null]}],"source":"CRM"}"#),
+        ("histogram", #"{"type":"histogram","title":"Calls","unit":"min","values":[1,2,2,3,5,8],"bins":3,"source":"Log"}"#),
+        ("missing", #"{"type":"chart","title":"Visits","series":[{"label":"EU","points":[null,null]},{"label":"US","points":[null,null]}],"source":"Log"}"#),
     ]
 
     private func chart(_ name: String) throws -> String { try XCTUnwrap(charts.first { $0.0 == name }).1 }
@@ -35,17 +40,27 @@ final class AnswerChartTests: XCTestCase {
     private struct Pixels {
         let width: Int, height: Int, bytes: [UInt8]
 
+        /// Drawn by the renderer, once it is: ImageRenderer hands out a picture with nothing in it when the graphics
+        /// code of a chart's first drawing compiles too slowly ("image provider … timed out" in the log, as on GitHub's
+        /// Mac). The background here is opaque, so a picture that is transparent all over is that one, and no other.
         @MainActor init(_ view: some View, _ scheme: ColorScheme) throws {
             let r = ImageRenderer(content: view.background(Color(.systemBackground)).environment(\.colorScheme, scheme))
             r.scale = 2
-            let image = try XCTUnwrap(r.cgImage)
-            width = image.width
-            height = image.height
-            var data = [UInt8](repeating: 0, count: width * height * 4)
-            let context = try XCTUnwrap(CGContext(data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            bytes = data
+            let end = Date(timeIntervalSinceNow: 30)
+            while true {
+                let image = try XCTUnwrap(r.cgImage)
+                let size = (image.width, image.height)
+                var data = [UInt8](repeating: 0, count: size.0 * size.1 * 4)
+                let context = try XCTUnwrap(CGContext(data: &data, width: size.0, height: size.1, bitsPerComponent: 8, bytesPerRow: size.0 * 4,
+                                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: size.0, height: size.1))
+                if stride(from: 3, to: data.count, by: 4).contains(where: { data[$0] != 0 }) {
+                    (width, height, bytes) = (size.0, size.1, data)
+                    return
+                }
+                guard Date() < end else { throw NSError(domain: "the renderer drew nothing in 30 seconds", code: 1) }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+            }
         }
 
         func at(_ x: Double, _ y: Double) -> [Int] {
@@ -100,10 +115,33 @@ final class AnswerChartTests: XCTestCase {
 
             let alone = try plot(chart("alone"), scheme)
             assertColor(alone.at(0.5, 0.3), red, "\(scheme): a value alone between two gaps")
+            // 6 points wide (#2573), on a plot of 200 by 72.
+            assertColor(alone.at(0.5, 0.3 + 2.0 / 72), red, "\(scheme): 2 points under its middle")
+            assertColor(alone.at(0.5 + 2.0 / 200, 0.3), red, "\(scheme): 2 points beside it")
+            assertColor(alone.at(0.5, 0.3 + 4.5 / 72), paper, "\(scheme): 4.5 points under it")
             assertColor(alone.at(0.5, 0.75), paper, "\(scheme): under it")
 
             let several = try plot(#"{"type":"chart","series":[{"points":[4,4]},{"points":[2,2]},{"points":[0,0]}],"source":"s"}"#, scheme)
             assertColor(several.at(0.5, 0.25), paper, "\(scheme): several lines have no area")
+        }
+    }
+
+    /// #2572: from -3 to 6, so zero is two thirds down: 2 up and 3 down from it in the first band, 5 and 1 over it in the second.
+    func testAStackedBarBelowZeroIsDrawnUnderIt() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let paper = scheme == .dark ? [0, 0, 0] : [255, 255, 255]
+            let b = Api.companion.JSON.decodeFromString(deserializer: Block.companion.serializer(), string: ##"{"type":"chart","style":"stacked","series":[{"points":[2,5]},{"points":[-3,1],"color":"#0000ff"}]}"##) as! Block
+            let p = try Pixels(ChartBlock(b: b, color: Color(red: 1, green: 0, blue: 0), axes: false).frame(width: 200), scheme)
+            assertColor(p.at(0.25, 0.3), paper, "\(scheme): over the first bar")
+            assertColor(p.at(0.25, 0.6), [255, 0, 0], "\(scheme): its value over zero")
+            assertColor(p.at(0.25, 0.8), [0, 0, 255], "\(scheme): its value below zero")
+            assertColor(p.at(0.25, 0.97), [0, 0, 255], "\(scheme): down to the bottom")
+            assertColor(p.at(0.75, 0.05), [0, 0, 255], "\(scheme): the second bar's top")
+            assertColor(p.at(0.75, 0.4), [255, 0, 0], "\(scheme): under it")
+            assertColor(p.at(0.75, 0.8), paper, "\(scheme): nothing below zero")
+            // The line at zero, in the space between the two bars: some row there is neither the paper nor a gridline's faint grey.
+            let zero = stride(from: 0.65, through: 0.685, by: 0.005).map { p.at(0.5, $0) }
+            XCTAssertTrue(zero.contains { abs($0[0] - paper[0]) > 60 }, "\(scheme): the line at zero, \(zero)")
         }
     }
 

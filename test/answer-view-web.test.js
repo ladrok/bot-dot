@@ -244,9 +244,21 @@ test('every chart has a Data toggle with its numbers as a table, and its source 
   assert.doesNotMatch(html, /#[0-9a-f]{3,6}\b/i);
 });
 
+test('a histogram names its bins by their range, with the unit there and not on the counts', () => {
+  const html = draw({ type: 'histogram', values: [1, 2, 2, 9], bins: 2, unit: 'min', source: 's' });
+  assert.match(html, /<span class="kit-y top">3<\/span><span class="kit-y bottom">0<\/span>/);
+  assert.match(html, /<div class="kit-x"><span>1 to 5 min<\/span><span>5 to 9 min<\/span><\/div>/);
+});
+
 test('a horizontal bar chart draws a bar for each point, and a line chart a line for each series', () => {
   const hbar = draw({ type: 'chart', style: 'hbar', labels: ['A', 'B'], series: [{ points: [2, 4] }], source: 's' });
   assert.match(hbar, /<div class="kit-hbar"><span class="l">A<\/span><span class="track"><i style="width:50%;--c:[^"]+"><\/i>/);
+  // a missing value has no bar, and a chart of nothing else says so, as on the phones (#2574)
+  const gaps = draw({ type: 'chart', style: 'hbar', labels: ['A', 'B', 'C'], series: [{ label: 'x', points: [2, null, -1] }, { label: 'y', points: [null, 4] }], source: 's' });
+  assert.deepEqual([...gaps.matchAll(/<span class="l">([^<]*)<\/span><span class="track"><i style="width:(\d+)%/g)].map((m) => [m[1], m[2]]), [['A (x)', '50'], ['C (x)', '0'], ['B (y)', '100']]);
+  const none = draw({ type: 'chart', style: 'hbar', labels: ['A', 'B'], series: [{ points: [null, null] }], source: 's' });
+  assert.match(none, /<div class="faint">Nothing to show<\/div>/);
+  assert.doesNotMatch(none, /kit-hbar/);
   const line = draw({ type: 'chart', labels: ['a', 'b', 'c'], series: [{ label: 'x', points: [1, 2, 3] }, { label: 'y', points: [3, 2, 1] }], source: 's' });
   assert.equal((line.match(/<polyline /g) || []).length, 2);
   assert.match(line, /class="kit-plot axes" data-chart="/);

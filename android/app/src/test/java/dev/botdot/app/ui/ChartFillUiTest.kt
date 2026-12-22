@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Block
 import dev.botdot.app.data.ChartSeries
@@ -82,6 +83,10 @@ class ChartFillUiTest {
         val chart = draw(Block(type = "chart", style = "area", series = listOf(ChartSeries(listOf(0.0, null, 1.0, null, 2.0)))))
         assertColor("the point", red, chart.at(0.5f, 0.5f))
         assertColor("under it", LightPaper.bg, chart.at(0.5f, 0.75f))
+        // 6 dp wide (#2573), on 200 by 72 dp at two pixels each.
+        assertColor("2 dp beside its middle", red, Color(chart.getPixel(200 + 4, 72)))
+        assertColor("2 dp under its middle", red, Color(chart.getPixel(200, 72 + 4)))
+        assertColor("4 dp under its middle", LightPaper.bg, Color(chart.getPixel(200, 72 + 8)))
     }
 
     @Test fun aMissingPointBreaksTheArea() {
@@ -105,5 +110,34 @@ class ChartFillUiTest {
         val chart = draw(several(null))
         assertColor("under the first", LightPaper.bg, chart.at(0.5f, 0.25f))
         assertColor("under both", LightPaper.bg, chart.at(0.5f, 0.75f))
+    }
+
+    @Test fun aStackedBarBelowZeroIsDrawnUnderItLight() = stackedBelowZero(LightPaper)
+    @Test fun aStackedBarBelowZeroIsDrawnUnderItDark() = stackedBelowZero(DarkPaper)
+
+    // #2572: from -3 to 6, so zero is two thirds down: 2 up and 3 down from it in the first band, 5 and 1 over it in the second.
+    private fun stackedBelowZero(p: Paper) {
+        val chart = draw(Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(2.0, 5.0)), ChartSeries(listOf(-3.0, 1.0), color = "#378add"))), p)
+        assertColor("over the first bar", p.bg, chart.at(0.25f, 0.3f))
+        assertColor("its value over zero", red, chart.at(0.25f, 0.6f))
+        assertColor("its value below zero", blue, chart.at(0.25f, 0.8f))
+        assertColor("down to the bottom", blue, chart.at(0.25f, 0.97f))
+        assertColor("the second bar's top", blue, chart.at(0.75f, 0.05f))
+        assertColor("under it", red, chart.at(0.75f, 0.4f))
+        assertColor("nothing below zero", p.bg, chart.at(0.75f, 0.8f))
+        assertColor("the line at zero, between the bars", p.faint, chart.at(0.5f, 2f / 3))
+    }
+
+    @Test fun barsAllBelowZeroHangFromTheTop() {
+        val chart = draw(Block(type = "chart", style = "bar", points = listOf(-2.0, -4.0)))
+        assertColor("the first", red, chart.at(0.25f, 0.25f))
+        assertColor("under it", LightPaper.bg, chart.at(0.25f, 0.75f))
+        assertColor("the second", red, chart.at(0.75f, 0.75f))
+    }
+
+    // #2574: as the web page and the iPhone.
+    @Test fun aChartWithNoValueSaysSo() {
+        draw(Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(null, null)), ChartSeries(listOf(null)))))
+        rule.onNodeWithText("Nothing to show").assertExists()
     }
 }

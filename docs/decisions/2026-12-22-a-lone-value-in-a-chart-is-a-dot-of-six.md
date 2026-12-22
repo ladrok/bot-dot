@@ -1,0 +1,1 @@
+2026-12-22: A value alone between two gaps is a dot 6 px (dp, points) wide in every app, `KIT_DOT` in `public/blocks.js` and `BoardChart.DOT` for the phones, three times the 2 px line, so it can't be taken for a dash of the gridline behind it. Rejected: the 4 px the ticket proposed, only twice the line and what the iPhone drew before. (#2573)

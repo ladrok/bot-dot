@@ -103,9 +103,9 @@ const AnswerViews = (() => {
     let block;
     if (style === 'hbar') {
       const many = n.series.length > 1;
-      const entries = n.series.flatMap((s, si) => s.points.map((v, i) => ({ label: `${n.labels?.[i] ?? i + 1}${many && s.label ? ` (${s.label})` : ''}`, v: Number.isFinite(v) ? Math.max(v, 0) : 0, shown: Number.isFinite(v) ? `${num(v)}${unit}` : '', si })));
+      const entries = n.series.flatMap((s, si) => s.points.map((v, i) => ({ label: `${n.labels?.[i] ?? i + 1}${many && s.label ? ` (${s.label})` : ''}`, v, shown: `${num(v)}${unit}` }))).filter((x) => Number.isFinite(x.v)); // a missing value has no bar (#2574)
       const top = Math.max(...entries.map((x) => x.v), 0);
-      block = kitBlock(n, { style, bars: entries.map((x) => ({ label: x.label, ratio: top ? x.v / top : 0, text: x.shown })) });
+      block = kitBlock(n, { style, bars: entries.map((x) => ({ label: x.label, ratio: top ? Math.max(x.v, 0) / top : 0, text: x.shown })) });
     } else {
       block = kitBlock(n, { style, series: n.series.map((s, i) => ({ label: s.label || '', color: `s${i % 6}`, points: s.points })) });
     }
@@ -146,7 +146,8 @@ const AnswerViews = (() => {
   function histogram(n, ctx, path) {
     const counts = AnswerText.bins(n.values, n.bins);
     const unit = n.unit ? ` ${n.unit}` : '';
-    const block = kitBlock(n, { style: 'bar', labels: counts.map((b) => `${num(b.from)}`), series: [{ label: '', color: 's0', points: counts.map((b) => b.count) }] });
+    const block = kitBlock(n, { style: 'bar', unit: '', labels: counts.map((b) => tr('{from} to {to}', { from: num(b.from), to: num(b.to) }) + unit), // the unit is the values', not the counts'
+      series: [{ label: '', color: 's0', points: counts.map((b) => b.count) }] });
     return figure(n, ctx, path, kitChart(block, TINT.accent, seriesTint), 'pb-card');
   }
 

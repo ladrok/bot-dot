@@ -49,9 +49,6 @@ class ViewItem(val props: JsonObject) {
 
 private fun JsonArray?.orEmpty(): List<kotlinx.serialization.json.JsonElement> = this ?: emptyList()
 
-/** A histogram as a bar chart: each bin's range in words, and how many fall in it. */
-class ViewHistogram(val labels: List<String>, val counts: List<Double>)
-
 /** A series of a scatter: its name (empty: none in the legend) and its dots. */
 class ViewScatterSeries(val label: String, val dots: List<ViewDot>)
 
@@ -170,28 +167,37 @@ object ViewDraw {
         ChartSeries((s["points"] as? JsonArray).orEmpty().map { it.asNumber() }, s.text("label")?.takeIf { it.isNotEmpty() }, SERIES_COLORS[i % SERIES_COLORS.size])
     }
 
-    /** A chart as the block kit's chart block, drawn as the Board's (BoardChart, #2560); the iPhone still draws horizontal bars by itself. */
+    /** A chart or a histogram as the block kit's chart block, drawn as the Board's (BoardChart, #2560, #2571). */
     fun chart(n: ViewNode): Block {
+        if (n.type == "histogram") return histogram(n)
         val style = n.text("style")
+        val across = style == "hbar" // drawn from its bars alone, all in one colour: series would add a legend of colours it has not
         return Block(
             type = "chart", text = n.text("title"), unit = n.text("unit"), style = style?.takeIf { it != "line" },
-            series = series(n), labels = n.strings("labels"), bars = if (style == "hbar") bars(n) else emptyList(),
+            series = if (across) emptyList() else series(n), labels = n.strings("labels"), bars = if (across) bars(n) else emptyList(),
         )
     }
 
-    /** A horizontal bar chart's bars: its first series, each bar as long as its share of the largest. */
-    fun bars(n: ViewNode): List<ChartBar> {
-        val first = series(n).firstOrNull()?.points.orEmpty()
+    /** A horizontal bar chart's bars, series after series, each as long as its share of the largest; a missing value has none. */
+    private fun bars(n: ViewNode): List<ChartBar> {
+        val all = series(n)
         val labels = n.strings("labels")
         val unit = n.text("unit")
-        val top = first.filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
-        return first.mapIndexedNotNull { i, v -> v?.let { ChartBar(labels.getOrNull(i) ?: "${i + 1}", viewNumber(it) + (unit?.let { u -> " $u" } ?: ""), (it / top).coerceAtLeast(0.0)) } }
+        val top = all.flatMap { it.points }.filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
+        return all.flatMap { s ->
+            val of = s.label?.takeIf { all.size > 1 }?.let { " ($it)" }.orEmpty()
+            s.points.mapIndexedNotNull { i, v -> v?.let { ChartBar((labels.getOrNull(i) ?: "${i + 1}") + of, viewNumber(it) + (unit?.let { u -> " $u" } ?: ""), (it / top).coerceAtLeast(0.0)) } }
+        }
     }
 
-    /** A histogram's bins as a bar chart: each bin's range in words, and how many fall in it. */
-    fun histogram(n: ViewNode): ViewHistogram {
+    /** A histogram as a bar chart: a bar for each bin, named by its range in words, as high as how many values fall in it. The unit is the values', so it stands with the ranges. */
+    private fun histogram(n: ViewNode): Block {
         val bins = n.histogramBins()
-        return ViewHistogram(bins.map { tr("{lo} to {hi}", "lo" to viewNumber(it.first), "hi" to viewNumber(it.second)) }, bins.map { it.third.toDouble() })
+        val unit = n.text("unit")?.let { " $it" }.orEmpty()
+        return Block(
+            type = "chart", text = n.text("title"), style = "bar", series = listOf(ChartSeries(bins.map { it.third.toDouble() })),
+            labels = bins.map { tr("{lo} to {hi}", "lo" to viewNumber(it.first), "hi" to viewNumber(it.second)) + unit },
+        )
     }
 
     fun gauge(n: ViewNode): ViewGauge {

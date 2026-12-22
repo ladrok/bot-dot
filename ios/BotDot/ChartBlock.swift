@@ -52,7 +52,7 @@ struct ChartBlock: View {
                 }
             }
             if b.style == "hbar" {
-                if b.bars.isEmpty { Text("·").foregroundStyle(.tertiary) }
+                if b.bars.isEmpty { Text(BoardChart.shared.none(b: b)).font(.caption).foregroundStyle(.tertiary) }
                 // In columns, as Android's weights: every track starts and ends where the others do.
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     ForEach(Array(b.bars.enumerated()), id: \.offset) { _, bar in
@@ -93,7 +93,7 @@ struct ChartBlock: View {
                     .padding(.leading, pad)
                 }
             } else {
-                Text("·").foregroundStyle(.tertiary)
+                Text(BoardChart.shared.none(b: b)).font(.caption).foregroundStyle(.tertiary)
             }
         }
         .onChange(of: b) { picked = nil } // new values: the tooltip closes, as Android's remember(b)
@@ -104,9 +104,10 @@ struct ChartBlock: View {
         let n = Int(plot.count)
         let marks = Array(plot.marks.enumerated())
         let grid = [plot.lo, (plot.lo + plot.hi) / 2, plot.hi]
-        // A point with a gap on each side is a dot, as Android's round-capped line of one point.
-        let runs = Dictionary(grouping: plot.marks, by: { "\($0.line)-\($0.run)" }).mapValues(\.count)
         return Chart {
+            if plot.zero {
+                RuleMark(y: .value("zero", 0)).foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1))
+            }
             ForEach(marks, id: \.offset) { _, m in
                 let c = colors[Int(m.line)]
                 if plot.style == "stacked" {
@@ -124,10 +125,12 @@ struct ChartBlock: View {
                     LineMark(x: .value("at", Int(m.at)), y: .value("to", m.to), series: .value("run", "\(m.line)-\(m.run)"))
                         .foregroundStyle(c)
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    if runs["\(m.line)-\(m.run)"] == 1 {
-                        PointMark(x: .value("at", Int(m.at)), y: .value("to", m.to)).foregroundStyle(c).symbolSize(12)
-                    }
                 }
+            }
+            // A value alone between two gaps.
+            ForEach(Array(plot.dots.enumerated()), id: \.offset) { _, m in
+                PointMark(x: .value("at", Int(m.at)), y: .value("to", m.to))
+                    .symbol { Circle().fill(colors[Int(m.line)]).frame(width: BoardChart.shared.DOT, height: BoardChart.shared.DOT) }
             }
         }
         .chartYScale(domain: plot.lo...plot.hi)

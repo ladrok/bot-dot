@@ -65,63 +65,94 @@ function kitSeries(b, c, tint) {
   return list.map((s, i) => ({ label: s.label || '', color: s.color ? tint(s.color) : i === 0 ? c : KIT_SERIES[(i - 1) % KIT_SERIES.length], points: s.points || [] }));
 }
 
+// A value alone between two gaps is a round dot this wide, three times its line, on the phones too (BoardChart.DOT).
+const KIT_DOT = 6;
+
+// A chart's plot: its series' values on one scale, as the phones work it out (BoardChart.plot in android/shared;
+// test/fixtures/chart-cases.json holds the cases both are checked against). lo and hi: the scale. marks: a line's points,
+// each in the `run`th unbroken stretch of its line, or the bars, from their foot to their end: bars side by side stand on
+// zero; stacked, the values over zero pile up from it and those below zero down from it, so the scale of bars always holds
+// zero. zero: there are bars on both sides of it, so it has a line of its own. null: nothing to draw, too few points or no value.
+function kitPlot(style, series) {
+  const bars = style === 'bar' || style === 'stacked';
+  const n = Math.max(...series.map((s) => s.points.length), 0);
+  const marks = [];
+  if (bars) {
+    for (let i = 0; i < n; i++) {
+      let up = 0, down = 0;
+      series.forEach((s, line) => {
+        const v = s.points[i];
+        if (!Number.isFinite(v)) return;
+        const from = style !== 'stacked' ? 0 : v < 0 ? down : up;
+        if (v < 0) down = from + v; else up = from + v;
+        marks.push({ line, run: 0, at: i, from, to: from + v });
+      });
+    }
+  } else {
+    series.forEach((s, line) => {
+      let run = -1;
+      s.points.forEach((v, at) => {
+        if (!Number.isFinite(v)) return;
+        if (!Number.isFinite(s.points[at - 1])) run++;
+        marks.push({ line, run, at, from: v, to: v });
+      });
+    });
+  }
+  if (!marks.length || (n < 2 && !bars)) return null;
+  const ends = marks.map((m) => m.to);
+  let lo = Math.min(...ends, ...(bars ? [0] : [])), hi = Math.max(...ends, ...(bars ? [0] : []));
+  if (hi === lo) { hi += 1; lo -= bars ? 0 : 1; }
+  return { bars, n, lo, hi, marks, zero: bars && lo < 0 && hi > 0 };
+}
+
 // A chart. where: "face" (on a tile: no axis labels on a small one) or "panel". tint: a colour name as CSS.
 function kitChart(b, c, tint = (x) => x, { axes = true } = {}) {
   const head = b.text ? `<span class="kit-chart-title">${esc(b.text)}</span>` : '';
+  const series = kitSeries(b, c, tint);
+  // What stands where there is nothing to draw: a sentence for no value, a faint dot for one that makes no line (BoardChart.none).
+  const none = `<div class="faint">${series.some((s) => s.points.some(Number.isFinite)) ? '·' : tr('Nothing to show')}</div>`;
   if (b.style === 'hbar') {
     const bars = b.bars || [];
-    if (!bars.length) return `<div class="kit-chart">${head}<div class="faint">·</div></div>`;
+    if (!bars.length) return `<div class="kit-chart">${head}${none}</div>`;
     return `<div class="kit-chart">${head}<div class="kit-hbars">${bars.map((x) => `<div class="kit-hbar"><span class="l">${esc(x.label)}</span><span class="track"><i style="width:${Math.round(x.ratio * 100)}%;--c:${c}"></i></span><span class="n">${esc(x.text)}</span></div>`).join('')}</div></div>`;
   }
-  const series = kitSeries(b, c, tint);
-  const n = Math.max(...series.map((s) => s.points.length), 0);
-  if (n < 2 && !(n === 1 && ['bar', 'stacked'].includes(b.style))) return `<div class="kit-chart">${head}<div class="faint">·</div></div>`;
-  const bars = b.style === 'bar' || b.style === 'stacked';
-  const vals = series.flatMap((s) => s.points).filter(Number.isFinite);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (b.style === 'stacked') { hi = Math.max(...Array.from({ length: n }, (_, i) => series.reduce((sum, s) => sum + (Number.isFinite(s.points[i]) ? s.points[i] : 0), 0))); lo = 0; }
-  if (bars) lo = Math.min(lo, 0);
-  if (hi === lo) { hi += 1; lo -= bars ? 0 : 1; }
+  const legend = series.length > 1 || series[0].label ? `<span class="kit-legend">${series.map((s) => (s.label ? `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>` : '')).join('')}</span>` : '';
+  const header = head || legend ? `<div class="kit-chart-head">${head}${legend}</div>` : '';
+  const plot = kitPlot(b.style, series);
+  if (!plot) return `<div class="kit-chart">${header}${none}</div>`;
+  const { bars, n, lo, hi } = plot;
   const H = 60;
   const y = (v) => H - ((v - lo) / (hi - lo)) * H;
   let marks = '';
   if (bars) {
     const w = 100 / n;
     const gap = Math.min(w * 0.25, 2);
-    for (let i = 0; i < n; i++) {
-      let base = 0;
-      series.forEach((s, k) => {
-        const v = s.points[i];
-        if (!Number.isFinite(v)) return;
-        if (b.style === 'stacked') { marks += `<rect x="${(i * w + gap / 2).toFixed(2)}" y="${y(base + v).toFixed(2)}" width="${(w - gap).toFixed(2)}" height="${(y(base) - y(base + v)).toFixed(2)}" style="fill:${s.color}"/>`; base += v; return; }
-        const bw = (w - gap) / series.length;
-        marks += `<rect x="${(i * w + gap / 2 + k * bw).toFixed(2)}" y="${y(Math.max(v, 0)).toFixed(2)}" width="${bw.toFixed(2)}" height="${Math.abs(y(v) - y(0)).toFixed(2)}" style="fill:${s.color}"/>`;
-      });
+    const abreast = b.style === 'stacked' ? 1 : series.length; // how many bars share a band's width
+    const bw = (w - gap) / abreast;
+    for (const m of plot.marks) {
+      const top = y(Math.max(m.from, m.to));
+      marks += `<rect x="${(m.at * w + gap / 2 + (m.line % abreast) * bw).toFixed(2)}" y="${top.toFixed(2)}" width="${bw.toFixed(2)}" height="${(y(Math.min(m.from, m.to)) - top).toFixed(2)}" style="fill:${series[m.line].color}"/>`;
     }
   } else {
-    for (const s of series) {
-      const pts = s.points.map((v, i) => (Number.isFinite(v) ? [(i / (n - 1)) * 100, y(v)] : null));
-      const runs = [];
-      let run = [];
-      for (const p of pts) { if (p) run.push(p); else if (run.length) { runs.push(run); run = []; } }
-      if (run.length) runs.push(run);
-      for (const r of runs) {
-        const line = r.map(([x, yy]) => `${x.toFixed(2)},${yy.toFixed(2)}`).join(' ');
-        if (b.style === 'area' || series.length === 1) marks += `<polygon class="fill" points="${r[0][0].toFixed(2)},${H} ${line} ${r[r.length - 1][0].toFixed(2)},${H}" style="fill:${s.color}"/>`;
-        // A stretch of one point is written twice: SVG draws nothing for a line of one point, and a round dot for one with no length (#2561).
-        marks += `<polyline points="${r.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}" vector-effect="non-scaling-stroke"/>`;
-      }
+    const runs = new Map();
+    for (const m of plot.marks) { const k = `${m.line} ${m.run}`; if (!runs.has(k)) runs.set(k, []); runs.get(k).push(m); }
+    for (const run of runs.values()) {
+      const s = series[run[0].line];
+      const x = (m) => ((m.at / (n - 1)) * 100).toFixed(2);
+      const line = run.map((m) => `${x(m)},${y(m.to).toFixed(2)}`).join(' ');
+      if (b.style === 'area' || series.length === 1) marks += `<polygon class="fill" points="${x(run[0])},${H} ${line} ${x(run[run.length - 1])},${H}" style="fill:${s.color}"/>`;
+      // A stretch of one point is written twice: SVG draws nothing for a line of one point, and a round dot for one with no length (#2561).
+      marks += `<polyline points="${run.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}${run.length === 1 ? `;stroke-width:${KIT_DOT}` : ''}" vector-effect="non-scaling-stroke"/>`;
     }
   }
-  const grid = [0, 0.5, 1].map((f) => `<line x1="0" x2="100" y1="${(f * H).toFixed(2)}" y2="${(f * H).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
-  const legend = series.length > 1 || series[0].label ? `<span class="kit-legend">${series.map((s) => (s.label ? `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>` : '')).join('')}</span>` : '';
+  const grid = [0, 0.5, 1].map((f) => `<line x1="0" x2="100" y1="${(f * H).toFixed(2)}" y2="${(f * H).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('') + (plot.zero ? `<line class="zero" x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : '');
   const unit = b.unit ? ` ${b.unit}` : '';
   const yAxis = axes ? `<span class="kit-y top">${esc(kitNum(hi) + unit)}</span><span class="kit-y bottom">${esc(kitNum(lo) + unit)}</span>` : '';
   const xs = b.labels?.length ? [b.labels[0], b.labels[b.labels.length - 1]] : b.times?.length ? [kitClock(b.times[0]), kitClock(b.times[b.times.length - 1])] : null;
   const xAxis = axes && xs ? `<div class="kit-x"><span>${esc(xs[0])}</span><span>${esc(xs[1])}</span></div>` : '';
   // What the tooltip reads: each point's name (a label or a time) and every series' value there.
   const data = { bars, unit: b.unit || '', names: Array.from({ length: n }, (_, i) => b.labels?.[i] ?? (b.times?.[i] ? kitClock(b.times[i]) : '')), series: series.map((s) => ({ label: s.label, color: s.color, points: s.points })) };
-  return `<div class="kit-chart">${head || legend ? `<div class="kit-chart-head">${head}${legend}</div>` : ''}
+  return `<div class="kit-chart">${header}
     <div class="kit-plot ${axes ? 'axes' : ''}" data-chart="${esc(JSON.stringify(data))}" tabindex="-1">
       <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><g class="grid">${grid}</g>${marks}</svg>${yAxis}
     </div>${xAxis}</div>`;

@@ -589,14 +589,14 @@ fun WaitingMessages(queued: List<dev.botdot.app.data.Queued>, who: String, onSte
 
 /**
  * A message of the owner that a run read while it worked (ADR 040): their bubble, after the run's request, and under
- * it "Steered" with when it was sent. No buttons: it is part of that run.
+ * it [foot], "Steered" with when it was sent. No buttons: it is part of that run.
  */
 @Composable
-fun SteeredMessage(m: dev.botdot.app.data.Steered) {
+fun SteeredMessage(text: String, attachments: List<dev.botdot.app.data.Attachment>, foot: String) {
     val p = LocalPaper.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        MyBubble(m.text, m.attachments)
-        Text(m.at?.let { tr("Steered") + " · ${shortTime(it)}" } ?: tr("Steered"), color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8))
+        MyBubble(text, attachments)
+        Text(foot, color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(top = Space.s4, end = Space.s8))
     }
 }
 

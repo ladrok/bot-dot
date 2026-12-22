@@ -142,6 +142,31 @@ struct NotesFoldView: View {
     }
 }
 
+/// What the chat's last run offers under why it failed (Android's FailActions): Try again where botdot takes it, the
+/// Chief, asked what stopped it, and Details: what was said, and its steps unfolded.
+struct FailActionsView: View {
+    let fail: FailOffer
+    let onRetry: () -> Void
+    let onFix: (String) -> Void
+    let onSteps: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Flow(spacing: 8, lineSpacing: 8) {
+                if fail.retry { Button(tr("Try again"), action: onRetry).buttonStyle(.borderedProminent) }
+                Button(tr("Ask the Chief to fix it")) { onFix(fail.ask) }.buttonStyle(.bordered)
+                Button(tr("Details")) { open.toggle(); if open { onSteps() } }.buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .padding(.vertical, 7) // on one line with the buttons beside it
+            }
+            .font(.subheadline)
+            if open, let detail = fail.detail {
+                Text(detail).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        }
+    }
+}
+
 /// A note the wake gate held for the bot's next run (ADR 083): it woke nothing.
 struct LaterPill: View {
     var body: some View {

@@ -70,15 +70,17 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
     val queued: List<Queued> by derivedStateOf { state.queued }
     /** The owner's messages whose turn came, until their runs are in the chat: drawn as they stood, without buttons. */
     val started: List<Queued> by derivedStateOf { state.started }
+    /** Its runs in blocks as they are drawn, oldest at the top (#625, #627). */
+    val blocks: List<List<Run>> by derivedStateOf { state.blocks }
     /** Notes for its next run. */
     val waiting: List<InboxNote> by derivedStateOf { state.waiting }
     /** What it watches (ADR 248). */
     val watches: List<Watch> by derivedStateOf { state.watches }
     val loaded: Boolean by derivedStateOf { state.loaded }
+    /** Nothing in it yet (#727): the box in the middle, with its jobs under it. */
+    val empty: Boolean by derivedStateOf { state.empty }
     /** The run the "New" line is drawn at: the server's first new reply when the chat came on screen. Kept until the chat is left. */
     val newFirst: String? by derivedStateOf { state.newFirst }
-    /** The reply of each run at work as it is written so far, by its run (ReplyDraft): drawn in its place. */
-    val drafts: Map<String, String> by derivedStateOf { state.drafts }
     /** The run the owner picked Reply on (#627), until the message goes or ✕. */
     val reply: ReplyingTo? by derivedStateOf { state.reply }
     /** The owner's message on its way, drawn until the server's version of it is in the chat ([SentMessage]). */
@@ -141,6 +143,12 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
 
     /** "Run now" under the notes that wait (#225). */
     fun runNotes() = chat.runNotes()
+
+    /** A job's chip in an empty chat: it runs now, and [notes] says what botdot did. */
+    fun runJob(jobId: String) = chat.runJob(jobId)
+
+    /** The small × under a run's quick answers, or Undo: kept on the server, or it goes back and the error is thrown. */
+    suspend fun dismissChoices(runId: String, dismissed: Boolean) = chat.dismissChoices(runId, dismissed)
 
     /** Stop the run that is going: the message box's. */
     fun stop() = chat.stopRun()

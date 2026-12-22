@@ -24,14 +24,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 /**
  * One run as a chat draws it: what started it ([asked] the owner's words, or a [chip]: a job, a schedule, the main
- * assignment) and what came of it ([reply] Markdown, the [draft] while it works, [ended] when it did not finish), as
- * Android's bot chat decides them (ui/BotChatScreen.kt YourSide, TheirSide).
+ * assignment) and what came of it ([reply] Markdown, the [draft] while it works, [ended] when it did not finish).
+ * The rules are decided here, once for both phones (ADR 242).
  */
-class RunView(
+data class RunView(
     val run: Run,
     /** The owner's own message, with its files; null when they asked nothing in words. */
     val asked: String?,
@@ -89,12 +91,19 @@ class RunView(
     val screenshots: Boolean = false,
     /** "Open as document" can stand under its reply (#348): botdot exports documents; whether the reply is long is [DocumentExport.isDocument]'s. */
     val document: Boolean = false,
+    /** What it offers under [ended], when it failed and is the last of the chat; null for any other. */
+    val fail: FailOffer? = null,
+    /** It replies to the run above it (#627): a further round of that block, under a thin line. */
+    val further: Boolean = false,
     /** The question the owner's message answers, one line over it, a tap going to the reply that asked ([AnswerQuote]); null for none. */
     val quote: AnswerQuote.Quote? = null,
-)
+) {
+    /** Where the "New" line of this run goes: above what started it, or, false, above the rest: under the owner's own message, or when nothing is drawn for what started it. */
+    val newAbove: Boolean get() = asked == null && (notes != null || from != null || chip != null)
+}
 
 /** A run's step line (#625, #636): [label] in words, [count] steps so far, [held] while it waits for an OK, its [timeline]. */
-class StepLine(val label: String, val now: String, val count: Int, val held: Boolean, val timeline: List<RunSteps.Row>)
+data class StepLine(val label: String, val now: String, val count: Int, val held: Boolean, val timeline: List<RunSteps.Row>)
 
 /** Everything a bot's chat draws, at one moment. */
 class BotChatState(
@@ -103,8 +112,10 @@ class BotChatState(
     val opensFiles: Boolean = false,
     /** The runs as botdot sent them, newest first, quiet ones and those that wait left out: what a screen that draws a run itself reads. */
     val shown: List<Run> = emptyList(),
-    /** How [runs] are made: only when read, so a screen that draws [shown] itself pays for no view of each run. */
-    views: () -> List<RunView>,
+    /** [shown] as the chat draws them, oldest at the top (#625, #627, [ChatOrder.rounds]): each block a run and those that reply to it. */
+    val blocks: List<List<Run>> = emptyList(),
+    /** How a run is drawn, by its id: each made only when read, so a chat pays for those on screen. */
+    private val views: Map<String, Lazy<RunView>>,
     /** The owner's messages that wait until the bot is free, oldest first (with the "Take back" and "Steer" buttons). */
     val queued: List<Queued>,
     /** Messages whose turn came, until their runs are in the chat: drawn as they stood, without buttons. */
@@ -142,8 +153,6 @@ class BotChatState(
     val watches: List<Watch> = emptyList(),
     /** The run the "New" line is drawn at: the server's first new reply when the chat came on screen ([BotChat.arrive]). */
     val newFirst: String? = null,
-    /** The reply of each run at work as it is written so far, by its run id, as the server sent it. */
-    val drafts: Map<String, String> = emptyMap(),
     /** Nothing in it yet (#727): the box in the middle under its head and name, with [jobs] under it. */
     val empty: Boolean = false,
     /** The jobs an empty chat offers to run now: those on and approved ([EmptyChatJobs]). */
@@ -161,8 +170,14 @@ class BotChatState(
     val hasJobs: Boolean = false,
     val jobsWait: Boolean = false,
 ) {
-    /** Each run of [shown] as a chat draws it. */
-    val runs: List<RunView> by lazy(views)
+    /** Each run of [shown] as a chat draws it, newest first. */
+    val runs: List<RunView> by lazy { shown.mapNotNull { view(it.id) } }
+
+    /** The runs in the order they are drawn, oldest at the top: [blocks], one round after another. */
+    val rows: List<RunView> by lazy { blocks.flatten().mapNotNull { view(it.id) } }
+
+    /** The run [id] as a chat draws it; null when it is not in the chat. */
+    fun view(id: String): RunView? = views[id]?.value
 
     /** The chat as its answer views read it (ADR 265): the newest reply they answer, and what the owner said after each, with what is still on its way. */
     val viewChat: ViewChatRead by lazy { ViewChatRead(ViewChats.bot(shown, started.map { it.text } + queued.map { it.text } + listOfNotNull(sent?.text))) }
@@ -247,6 +262,16 @@ class BotChat(
     private val jobs = mutableListOf<Job>()
     private var stopped = false
 
+    // The runs the chat shows and their blocks, kept while [all] is the same list: a draft that grows orders nothing again.
+    private class Drawn(val of: List<Run>, val shown: List<Run>, val blocks: List<List<Run>>)
+    private var ordered: Drawn? = null
+    private fun drawn(): Drawn = ordered?.takeIf { it.of === all }
+        ?: all.filterNot { it.quiet || it.isQueued }.let { Drawn(all, it, ChatOrder.rounds(it)) }.also { ordered = it }
+
+    // The views as last made, and what from: a draft that grows makes its own run's again and no other's.
+    private class Made(val of: Drawn, val inputs: ViewInputs, val views: Map<String, Lazy<RunView>>)
+    private var made: Made? = null
+
     // After every field it reads: Kotlin sets a class's properties in order.
     private val _state = MutableStateFlow(snapshot())
     val state: StateFlow<BotChatState> = _state
@@ -302,6 +327,8 @@ class BotChat(
             }
         }
         jobs += scope.launch { kicks.debounce(250).collect { refresh() } }
+        // What each run draws depends on what botdot can do, what the Chief is called and the app's language: each may come after the chat.
+        jobs += scope.launch { kotlinx.coroutines.flow.combine(store.version.value, store.chiefName, I18n.changes) { _, _, _ -> }.collect { publish() } }
         // A run's step line follows its line, its count of steps and whether it waits for an OK.
         jobs += scope.launch {
             kotlinx.coroutines.flow.combine(store.lines.runLines, store.lines.runSteps, store.lines.heldRuns) { _, _, _ -> }.collect { if (all.any { it.isRunning }) publish() }
@@ -557,7 +584,7 @@ class BotChat(
     /** The newest round of [runId]'s block and the first request's line, when it takes a reply; else null. */
     private fun replyTarget(runId: String): ReplyingTo? {
         if ("reply-to" !in store.version.value.value?.features.orEmpty()) return null
-        val rounds = ChatOrder.rounds(all.filterNot { it.quiet || it.isQueued }).firstOrNull { b -> b.any { it.id == runId } } ?: return null
+        val rounds = drawn().blocks.firstOrNull { b -> b.any { it.id == runId } } ?: return null
         val last = rounds.last()
         if (last.kind == "script" || last.btw || last.isQueued) return null
         return ReplyingTo(last.id, RunSteps.firstLine(rounds.first().prompt).ifEmpty { tr("this task") }, last.result.orEmpty())
@@ -758,11 +785,13 @@ class BotChat(
     }
 
     private fun snapshot(): BotChatState {
-        val runs = all.filterNot { it.quiet || it.isQueued }
-        // What asks can be answered where it stands: the bot's open questions, and the newest reply that asks none
-        // (Android's bot chat, ADR 211).
+        val order = drawn()
+        val runs = order.shown
+        val blocks = order.blocks
+        // What asks can be answered where it stands: the bot's open questions, and the reply that is last in the
+        // chat, as it is drawn (a run that ended after a newer one stands under it, #460), when it asks none (ADR 211).
         val askedIn = store.bots.value.value?.firstOrNull { it.id == botId }?.asks?.runs.orEmpty()
-        val newest = runs.firstOrNull()?.id
+        val last = blocks.lastOrNull()?.lastOrNull()?.id
         val features = store.version.value.value?.features
         val bots = store.bots.value.value.orEmpty()
         val bot = bots.firstOrNull { it.id == botId }
@@ -771,18 +800,28 @@ class BotChat(
         val inputs = ViewInputs(features, store.lines.lines.value["bot:$botId"], store.lines.runSteps.value, store.lines.runLines.value, store.lines.heldRuns.value, drafts, HashMap(choicesPut), bots, store.chiefName.value, dock?.id, store.needs.value.value?.asks.orEmpty())
         val sent = outbox.sent?.unlessIn(ownWords(all, queued))
         val started = stillStarting(starting, all)
+        val had = made?.takeIf { it.of === order && it.inputs.copy(drafts = drafts) == inputs }
+        val views = buildMap {
+            // The question an answer quotes is its reply's (AnswerQuote), unless that reply is drawn right above it:
+            // in the block above, or an earlier round of its own.
+            val held by lazy { runs.associateBy { it.id } }
+            blocks.forEachIndexed { b, rounds ->
+                rounds.forEachIndexed { n, r ->
+                    put(r.id, had?.takeIf { it.inputs.drafts[r.id] == drafts[r.id] }?.views?.get(r.id) ?: lazy {
+                        view(r, inputs, answerable = (r.id in askedIn || (r.id == last && !r.asks)) && r.status == "success", further = n > 0,
+                            fail = if (r.id == last) ChatParts.failOffer(r, bot?.name.orEmpty(), features) else null,
+                            quote = AnswerQuote.of(r, held, (blocks.getOrNull(b - 1).orEmpty() + rounds.take(n)).map { it.id }.toSet()))
+                    })
+                }
+            }
+        }
+        made = Made(order, inputs, views)
         return BotChatState(
             bot = bot,
             opensFiles = DocumentView.opensChatFiles(features),
             shown = runs,
-            views = {
-                // The question an answer quotes is its reply's (AnswerQuote), unless that reply is drawn right above it.
-                val held = runs.associateBy { it.id }
-                runs.mapIndexed { i, r ->
-                    view(r, inputs, answerable = (r.id in askedIn || (r.id == newest && !r.asks)) && r.status == "success",
-                        quote = AnswerQuote.of(r, held, setOfNotNull(runs.getOrNull(i + 1)?.id, r.id)))
-                }
-            },
+            blocks = blocks,
+            views = views,
             queued = queued,
             started = started,
             loaded = loaded,
@@ -802,7 +841,6 @@ class BotChat(
             waiting = waiting,
             watches = watches,
             newFirst = newFirst,
-            drafts = drafts,
             empty = loaded && runs.isEmpty() && waiting.isEmpty() && sent == null && queued.isEmpty() && started.isEmpty(),
             jobs = EmptyChatJobs.botJobs(bot?.jobs.orEmpty()).map { (id, name) -> JobChip(id, name) },
             notes = waiting.takeIf { it.isNotEmpty() }?.let { ChatParts.notes(it, tr("Notes waiting:"), bots) },
@@ -822,7 +860,7 @@ class BotChat(
     /** A stopped plan's Dismiss: it shows no more. */
     fun dismissPlan() { state.value.plan?.let { plans.dismiss(it.view.id) }; publish() }
 
-    private class ViewInputs(
+    private data class ViewInputs(
         val features: Collection<String>?,
         val line: String?,
         val runSteps: Map<String, Int>,
@@ -836,13 +874,18 @@ class BotChat(
         val docked: String?,
         /** What waits in Needs you as last read: a missing app's card there connects the app, and its Reconnect card goes. */
         val asks: List<Ask>,
+        /** The words as [I18n] has them: another language, or a newer dictionary. */
+        val words: Int = I18n.changes.value,
+        /** The zone and day the times are written for: a time of today has no date ([chatClock]). */
+        val zone: TimeZone = TimeZone.currentSystemDefault(),
+        val today: LocalDate = kotlin.time.Clock.System.now().toLocalDateTime(zone).date,
     )
 
-    private fun view(r: Run, x: ViewInputs, answerable: Boolean = false, quote: AnswerQuote.Quote? = null): RunView {
+    private fun view(r: Run, x: ViewInputs, answerable: Boolean, further: Boolean, fail: FailOffer?, quote: AnswerQuote.Quote?): RunView {
         val features = x.features
         val asked = Unread.asked(r)
         val chip = ChatParts.chip(r)
-        val ended = if (r.status == "running" || r.status == "success" || r.isRunning) null else endedWords(r, features)
+        val ended = if (r.status == "running" || r.status == "success" || r.isRunning) null else endedWords(r, features, plain = fail != null)
         val nothingElse = r.files.isNullOrEmpty() && r.pages.isEmpty() && r.reconnect.isEmpty()
         // Answers put away end the reply's question (the server's `asks`), yet the row stays drawn so that "Answers
         // hidden · Undo" has something to stand in for: [QuickAnswers.away] hides it once that line is over.
@@ -884,6 +927,8 @@ class BotChat(
             plan = r.plan?.takeIf { !r.isRunning && r.id != x.docked && (r.status == "success" || ended != null) },
             screenshots = r.screenshots > 0 && !r.isRunning,
             document = r.status == "success" && DocumentExport.shows(features),
+            fail = fail,
+            further = further,
             quote = quote.takeIf { asked == Unread.Asked.MINE },
         )
     }
@@ -894,7 +939,7 @@ class BotChat(
     }
 }
 
-/** Whether a run draws its Reconnect cards: under its reply, or its problem; a stopped run says only that (Android's TheirSide). */
+/** Whether a run draws its Reconnect cards: under its reply, or its problem; a stopped run says only that ([RunView.reconnect]). */
 private fun drawsReconnect(r: Run, features: Collection<String>?): Boolean =
     r.status == "success" || (!r.isRunning && r.status != "running" && endedWords(r, features) is Ended.Problem)
 

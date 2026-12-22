@@ -330,7 +330,7 @@ fun ChiefScreen(app: BotDotApp, startChatId: String, shared: List<Uri>, sharedTe
                             val index = first + messages.size - 1 - i // its place in the whole chat
                             val approval = remember { messageKey() } // one key for the plan's Approve while it is shown
                             // What the owner steered into this reply while the Chief worked (ADR 040), before it, in the order read.
-                            if (m.role == "chief") m.steered.forEach { SteeredMessage(it) }
+                            if (m.role == "chief") m.steered.forEach { SteeredMessage(it.text, it.attachments, dev.botdot.app.data.ChatParts.steeredFoot(it.at)) }
                             if (!m.pending) m.about?.let { AboutLine(it, mine = m.role != "chief", onTeam = openTeam, onProject = onProject) }
                             val cardOpen = i == cardAt && m.answered == null // an answered message's buttons are gone (ADR 300)
                             ViewReplyScope(ViewChats.chiefId(chatId, index)) {

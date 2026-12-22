@@ -68,6 +68,8 @@ final class ChatModel: MessageBox {
     func runNotes() { chat.runNotes() }
     func runJob(_ jobId: String) { chat.runJob(jobId: jobId) }
     func stopWatch(_ id: String) { chat.stopWatch(id: id) }
+    /// Try again on the chat's last run, which failed: the bot starts the same request again.
+    func retryRun(_ runId: String) { chat.retryRun(runId: runId) }
 
     // The "New" line and a jump to a run (NewReplies): the shared BotChat's.
     func arrive() async -> Bool { (try? await chat.arrive())?.boolValue ?? false }

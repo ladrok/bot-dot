@@ -81,8 +81,8 @@ fun VaultScreen(app: BotDotApp, onBack: () -> Unit) {
     val bots by app.store.bots.value.collectAsState()
     val server by app.store.version.value.collectAsState() // its features: whether it keeps item types
     val features = server?.features
-    val unlocking by app.bwUnlocking.collectAsState()
-    val unlockError by app.bwUnlockError.collectAsState()
+    val unlocking by app.secrets.unlocking.collectAsState()
+    val unlockError by app.secrets.unlockError.collectAsState()
 
     var items by remember { mutableStateOf<List<VaultItem>>(emptyList()) }
     var bw by remember { mutableStateOf<BitwardenStatus?>(null) }

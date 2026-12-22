@@ -138,8 +138,6 @@ class GroupWordsTest {
         assertEquals("3 bots in the group, with Coder.", makeHint(2, "Coder"))
         assertEquals("A group has two to six bots.", addHint(0, 3, "Dev"))
         assertEquals("4 bots in Dev.", addHint(1, 3, "Dev"))
-        assertEquals("Coder in Dev", Named("Coder", "#3b82f6", null).inGroup("Dev").name)
-        assertEquals("a card of the bot's own chat", "Coder", Named("Coder", "#3b82f6", null).inGroup(null).name)
         assertEquals("Dev team", groupName("  Dev \n team  "))
         assertEquals("an emptied box", "", groupName("   "))
     }

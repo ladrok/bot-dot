@@ -3,9 +3,10 @@ import Charts
 import BotdotShared
 
 // The charts of an answer view (Android's AnswerCharts.kt): line, area, bar, stacked and horizontal bars and a histogram,
-// a pie or ring, a scatter, a sparkline and a gauge. A bot names a series by its number, never a colour: the series take
-// the system's colours in turn, and the legend names each. Every chart has a "Data" toggle that shows its numbers as a
-// table, and VoiceOver reads a chart as one line that says what it is and where its numbers are (ViewDraw.chartSpoken).
+// a pie or ring, a scatter, a sparkline and a gauge. A line, area, bar or stacked chart is the Board's own (ChartBlock).
+// A bot names a series by its number, never a colour: the series take the system's colours in turn, and the legend names
+// each. Every chart has a "Data" toggle that shows its numbers as a table, and VoiceOver reads a chart as one line that
+// says what it is and where its numbers are (ViewDraw.chartSpoken).
 
 /// A series' colour by its number; colour is never the only way to tell them apart.
 func seriesColor(_ i: Int) -> Color {
@@ -51,7 +52,12 @@ private struct ChartBody: View {
     var body: some View {
         switch n.type {
         case "chart":
-            if n.text(name: "style") == "hbar" { HBars(n: n) } else { SeriesChart(n: n) }
+            if n.text(name: "style") == "hbar" {
+                HBars(n: n)
+            } else {
+                // The Board's chart (#2560): the same plot, gaps, area, axes and tooltip.
+                ChartBlock(b: ViewDraw.shared.chart(n: n), color: .accentColor, axes: true)
+            }
         case "histogram": HistogramChart(n: n)
         case "sparkline":
             VStack(alignment: .leading, spacing: 4) {
@@ -64,64 +70,6 @@ private struct ChartBody: View {
         case "scatter": ScatterView(n: n)
         case "heatmap": HeatmapGrid(n: n)
         default: EmptyView()
-        }
-    }
-}
-
-/// One point of a series, for Swift Charts: where it stands along the axis, its label there, and its series.
-private struct Point: Identifiable {
-    let id: String
-    let at: Int
-    let label: String
-    let series: String
-    let value: Double
-}
-
-/// A line, area, bar or stacked bar chart: its series by number, gaps left out, the labels along the bottom.
-private struct SeriesChart: View {
-    let n: ViewNode
-
-    var body: some View {
-        let style = n.text(name: "style") ?? "line"
-        let labels = ViewDraw.shared.labels(n: n)
-        let series = ViewDraw.shared.series(n: n)
-        let names = series.map(\.name)
-        let points = series.enumerated().flatMap { si, s in
-            s.values.enumerated().compactMap { i, v -> Point? in
-                v.doubleValue.isNaN ? nil : Point(id: "\(si)-\(i)", at: i, label: i < labels.count ? labels[i] : "\(i + 1)", series: names[si], value: v.doubleValue)
-            }
-        }
-        // Placed by their number along the axis, as Android's, so two points under one label stay two; the label is only written.
-        let places = labels.indices.map { "\($0)" }
-        VStack(alignment: .leading, spacing: 4) {
-            if let title = n.text(name: "title") { Text(title).font(.caption).foregroundStyle(.secondary) }
-            Chart(points) { p in
-                switch style {
-                case "area":
-                    AreaMark(x: .value("x", "\(p.at)"), y: .value("y", p.value), stacking: .unstacked)
-                        .foregroundStyle(by: .value("series", p.series)).opacity(0.3)
-                    LineMark(x: .value("x", "\(p.at)"), y: .value("y", p.value)).foregroundStyle(by: .value("series", p.series))
-                case "bar":
-                    BarMark(x: .value("x", "\(p.at)"), y: .value("y", p.value)).foregroundStyle(by: .value("series", p.series))
-                        .position(by: .value("series", p.series))
-                case "stacked":
-                    BarMark(x: .value("x", "\(p.at)"), y: .value("y", p.value)).foregroundStyle(by: .value("series", p.series))
-                default:
-                    LineMark(x: .value("x", "\(p.at)"), y: .value("y", p.value)).foregroundStyle(by: .value("series", p.series))
-                    PointMark(x: .value("x", "\(p.at)"), y: .value("y", p.value)).foregroundStyle(by: .value("series", p.series)).symbolSize(16)
-                }
-            }
-            .chartForegroundStyleScale(domain: names, range: names.indices.map { seriesColor($0) })
-            .chartXScale(domain: places)
-            .chartXAxis {
-                AxisMarks(values: places) { v in
-                    AxisGridLine()
-                    AxisValueLabel { if let i = v.as(String.self).flatMap(Int.init), i < labels.count { Text(labels[i]) } }
-                }
-            }
-            .chartLegend(series.contains { $0.label != nil } ? .visible : .hidden)
-            .chartYAxisLabel(n.text(name: "unit") ?? "")
-            .frame(height: 180)
         }
     }
 }

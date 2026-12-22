@@ -1,0 +1,123 @@
+import SwiftUI
+import XCTest
+import BotdotShared
+@testable import BotDot
+
+/// An answer's line and area charts are drawn as the Board's (#2560), and both as the web page's and Android's
+/// (test/browser/chart-gaps.cjs, ChartFillUiTest.kt): the faint area, gaps, a value alone between two, below zero.
+@MainActor
+final class AnswerChartTests: XCTestCase {
+    /// The repository, from this file's place in it (the simulator reads the Mac's files).
+    private let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private func node(_ json: String) throws -> ViewNode {
+        let catalog = try String(contentsOf: repo.appendingPathComponent("lib/ui-catalog.json"), encoding: .utf8)
+        let views = try XCTUnwrap(AnswerViews.companion.of(catalogJson: catalog, known: KotlinInt(int: AnswerViewShelf.shared.KNOWN)))
+        let parts = views.split(reply: "```ui\n{\"alt\":\"A\",\"root\":\(json)}\n```", done: true)
+        guard case .view(let v) = onEnum(of: parts[0]) else { throw NSError(domain: "not a view: \(json)", code: 1) }
+        return v.root
+    }
+
+    private let charts: [(String, String)] = [
+        ("area", #"{"type":"chart","style":"area","title":"Visits","labels":["Mon","Tue","Wed","Thu","Fri"],"series":[{"label":"Up","points":[1,3,2,5,4]},{"label":"Down","points":[4,2,3,1,2]}],"source":"Log"}"#),
+        ("one", #"{"type":"chart","title":"Visits","unit":"k","labels":["Mon","Tue","Wed"],"series":[{"points":[10,20,15]}],"source":"Log"}"#),
+        ("several", #"{"type":"chart","title":"Sales","labels":["Q1","Q2","Q3"],"series":[{"label":"EU","points":[3,5,8]},{"label":"US","points":[4,4,6]}],"source":"CRM"}"#),
+        ("gap", #"{"type":"chart","style":"area","series":[{"points":[1,2,null,2,1]}],"source":"Log"}"#),
+        ("alone", #"{"type":"chart","style":"area","series":[{"points":[0,null,1.4,null,2]}],"source":"Log"}"#),
+        ("negative", #"{"type":"chart","series":[{"points":[-10,10]}],"source":"Log"}"#),
+        ("bar", #"{"type":"chart","style":"bar","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,-1]}],"source":"CRM"}"#),
+        ("stacked", #"{"type":"chart","style":"stacked","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,1]}],"source":"CRM"}"#),
+    ]
+
+    private func chart(_ name: String) throws -> String { try XCTUnwrap(charts.first { $0.0 == name }).1 }
+
+    /// A picture's pixels, [x] and [y] as fractions of it.
+    private struct Pixels {
+        let width: Int, height: Int, bytes: [UInt8]
+
+        @MainActor init(_ view: some View, _ scheme: ColorScheme) throws {
+            let r = ImageRenderer(content: view.background(Color(.systemBackground)).environment(\.colorScheme, scheme))
+            r.scale = 2
+            let image = try XCTUnwrap(r.cgImage)
+            width = image.width
+            height = image.height
+            var data = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try XCTUnwrap(CGContext(data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            bytes = data
+        }
+
+        func at(_ x: Double, _ y: Double) -> [Int] {
+            let i = (Int(y * Double(height)) * width + Int(x * Double(width))) * 4
+            return bytes[i..<i + 3].map(Int.init)
+        }
+
+        /// The first [rows] rows.
+        func top(_ rows: Int) -> ArraySlice<UInt8> { bytes[0..<rows * width * 4] }
+    }
+
+    func testAnAnswersChartIsTheBoardsChart() throws {
+        for (name, json) in charts {
+            let n = try node(json)
+            for scheme in [ColorScheme.light, .dark] {
+                let board = try Pixels(ChartBlock(b: ViewDraw.shared.chart(n: n), color: .accentColor, axes: true).frame(width: 340), scheme)
+                let answer = try Pixels(ViewChart(n: n).frame(width: 340), scheme)
+                XCTAssertGreaterThan(answer.height, board.height, "\(name): the source and Data stand under it")
+                XCTAssertTrue(answer.top(board.height) == board.top(board.height), "\(name), \(scheme): the same drawing")
+            }
+        }
+    }
+
+    private func plot(_ json: String, _ scheme: ColorScheme) throws -> Pixels {
+        try Pixels(ChartBlock(b: ViewDraw.shared.chart(n: node(json)), color: Color(red: 1, green: 0, blue: 0), axes: false).frame(width: 200), scheme)
+    }
+
+    private func assertColor(_ got: [Int], _ want: [Int], _ what: String, line: UInt = #line) {
+        XCTAssertTrue(zip(got, want).allSatisfy { abs($0 - $1) <= 3 }, "\(what): wanted \(want), got \(got)", line: line)
+    }
+
+    func testTheAreaTheGapsAndAValueAlone() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let paper = scheme == .dark ? [0, 0, 0] : [255, 255, 255]
+            let red = [255, 0, 0]
+            let faint = zip(red, paper).map { Int((Double($0) * 0.14 + Double($1) * 0.86).rounded()) }
+
+            // The scale starts at the lowest value: the area reaches it, not zero.
+            let one = try plot(#"{"type":"chart","series":[{"points":[10,20]}],"source":"s"}"#, scheme)
+            assertColor(one.at(0.75, 0.6), faint, "\(scheme): under the line")
+            assertColor(one.at(0.75, 0.95), faint, "\(scheme): just over the bottom")
+            assertColor(one.at(0.25, 0.4), paper, "\(scheme): over the line")
+            let below = try plot(chart("negative"), scheme)
+            assertColor(below.at(0.25, 0.9), faint, "\(scheme): under a value below zero")
+            assertColor(below.at(0.25, 0.6), paper, "\(scheme): between it and zero")
+
+            let gap = try plot(chart("gap"), scheme)
+            assertColor(gap.at(0.2, 0.8), faint, "\(scheme): the first stretch")
+            assertColor(gap.at(0.4, 0.8), paper, "\(scheme): the gap")
+            assertColor(gap.at(0.6, 0.8), paper, "\(scheme): the gap's other side")
+            assertColor(gap.at(0.8, 0.8), faint, "\(scheme): the second stretch")
+
+            let alone = try plot(chart("alone"), scheme)
+            assertColor(alone.at(0.5, 0.3), red, "\(scheme): a value alone between two gaps")
+            assertColor(alone.at(0.5, 0.75), paper, "\(scheme): under it")
+
+            let several = try plot(#"{"type":"chart","series":[{"points":[4,4]},{"points":[2,2]},{"points":[0,0]}],"source":"s"}"#, scheme)
+            assertColor(several.at(0.5, 0.25), paper, "\(scheme): several lines have no area")
+        }
+    }
+
+    /// With ANSWER_SHOTS set (TEST_RUNNER_ANSWER_SHOTS for xcodebuild), the charts as the simulator draws them in an answer, light and dark, to that folder.
+    func testShots() throws {
+        guard let dir = ProcessInfo.processInfo.environment["ANSWER_SHOTS"] else { throw XCTSkip("no ANSWER_SHOTS") }
+        let nodes = try charts.map { ($0.0, try node($0.1)) }
+        for scheme in [ColorScheme.light, .dark] {
+            let page = LazyVGrid(columns: [GridItem(), GridItem()], spacing: 24) { ForEach(nodes, id: \.0) { ViewChart(n: $0.1) } }
+                .padding().frame(width: 780).background(Color(.systemBackground)).environment(\.colorScheme, scheme)
+            let r = ImageRenderer(content: page)
+            r.scale = 2
+            let data = try XCTUnwrap(r.uiImage?.pngData())
+            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("answer-charts-\(scheme == .dark ? "dark" : "light").png"))
+        }
+    }
+}

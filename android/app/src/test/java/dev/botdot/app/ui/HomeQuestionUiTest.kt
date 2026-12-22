@@ -37,7 +37,7 @@ class HomeQuestionUiTest {
         rule.setContent {
             CompositionLocalProvider(LocalChiefName provides "Alfred") {
                 if (wide) HomePage(app, onAllTiles = {}, onTile = {}, onChat = { opened += "chief/$it" },
-                    onGroup = {}, scrollToToday = false, onScrolled = {})
+                    onGroup = {}, scrollToNeeds = false, onScrolled = {})
                 else HomeScreen(app, sections = true, onBot = {}, onGroup = {}, onChief = {}, onNew = {},
                     onDashboard = {}, onHit = {}, onNeedsYou = {}, onOpen = { opened += it })
             }

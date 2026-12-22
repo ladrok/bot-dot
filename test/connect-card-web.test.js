@@ -213,8 +213,10 @@ test("a project's Needs you puts what stops the work first: a missing app, and a
   assert.deepEqual(Array.from(keys), ['ask:c1', 'ask:g1', 'batch:c', 'ask:chief', 'ask:p1', 'ask:p2', 'job:j', 'batch:b']);
 
   // The row's button is the card's own (Connect, Open Connectors), in place of Review, in the strip (the To-do no longer repeats it, #1833).
-  assert.match(home, /: actLabel\(x\) \? `<button type="button" class="kp-allow" data-kp-act="\$\{i\}">\$\{esc\(actLabel\(x\)\)\}<\/button>`/);
-  assert.match(home, /\$\$\('\[data-kp-act\]', box\)\.forEach\(\(b\) => \(b\.onclick = \(\) => actNeed\(asks\[Number\(b\.dataset\.kpAct\)\]\)\)\);/);
+  // The row is needRowHTML's (needs.js), the same on a phone's home, the top of Home and a project's page; wireNeedRows (list.js) wires it.
+  assert.match(read('needs.js'), /label \? `<button type="button" class="kp-allow" data-kp-act="\$\{i\}">\$\{esc\(label\)\}<\/button>`/);
+  assert.match(read('list.js'), /\$\$\('\[data-kp-act\]', el\)\.forEach\(\(b\) => \(b\.onclick = \(\) => actNeed\(shown\[Number\(b\.dataset\.kpAct\)\]\)\)\);/);
+  assert.match(home, /needRowHTML\(x, i, head\(x\)\)/, 'a project\'s page draws its rows with it');
 });
 
 test("a row's button word: the card's own for a verb the page knows, none otherwise", () => {

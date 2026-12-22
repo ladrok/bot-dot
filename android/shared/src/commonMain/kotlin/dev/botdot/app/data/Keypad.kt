@@ -278,6 +278,12 @@ object Keypad {
     /** Whether a key's status words keep their colour and weight (#724): only Needs you, the one that asks for the owner; the rest are muted, their colour in the dot. */
     fun loud(kind: StatusKind) = kind == StatusKind.NEEDS
 
+    /**
+     * Whether a state has nothing to tell (the web page's Keypad.quiet): idle, or done. The list's rows and a phone's keys
+     * say only what is not quiet: working, needs you, unread, couldn't finish.
+     */
+    fun quiet(kind: StatusKind) = kind == StatusKind.IDLE || kind == StatusKind.DONE
+
     /** How long a run has been going, beside a Working pill: "<1 min", "2 min", "1 h 5 min". [ms]: since its start. */
     fun since(ms: Long): String {
         val m = ms.coerceAtLeast(0) / 60_000

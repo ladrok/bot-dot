@@ -75,6 +75,7 @@ function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 
     ${cut('function shortTime(iso)', '// When a message in a chat was sent')}
     ${cut('// ---------- the block kit ----------', "// A chart's series as it draws them")}
     const needLine = (x) => x.line || '';
+    const said = (v) => (typeof v === 'string' ? v.trim() : ''), readAnswers = () => null, tooLong = () => false, rowsCut = () => false, actLabel = () => '';
     ${cut('// The bots something waits for', '// The banner: one small head')}
     const renderContacts = () => drawKeypad();
     ${cut('// The tiles of the Board', '// The strip at the top of the list')}
@@ -98,25 +99,30 @@ function page({ bots = BOTS, groups = [EVENING], runs = [], dash = null, view = 
   return { ctx, state, said, doc, key,
     sections: () => doc['#kp-sections'].innerHTML, catchUpSlot: () => doc['#kp-catch-up'], phoneBoard: () => doc['#kp-phone-board'].innerHTML, chief: () => doc['#kp-chief'].innerHTML };
 }
-// A key's status line (#664): [kind, the status's words (its title), what it shows], or null for none.
-const dotOf = (key) => { const m = key.match(/<span class="key-st (\w+)" title="([^"]*)"><span>([^<]*)<\/span><\/span>/); return m && [m[1], m[2], m[3]]; };
-const noState = (inner) => inner.replace(/<span class="key-st [\s\S]*?<\/span><\/span>/, '');
+// A key's state is a dot on its head, said only when it is not quiet: [kind, what it says], or null for none.
+const dotOf = (key) => { const m = key.match(/<i class="key-dot (\w+)" role="img" aria-label="([^"]*)"><\/i>/); return m && [m[1], m[2]]; };
+const titleOf = (key) => key.match(/ title="([^"]*)"/)[1];
+const noState = (inner) => inner.replace(/<i class="key-dot [\s\S]*?<\/i>/, '');
 // A category's heading: [name, the dot's colour or ''] (#635: no count; Pinned has none).
 const headOf = (inner) => { const m = inner.match(/>([^<]*)(?:<span class="chev closed">▾<\/span>)?(?:<i class="kp-dot" style="--c:([^"]*)"><\/i>)?(?:<i class="kp-busy"><\/i>)?<\/button>$/); return [m[1], m[2] || '']; };
 // One key by its bot's name.
-const keyNamed = (h, name) => h.match(new RegExp(`<button class="key[^"]*" data-(?:section-)?key="[\\d.]+"[^>]*title="${name}(?: · \\d)?"[^>]*>[\\s\\S]*?</button>`))[0];
+const keyNamed = (h, name) => h.match(new RegExp(`<button class="key[^"]*" data-(?:section-)?key="[\\d.]+"[^>]*title="${name}(?: · [^"]*)?"[^>]*>[\\s\\S]*?</button>`))[0];
 
 // ---------- what a key shows (a phone's home; the list's rows say the same, list.js statusLine) ----------
 
-test('web: a working bot\'s status line is its opening line; a group\'s says which member works on what (#664)', () => {
+test('web: a working bot\'s key has a green dot, and says what it does; a group\'s says which member works on what (#664)', () => {
   const p = page({ runs: [{ id: 'r1', botId: 'lights', status: 'success', result: 'Off at 23:30', startedAt: at(1) }] });
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'News Watcher')), ['working', 'Working', 'Working'], 'working without a line yet');
+  const news = () => keyNamed(p.sections(), 'News Watcher');
+  assert.deepEqual(dotOf(news()), ['working', 'Working'], 'working without a line yet');
+  assert.equal(titleOf(news()), 'News Watcher · Working');
   p.ctx.openingLines.sync([{ chat: 'bot:news', runId: 'r9', text: 'Reading 14 feeds' }]);
   p.ctx.drawKeypad();
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'News Watcher')), ['working', 'Working', 'Reading 14 feeds…']);
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'Home Lights')), ['done', 'Done', 'Done'], 'its last result is in its chat');
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'Evening')), ['working', 'Working', 'Home Lights: Working…']);
-  assert.doesNotMatch(p.sections(), /class="prev/, 'no second line');
+  assert.deepEqual(dotOf(news()), ['working', 'Reading 14 feeds…']);
+  assert.equal(titleOf(news()), 'News Watcher · Reading 14 feeds…');
+  assert.equal(dotOf(keyNamed(p.sections(), 'Home Lights')), null, 'done is quiet: no dot, and nothing said');
+  assert.equal(titleOf(keyNamed(p.sections(), 'Home Lights')), 'Home Lights');
+  assert.deepEqual(dotOf(keyNamed(p.sections(), 'Evening')), ['working', 'Home Lights: Working…']);
+  assert.doesNotMatch(p.sections(), /class="prev|key-st/, 'no line under a name');
 });
 
 test('web: a group\'s key shows up to three heads, and while a member works who it is', () => {
@@ -124,45 +130,52 @@ test('web: a group\'s key shows up to three heads, and while a member works who 
   const group = keyNamed(p.sections(), 'Evening');
   assert.equal((group.match(/<i><svg class="fig"/g) || []).length, 3, 'three of its four members');
   assert.match(group, /group-pic/);
-  assert.deepEqual(dotOf(group), ['needs', 'Needs you', 'Needs you'], 'a member that asks');
+  assert.deepEqual(dotOf(group), ['needs', 'Needs you'], 'a member that asks');
 });
 
-test('web: a key\'s state is one line under its name: working, needs you, unread, done, couldn\'t finish or idle (#664)', () => {
+test('web: a key says its state with a dot on its head, and only when it is not quiet: working, needs you, unread, couldn\'t finish (#664)', () => {
   const p = page({
     bots: [{ ...NEWS }, { ...INBOX }, { ...LIGHTS, unread: 2 }, { ...GARDEN }, { id: 'calm', name: 'Calm', color: '#888', state: 'idle', group: 'Home', order: 4 }, { id: 'oops', name: 'Oops', color: '#888', state: 'idle', group: 'Home', order: 5 }, { id: 'lots', name: 'Lots', color: '#888', state: 'idle', group: 'Home', order: 6, unread: 12 }],
     groups: [],
     runs: [{ id: 'r1', botId: 'news', status: 'running', startedAt: at(1) }, { id: 'r2', botId: 'garden', status: 'success', result: 'Watered', startedAt: at(5) }, { id: 'r3', botId: 'oops', status: 'error', startedAt: at(6) }],
   });
   const dot = (name) => dotOf(keyNamed(p.sections(), name));
-  assert.deepEqual(dot('News Watcher'), ['working', 'Working', 'Working']);
-  assert.deepEqual(dot('Inbox Sweeper'), ['needs', 'Needs you', 'Needs you'], 'it asks');
-  assert.deepEqual(dot('Home Lights'), ['unread', '2 unread', '2 unread']);
-  assert.deepEqual(dot('Lots'), ['unread', '12 unread', '12 unread']);
-  assert.deepEqual(dot('Garden Log'), ['done', 'Done', 'Done']);
-  assert.deepEqual(dot('Oops'), ['failed', 'Couldn&#39;t finish', 'Couldn&#39;t finish'], 'escaped as the page writes it');
-  assert.deepEqual(dot('Calm'), ['idle', 'Idle', 'Idle']);
-  assert.doesNotMatch(p.sections(), /key-dot/, 'no dot on a head');
-  assert.match(keyNamed(p.sections(), 'News Watcher'), /<span class="name">News Watcher<\/span><span class="key-st working"/, 'under its name');
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'Inbox Sweeper')), ['needs', 'Needs you', 'Needs you'], 'a phone\'s keys too');
+  assert.deepEqual(dot('News Watcher'), ['working', 'Working']);
+  assert.deepEqual(dot('Inbox Sweeper'), ['needs', 'Needs you'], 'it asks');
+  assert.deepEqual(dot('Home Lights'), ['unread', '2 unread']);
+  assert.deepEqual(dot('Lots'), ['unread', '12 unread']);
+  assert.deepEqual(dot('Oops'), ['failed', 'Couldn&#39;t finish'], 'escaped as the page writes it');
+  assert.equal(dot('Garden Log'), null, 'done says nothing');
+  assert.equal(dot('Calm'), null, 'idle says nothing');
+  assert.equal(titleOf(keyNamed(p.sections(), 'Calm')), 'Calm', 'a quiet key is its name');
+  assert.equal(titleOf(keyNamed(p.sections(), 'Lots')), 'Lots · 12 unread', 'the state is in the title for whoever hovers or listens');
+  assert.match(keyNamed(p.sections(), 'News Watcher'), /<span class="key-head">[\s\S]*<i class="key-dot working"[^>]*><\/i><\/span><span class="name">News Watcher<\/span><\/button>$/, 'the dot is on the head, the name alone under it');
+});
+
+test('web: a bot whose own head draws Needs you or Couldn\'t finish gets no second dot on its key', () => {
+  const p = page({ bots: [{ ...INBOX, state: 'needs_you' }, { ...LIGHTS, state: 'failed' }, { ...GARDEN, state: 'working', running: true }], groups: [] });
+  for (const name of ['Inbox Sweeper', 'Home Lights']) assert.equal(dotOf(keyNamed(p.sections(), name)), null, `${name}: the head has it`);
+  assert.equal(titleOf(keyNamed(p.sections(), 'Inbox Sweeper')), 'Inbox Sweeper · Needs you', 'and the title still says it');
+  assert.deepEqual(dotOf(keyNamed(p.sections(), 'Garden Log')), ['working', 'Working'], 'a head draws no dot for work: the key does');
 });
 
 test('web: a key whose bot a card in Needs you waits for says Needs you; a group\'s key the state of its line (#397)', () => {
   const p = page();
   const dot = (name) => dotOf(keyNamed(p.sections(), name))?.[0] ?? null;
-  assert.equal(dot('Home Lights'), 'idle');
+  assert.equal(dot('Home Lights'), null);
   p.ctx.drawKeypadNeeds([{ key: 'j', kind: 'job', bot: LIGHTS }], () => {});
   assert.equal(dot('Home Lights'), 'needs', 'drawn again when the bots that wait change');
   assert.equal(dot('Evening'), 'working', 'a member works');
   p.ctx.drawKeypadNeeds([], () => {}, [{ key: 'j', kind: 'job', bot: LIGHTS }]);
   assert.equal(dot('Home Lights'), 'needs', 'on the Needs you page the rows are not shown, and the key still says it');
   p.ctx.drawKeypadNeeds([], () => {});
-  assert.equal(dot('Home Lights'), 'idle');
+  assert.equal(dot('Home Lights'), null);
 });
 
 // ---------- Needs you, a row per thing that waits (#635) ----------
 
 const ASK = (id, more = {}) => ({ key: `ask:${id}`, kind: 'ask', a: { id, kind: 'permission', permission: 'web', what: { label: 'browse the web' }, ...more }, bot: { id: 'lights', name: 'Home Lights', color: '#e24b4a' }, color: '#e24b4a', line: 'wants to browse the web' });
-const needRows = (el) => [...el.innerHTML.matchAll(/<div class="kp-need">([\s\S]*?)<\/div>(?=<div class="kp-need">|<button type="button" class="kp-needs-more"|$)/g)].map((m) => texts(m[1]));
+const needRows = (el) => [...el.innerHTML.matchAll(/<div class="kp-need[^"]*" data-need-row="[^"]*">([\s\S]*?)<\/div>(?=<div class="kp-need|<button type="button" class="kp-needs-more"|$)/g)].map((m) => texts(m[1]));
 
 test('web: Needs you is a row per thing that waits: its bot, what it wants, and No and Allow where the row shows all a yes gives', () => {
   const p = page();
@@ -172,7 +185,7 @@ test('web: Needs you is a row per thing that waits: its bot, what it wants, and 
     const el = p.doc[id];
     assert.deepEqual(needRows(el), ['Home Lights wants to browse the web No Allow', 'Home Lights Router reboot Review', 'Chief of Staff Bitwarden is locked Review'], id);
     assert.equal(el.classList.contains('hidden'), false);
-    assert.match(el.innerHTML, /^<div class="kp-need"><div class="avatar head" data-st="idle" data-c="#e24b4a"><\/div>/, 'its bot\'s head');
+    assert.match(el.innerHTML, /^<div class="kp-need" data-need-row="ask:a1"><div class="avatar head" data-st="idle" data-c="#e24b4a"><\/div>/, 'its bot\'s head');
   }
   const el = p.doc['#kp-phone-needs'];
   el.click('kp-yes', '0');
@@ -302,7 +315,7 @@ test('web: on a phone the home draws the pinned keys, then every category with i
   assert.match(p.sections(), /<\/section><div class="kp-cats"><section class="kp-section" data-section="1">/, 'the categories side by side where they fit');
   assert.deepEqual(phoneKeysOf(p.sections(), 0), ['Garden Log']);
   assert.deepEqual(phoneKeysOf(p.sections(), 1), ['News Watcher', 'Home Lights', 'Evening']);
-  assert.deepEqual(dotOf(keyNamed(p.sections(), 'News Watcher')), ['working', 'Working', 'Reading 14 feeds…'], 'its status line on a phone too');
+  assert.deepEqual(dotOf(keyNamed(p.sections(), 'News Watcher')), ['working', 'Reading 14 feeds…'], 'its dot says what it does');
   assert.deepEqual(phoneKeysOf(p.sections(), 2), ['Inbox Sweeper']);
   assert.doesNotMatch(p.sections(), /aria-keyshortcuts|· \d"/, 'no digits on a phone');
   assert.doesNotMatch(p.sections(), /data-key=|data-key-chief/, 'and none of the wide keypad\'s keys, nor the Chief\'s key');
@@ -478,9 +491,10 @@ test('web: at phone width the home is the sections: the Board line on top, then 
     assert.equal(shows(rules, LIST), false, `${wide}: not the list`);
     assert.equal(shows(rules, MAIN), false, `${wide}: no chat beside them`);
     const line = [...IN_PHONE('kp-head', 1), { tag: 'div', classes: ['kp-board'], index: 1 }, { tag: 'div', classes: ['kp-board-line'], index: 1 }];
-    assert.equal(winner(rules, line, 'grid-template-columns')?.value, 'repeat(3, minmax(0, 1fr))', `${wide}: the Board's numbers three a row (#1187)`);
+    assert.equal(winner(rules, line, 'grid-template-columns')?.value, 'repeat(4, minmax(0, 1fr))', `${wide}: the Board's numbers four a row`);
     const keys = [...IN_PHONE('kp-sections', 2), { tag: 'section', classes: ['kp-section'], index: 1 }, { tag: 'div', classes: ['kp-sec-keys'], index: 1 }];
     assert.equal(winner(rules, keys, 'flex-wrap')?.value, 'wrap', `${wide}: the keys wrap`);
+    assert.match(winner(rules, [...keys, { tag: 'button', classes: ['key'], index: 1 }], 'width')?.value, /\/ 4\)$/, `${wide}: four keys a row`);
   }
 });
 
@@ -544,7 +558,7 @@ test('web: Home shows a project\'s team bots and its team chat with no filter; N
   assert.match(p.sections(), /Lights team/, 'and so does its team chat');
   p.ctx.drawKeypadNeeds([ASK('a1'), { key: 'job:j1', kind: 'job', bot: NEWS, color: NEWS.color, line: 'Feeds' }], () => {});
   const html = p.doc['#kp-phone-needs'].innerHTML;
-  assert.match(html, /Home Lights[\s\S]*?<span class="kp-proj" style="--c:#1d9e75" title="Quotz IT">Q<\/span><button type="button" class="kp-no"/, 'the project\'s square before its buttons');
+  assert.match(html, /Home Lights[\s\S]*?<span class="kp-proj" style="--c:#1d9e75" title="Quotz IT">Q<\/span><div class="kp-acts"><button type="button" class="kp-no"/, 'the project\'s square before its buttons');
   assert.equal((html.match(/kp-proj/g) || []).length, 1, 'none on an ask of a Home bot');
 });
 

@@ -1612,6 +1612,7 @@ let covered = false; // the panel is over the chat, as last seen
 let placedChat = null; // the chat show() last put on screen ('group:<id>', chatInView), null for any other view
 function setView(v, sub) {
   if (v === 'home' && !isWide()) v = 'dashboard'; // Home is the main panel's page beside the list; narrower, the Board's own page is its place
+  if (v === 'needs' && isWide()) v = 'home'; // in a wide window Needs you is the top of Home: what led to its page leads there
   if (BOT_NAMES.includes(v) && sub) state.botId = sub;
   if (GROUP_NAMES.includes(v) && sub) state.groupId = sub;
   state.openProviderSettings = v === 'settings' && sub === 'models';

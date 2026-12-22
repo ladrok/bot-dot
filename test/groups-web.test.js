@@ -485,7 +485,7 @@ test("web: a group is one row in its category, after the category's bots; a pinn
   assert.deepEqual(pins, ['group:g3:1', 'shopper:2']);
 });
 
-test('web: from 1001 px a group is a row of two lines, its name over its status, below it a row with its last message', () => {
+test('web: from 1001 px a group is one line, its name, and its state at the end only when it is not quiet', () => {
   const p = page();
   const list = element();
   p.doc['#contacts'] = list;
@@ -495,14 +495,37 @@ test('web: from 1001 px a group is a row of two lines, its name over its status,
   p.wide();
   p.ctx.drawContacts();
   const rows = [...list.innerHTML.matchAll(/data-contact="([^"]*)"|data-nav="([^"]*)"/g)].map((m) => m[1] ?? `nav ${m[2]}`);
-  assert.deepEqual(rows.slice(0, 3), ['nav home', 'chief', 'nav needs'], 'the Board, the Chief and Needs you stand first');
-  const row = list.innerHTML.match(/<button class="contact active" data-contact="group:g1"[\s\S]*?<\/button>/)[0];
-  assert.match(row, /<div class="st"><span class="key-st /, 'its status line');
-  assert.doesNotMatch(row, /class="time"|class="prev/, 'no time and no preview');
+  assert.deepEqual(rows.slice(0, 2), ['nav home', 'chief'], 'Home and the Chief stand first: Needs you is the top of Home');
+  const rowOf = () => list.innerHTML.match(/<button class="contact active" data-contact="group:g1"[\s\S]*?<\/button>/)[0];
+  assert.doesNotMatch(rowOf(), /class="time"|class="prev|class="st"|st-end/, 'no time, no preview, and a quiet group says nothing');
+  p.state.groups.find((g) => g.id === 'g1').working = ['coder'];
+  p.ctx.drawContacts();
+  assert.match(rowOf(), /<span class="st-end working" title="Coder: Working…">Working<\/span>\s*<\/button>$/, 'at work: its state, at the end of the line, the member and what it does in its title');
+  p.state.groups.find((g) => g.id === 'g1').working = [];
   p.wide(false);
   p.ctx.drawContacts();
   assert.match(list.innerHTML, /<button class="contact active" data-contact="group:g1"[\s\S]*?class="time"[\s\S]*?class="prev/, 'narrower: the time and the last message, as before');
   assert.doesNotMatch(list.innerHTML, /data-nav=/);
+});
+
+test('web: from 1001 px a bot is one line too: its name, and at the end the state it has when it is not quiet, said once', () => {
+  const bots = [{ ...CODER, running: true, state: 'working' }, { ...REVIEWER, asks: { text: 'Merge it?' } }, { ...WRITER, unread: 2, color: '#7f77dd' }, { ...WEATHER, state: 'failed' }, { ...SHOPPER }];
+  const p = page({ bots, groups: [] });
+  const list = element();
+  p.doc['#contacts'] = list;
+  p.doc['#contact-search'] = { value: '' };
+  p.state.runs = [{ id: 'r1', botId: 'weather', status: 'error', startedAt: at(1) }];
+  p.wide();
+  p.ctx.drawContacts();
+  const rowOf = (id) => list.innerHTML.match(new RegExp(`<button class="contact[^"]*" data-contact="${id}"[\\s\\S]*?</button>`))[0];
+  const end = (id) => (rowOf(id).match(/<span class="st-end (\w+)" title="[^"]*">([^<]*)<\/span>/) || []).slice(1);
+  assert.deepEqual(end('coder'), ['working', 'Working']);
+  assert.deepEqual(end('reviewer'), ['needs', 'Needs you']);
+  assert.deepEqual(end('writer'), ['unread', '2 unread'], 'unread is said once, in words');
+  assert.deepEqual(end('weather'), ['failed', 'Couldn&#39;t finish']);
+  assert.deepEqual(end('shopper'), [], 'a quiet bot says nothing: no "Idle", no "Watching"');
+  assert.match(rowOf('reviewer'), /class="contact [^"]*asks-you/, 'a bot that waits for you is bolder');
+  for (const id of ['coder', 'reviewer', 'writer', 'weather', 'shopper']) assert.doesNotMatch(rowOf(id), /class="st"|class="time"|class="prev|unread-dots|key-st/, `${id}: one line, no second one, no dots in the bot's colour`);
 });
 
 test('web: the search box finds a group by its name, its category and its members, and a hit in a group opens the group', () => {

@@ -161,7 +161,7 @@ fun rememberNeeds(app: BotDotApp, chat: String? = null, named: Map<String, List<
 
 /**
  * Everything waiting for you: bots that ask, logins and payments they ask for, Bitwarden, jobs and memory changes to approve.
- * [home]: the cards stand in Home's Today tab (ADR 283), under what Home puts above them, in one list with it: no top bar,
+ * [home]: the cards stand at the top of Home (ADR 283, #2558), with what Home puts around them in one list: no top bar,
  * and no way back to leave after the last card.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,15 +203,17 @@ fun NeedsYouScreen(app: BotDotApp, onGroup: (String) -> Unit, onChat: (String) -
     ) { pad ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; hands?.desk?.load(); refreshing = false } }, modifier = Modifier.padding(pad).fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = home?.state ?: rememberLazyListState(), contentPadding = PaddingValues(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-                home?.top?.invoke(this)
+                home?.head?.invoke(this, state.cards.isNotEmpty())
                 // In Home the button stands over the cards, where the top bar would hold it.
                 if (home != null && state.approveAll != null) item(key = "approve-all") { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ApproveAll(Modifier) } }
-                state.allDone?.let { done -> item(key = "all-done") { Text(done, color = p.muted, modifier = Modifier.padding(Space.s12)) } }
+                // Home says nothing when nothing waits: Needs you is not there (#2558).
+                if (home == null) state.allDone?.let { done -> item(key = "all-done") { Text(done, color = p.muted, modifier = Modifier.padding(Space.s12)) } }
                 // What the button above leaves for its own card, in one line.
                 state.approveAllLine?.let { line -> item(key = "left") { Text(line, color = p.muted, fontSize = Type.s12, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) } }
                 if (hands != null) items(needsGroups(state.cards), key = { it.first().key }) { group -> Moves {
                     CardGroup(group, hands, onReply = { hit -> hit.group?.let { app.jump = hit; onGroup(it.id) } }, onChat = onChat)
                 } }
+                home?.below?.invoke(this)
             }
         }
     }

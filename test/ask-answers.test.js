@@ -149,3 +149,32 @@ test('web: a button that holds a label over its line comes back as it was after 
   await whileBusy(plain, 'Declining…', async () => {});
   assert.equal(plain.textContent, 'Decline');
 });
+
+// ---------- the row of Needs you says the same (Home, a phone's home, a project's page) ----------
+const rowOf = (a, over = {}) => {
+  const ask = { ...view(a), bot: BOT, at: '2026-12-22T12:00:00.000Z', yesOn: 'card', text: 'x', ...over };
+  const p = page({ state: { asks: [ask] } });
+  const x = p.item(`ask:${ask.id}`);
+  return { x, html: p.needRowHTML(x, 0, '<i class="head"></i>'), p };
+};
+
+test('a row of Needs you says the action first, its line under it, and each answer in the server\'s words; Always allow answers always', () => {
+  const { x, html, p } = rowOf(LIFT);
+  assert.equal(p.needLine(x), 'Create a free account at pricewatch.example?', 'the action, not "wants to…", is the row\'s words');
+  assert.match(html, /^<div class="kp-need says" data-need-row="ask:o1"><i class="head"><\/i><button type="button" class="kp-need-text" data-kp-see="0" title="Competitor Pricing Scout"><b>Create a free account at pricewatch\.example\?<\/b><span>Its rule: “Never sign up for anything”\. The price history only shows after sign-in\.<\/span><\/button>/);
+  assert.match(html, /<div class="kp-acts"><button type="button" class="kp-always" data-kp-always="0">Always allow<\/button><button type="button" class="kp-no" data-kp-no="0">Decline<\/button><button type="button" class="kp-allow" data-kp-yes="0">Allow once<\/button><\/div>/);
+  assert.ok(p.answersInline(x));
+});
+
+test('a row keeps Review where it cannot say it all: an action too long, rows cut, no answers, or another kind of card', () => {
+  for (const [name, a, over] of [['too long', LIFT, { more: true }], ['rows cut', LIFT, { rows: [{ label: 'a', value: 'b', more: true }] }], ['an older server', { ...LIFT, headline: undefined, answers: undefined }, { headline: undefined, answers: undefined }], ['a mail', MAIL, {}], ['a computer step', STEP, {}]]) {
+    const { html } = rowOf(a, over);
+    assert.match(html, /<button type="button" class="kp-allow" data-kp-open="0">Review<\/button>/, name);
+    assert.ok(!/kp-always|kp-no/.test(html), name);
+  }
+});
+
+test('a row\'s words are the escaped words of the server, wrapped, never a bot\'s markup', () => {
+  const { html } = rowOf({ ...LIFT, action: `Open ${BAD}.` });
+  assert.ok(!html.includes(BAD), 'escaped');
+});

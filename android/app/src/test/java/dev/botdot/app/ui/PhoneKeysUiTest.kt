@@ -122,7 +122,7 @@ class PhoneKeysUiTest {
     }
 
     @Test @Config(qualifiers = "w411dp-h900dp")
-    fun onAPhoneTheKeysAreColumnsOfOneGridAcrossTheWidthAndTheirStatusLinesStandLevel() {
+    fun onAPhoneTheKeysAreColumnsOfOneGridAcrossTheWidthAndAQuietKeyHasNoStateLine() {
         val names = listOf("Infra Admin", "bot-dot Manager", "Relationship Agent", "QA Tester", "Venice Coder")
         val infra = names.mapIndexed { n, name -> Bot(id = "b$n", name = name, color = "#378add", group = "Infra", order = n + 1) }
         val lone = Bot(id = "lone", name = "Cook", color = "#e24b4a", group = "Home")
@@ -138,25 +138,24 @@ class PhoneKeysUiTest {
         // The fifth starts the next row, under the first.
         assertTrue(keys[4].top >= first.bottom)
         assertEquals(first.left.value, keys[4].left.value, 0.5f)
-        // A name on one line and a name on two: the status lines of a row stand level, and every name is two lines tall.
-        val states = rule.onAllNodesWithTag(KEY_STATE, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        val firstRow = rule.onNodeWithText("Infra Admin").fetchSemanticsNode().boundsInRoot
-        val row = states.filter { it.top > firstRow.top && it.bottom <= firstRow.bottom }
-        assertEquals("Infra's first row: four status lines", 4, row.size)
-        assertEquals("level", 1, row.map { it.top }.distinct().size)
+        // A key at rest says nothing under its name (#2558): no state line, and every name is two lines tall.
+        assertEquals(0, rule.onAllNodesWithTag(KEY_STATE, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithTag(KEY_DOT, useUnmergedTree = true).fetchSemanticsNodes().size)
         val nameHeights = rule.onAllNodesWithTag(KEY_NAME, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.height }
         assertEquals(1, nameHeights.distinct().size)
     }
 
     @Test @Config(qualifiers = "w411dp-h900dp")
-    fun onAPhoneWhatAWorkingBotDoesIsOnItsKeyAndTheKeysFadeOverTheChiefsField() {
+    fun onAPhoneAWorkingBotHasADotOnItsHeadWhatItDoesIsWhatTalkBackReadsAndTheKeysFadeOverTheChiefsField() {
         fun status(k: Keypad.Key) = (k as Keypad.Key.OfBot).bot.let {
             if (it.id == "coder") KeyLook(it.name, "Checking the thermostats in every room", it.color, "working", status = Keypad.status(running = true), time = "2 min")
             else KeyLook(it.name, "", it.color, status = Keypad.status())
         }
         rule.setContent { KeypadSections(pages, ::status, onKey = {}, onChief = {}, modifier = Modifier.fillMaxSize()) }
-        // Its words whole on the key (how many lines they wrap to is the Play screenshots' to show: this runner measures no fonts).
-        rule.onNodeWithText("Checking the thermostats in every room", useUnmergedTree = true).assertIsDisplayed()
+        // A dot on its head and no line under its name; what it does is what TalkBack reads (#2558).
+        rule.onNodeWithText("Checking the thermostats in every room", useUnmergedTree = true).assertDoesNotExist()
+        rule.onAllNodesWithTag(KEY_DOT, useUnmergedTree = true).assertCountEquals(1)
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Working, 2 min: Checking the thermostats in every room")).assertExists()
         val fade = rule.onNodeWithTag(SECTIONS_FADE).getUnclippedBoundsInRoot()
         val chief = rule.onNodeWithTag(CHIEF_FIELD).getUnclippedBoundsInRoot()
         assertTrue("the fade sits right over the Chief's field", fade.bottom <= chief.top)

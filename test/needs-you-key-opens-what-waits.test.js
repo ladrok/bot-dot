@@ -128,7 +128,7 @@ const withNeeds = ({ wide = false, view = 'home', asksOn = {} } = {}) => {
   const opened = [];
   const p = page({
     state: { view, bots: [{ ...CODER, ...asksOn }, MAIL], asks: [{ id: 'a1', kind: 'permission', botId: 'coder', bot: CODER, permission: 'web', what: { label: 'browse the web' }, reason: '' }] },
-    extra: { isWide: () => wide, openHome: () => opened.push(['home']), renderHome: () => opened.push(['renderHome']), drawChatCards: () => opened.push(['drawChatCards']), drawGroupCards() { opened.push(['drawGroupCards']); } },
+    extra: { isWide: () => wide, openHome: () => opened.push(['home']), showNeedCard: (x) => opened.push(['needCard', x.key]), renderHome: () => opened.push(['renderHome']), drawChatCards: () => opened.push(['drawChatCards']), drawGroupCards() { opened.push(['drawGroupCards']); } },
   });
   return { p, opened, show: (x) => vm.runInContext('showNeed', p.ctx)(x), scopeOf: (x) => vm.runInContext('needScope', p.ctx)(x) };
 };
@@ -143,15 +143,15 @@ test('web: a card stands in the chat of its bot, and the key opens that chat at 
   assert.equal(vm.runInContext('seenNeed', p.ctx), x.key, 'and scrolled to once the chat is drawn (updateChatNeeds)');
 });
 
-test('web: a card in no chat is on the Needs you page: a phone opens it, a wide window opens Home\'s tab of it', () => {
+test('web: a card in no chat is on the Needs you page: a phone opens it, a wide window opens it under its row at the top of Home', () => {
   const phone = withNeeds();
   phone.show({ view: 'needs', need: phone.p.needsItems()[0] });
   assert.equal(phone.p.went.length, 1);
   assert.equal(phone.p.went[0][0], 'needs');
   const wide = withNeeds({ wide: true });
   wide.show({ view: 'needs', need: wide.p.needsItems()[0] });
-  assert.deepEqual(wide.opened.slice(0, 1), [['home']]);
-  assert.equal(wide.p.state.homeTab, 'needs', 'on Needs you, not on Activity');
+  assert.deepEqual(wide.opened.slice(0, 1), [['needCard', wide.p.needsItems()[0].key]], 'Home\'s Needs you, the card open under its row');
+  assert.equal(wide.p.went.length, 0, 'no page of its own to go to');
 });
 
 test('web: the card that is scrolled to is marked for a moment, as a search match is', () => {

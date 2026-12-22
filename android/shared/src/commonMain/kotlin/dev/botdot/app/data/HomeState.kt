@@ -120,6 +120,8 @@ class HomeState(
     fun asks(b: Bot): Boolean = botAsks(b, lastRuns[b.id]) != null
     /** The bots whose screen opens from Home's ⋯ menu ([ComputerScreen.offers]). */
     val screens: List<Bot> get() = bots.orEmpty().filter { ComputerScreen.offers(it, version?.features) }
+    /** The bots whose last run could not finish, each with that run ([FailedRows]): a row of Home's Needs you with Details and Try again. No wait: they are not in [waiting]. */
+    val failed: List<FailedRows.Row> by lazy { FailedRows.of(bots.orEmpty(), recent.orEmpty(), version?.features) }
     /** Today's runs, newest first ([TodayRuns.of]): the Activity tab of the iPad's Home page. */
     val today: List<Run> get() = TodayRuns.of(recent.orEmpty())
     /** The Board's cards under Needs you: null before the Board has loaded ([stripTiles]). */

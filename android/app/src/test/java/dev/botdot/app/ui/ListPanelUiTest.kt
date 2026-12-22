@@ -65,17 +65,17 @@ class ListPanelUiTest {
     private val bots = listOf(
         Bot(id = "coder", name = "Coder", color = "#378add", group = "Work", order = 1),
         Bot(id = "reviewer", name = "Reviewer", color = "#1d9e75", group = "Work", order = 2),
-        Bot(id = "cook", name = "Cook", color = "#e24b4a", group = "Home"),
+        Bot(id = "cook", name = "Cook", color = "#e24b4a", group = "House"),
     )
-    private val pages = Keypad.pages(bots, emptyList()) // Home: Cook; Work: Coder, Reviewer
+    private val pages = Keypad.pages(bots, emptyList()) // House: Cook; Work: Coder, Reviewer
     private fun look(k: Keypad.Key) = (k as Keypad.Key.OfBot).bot.let { KeyLook(it.name, "Ready", it.color) }
 
     /**
      * The list and the main panel as MainActivity lays them out from 840 dp, with the NavHost of stand-in chats: [onMove] is
-     * what a dragged row sends, [needs] how many cards wait, [asked] counts a press of the Needs you row.
+     * what a dragged row sends.
      */
     @Composable
-    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, needs: Int = 2, asked: () -> Unit = {}, lookOf: (Keypad.Key) -> KeyLook = ::look, catchUp: (@Composable () -> Unit)? = null) {
+    private fun Wide(relay: KeyRelay = KeyRelay(), width: Int = 1280, list: List<Keypad.Page> = pages, onMove: suspend (Keypad.Key, ListLayout.Place) -> Unit = { _, _ -> }, lookOf: (Keypad.Key) -> KeyLook = ::look, catchUp: (@Composable () -> Unit)? = null) {
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route
@@ -94,8 +94,8 @@ class ListPanelUiTest {
                     Box(Modifier.width(320.dp).fillMaxHeight()) {
                         PanelList(list, active, lookOf, folded, onFold = { page -> Keypad.foldName(page)?.let { folded = if (it in folded) folded - it else folded + it } },
                             onKey = open, onMove = onMove, digitsShown = true) {
-                            topGroup(active, "Chief of Staff", chiefBusy = false, chiefUnread = 0, needs = needs,
-                                onBoard = { nav.popBackStack("home", inclusive = false) }, onChief = chief, onNeeds = asked, catchUp = catchUp)
+                            topGroup(active, "Chief of Staff", chiefBusy = false, chiefUnread = 0,
+                                onBoard = { nav.popBackStack("home", inclusive = false) }, onChief = chief, catchUp = catchUp)
                         }
                     }
                 },
@@ -113,23 +113,22 @@ class ListPanelUiTest {
     fun at840TheListAndTheMainPanelShowAndNoKeypad() {
         rule.setContent { Wide(width = 840) }
         // The top group first, then the pages as rows, each under its heading, numbered across the pages.
-        val board = rule.onNodeWithText("Board").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val board = rule.onNodeWithTag(NAV_BOARD).assertIsDisplayed().getUnclippedBoundsInRoot()
+        rule.onNodeWithText("Needs you").assertDoesNotExist() // Home shows what waits on top: the list has no row of its own for it
         val chief = rule.onNodeWithText("Chief of Staff").assertIsDisplayed().getUnclippedBoundsInRoot()
-        val needs = rule.onNodeWithText("Needs you").assertIsDisplayed().getUnclippedBoundsInRoot()
         val cook = rule.onNodeWithText("Cook").assertIsDisplayed().getUnclippedBoundsInRoot()
         val work = rule.onNodeWithText("Work").assertIsDisplayed().getUnclippedBoundsInRoot()
         val coder = rule.onNodeWithText("Coder").assertIsDisplayed().getUnclippedBoundsInRoot()
         val reviewer = rule.onNodeWithText("Reviewer").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("Board, the Chief, Needs you, then Home's rows", board.bottom <= chief.top && chief.bottom <= needs.top && needs.bottom <= cook.top)
+        assertTrue("Home, the Chief, then the bots' rows", board.bottom <= chief.top && chief.bottom <= cook.top)
         assertTrue("Work's heading over its rows, one row under the other", cook.bottom <= work.top && work.bottom <= coder.top && coder.bottom <= reviewer.top)
         assertEquals("rows are in one column", coder.left, reviewer.left)
         rule.onNodeWithText("3").assertIsDisplayed() // Reviewer, the third row
-        rule.onNodeWithTag(COUNT_HOT, useUnmergedTree = true).onChild().assertTextEquals("2") // two cards wait: Needs you's count
         // The main panel is Home, to the right of the list; no keypad and no last place.
         val panel = rule.onNodeWithText("The Home page").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("the panel is right of the list", panel.left >= reviewer.right)
         rule.onNodeWithText("Ask the Chief for a bot").assertDoesNotExist()
-        rule.onNodeWithText("Board").assertIsSelected() // Home is open: the Board row is lit
+        rule.onNodeWithTag(NAV_BOARD).assertIsSelected() // Home is open: the Home row is lit
     }
 
     @Test @Config(qualifiers = "w700dp-h600dp")
@@ -175,7 +174,7 @@ class ListPanelUiTest {
         rule.onNodeWithText("The chat of cook").assertIsDisplayed()
         rule.onNodeWithText("The Home page").assertDoesNotExist()
         rule.onNodeWithText("Cook").assertIsSelected()
-        rule.onNodeWithText("Board").assertIsNotSelected()
+        rule.onNodeWithTag(NAV_BOARD).assertIsNotSelected()
 
         // Another row, on another page, takes its place in the panel.
         rule.onNodeWithText("Coder").performClick()
@@ -183,24 +182,24 @@ class ListPanelUiTest {
         rule.onNodeWithText("The chat of cook").assertDoesNotExist()
         rule.onNodeWithText("Cook").assertIsNotSelected()
 
-        // The Board row leads back to Home; Back from a chat does too.
-        rule.onNodeWithText("Board").performClick()
+        // The Home row leads back to Home; Back from a chat does too.
+        rule.onNodeWithTag(NAV_BOARD).performClick()
         rule.onNodeWithText("The Home page").assertIsDisplayed()
-        rule.onNodeWithText("Board").assertIsSelected()
+        rule.onNodeWithTag(NAV_BOARD).assertIsSelected()
         rule.onNodeWithText("Reviewer").performClick()
         rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithText("The Home page").assertIsDisplayed()
     }
 
-    @Test fun theCatchUpLineStandsUnderTheChiefRowAndAboveNeedsYouAndNothingIsThereWithoutOne() {
+    @Test fun theCatchUpLineStandsUnderTheChiefRowAndAboveTheBotsAndNothingIsThereWithoutOne() {
         var opened = 0
         rule.setContent { Wide(catchUp = { CatchUpRow(dev.botdot.app.data.CatchUpLine("k1", "Research's report is ready", dev.botdot.app.data.CatchUpTarget("bot", "research"))) { opened++ } }) }
         val chief = rule.onNodeWithTag(NAV_CHIEF).getUnclippedBoundsInRoot()
         val line = rule.onNodeWithTag(CATCH_UP).getUnclippedBoundsInRoot()
-        val needs = rule.onNodeWithTag(NAV_NEEDS).getUnclippedBoundsInRoot()
+        val cook = rule.onNodeWithText("Cook").getUnclippedBoundsInRoot()
         assertTrue("under the Chief's row", chief.bottom <= line.top)
-        assertTrue("above Needs you", line.bottom <= needs.top)
+        assertTrue("above the bots' rows", line.bottom <= cook.top)
         rule.onNodeWithTag(CATCH_UP).performClick()
         assertEquals(1, opened)
     }
@@ -210,15 +209,15 @@ class ListPanelUiTest {
         rule.onAllNodesWithTag(CATCH_UP).assertCountEquals(0)
     }
 
-    @Test fun theChiefRowOpensTheChiefInThePanelAndNeedsYouAsksForItsPlaceOnHome() {
-        var asked = 0
-        rule.setContent { Wide(asked = { asked++ }) }
+    @Test fun theChiefRowOpensTheChiefInThePanelAndTheHomeRowLeadsBackToHome() {
+        rule.setContent { Wide() }
         rule.onNodeWithText("Chief of Staff").performClick()
         rule.onNodeWithText("The Chief's chat").assertIsDisplayed()
         rule.onNodeWithText("Chief of Staff").assertIsSelected()
-        rule.onNodeWithText("Needs you").performClick()
-        assertEquals(1, asked)
-        rule.onNodeWithText("Needs you").assertIsNotSelected() // never the row that is open: it is a way into Home
+        rule.onNodeWithTag(NAV_BOARD).assertIsNotSelected()
+        rule.onNodeWithTag(NAV_BOARD).performClick()
+        rule.onNodeWithText("The Home page").assertIsDisplayed()
+        rule.onNodeWithText("Home", useUnmergedTree = true).assertExists() // the top group's row is called Home
     }
 
     @Test fun aDigitOpensARowAndEscBringsTheChiefBack() {
@@ -238,7 +237,7 @@ class ListPanelUiTest {
         rule.onNodeWithText("Chief of Staff").assertIsSelected()
     }
 
-    @Test fun eachRowSaysItsStateInOneLineUnderItsNameWhatItDoesWhileItWorks() {
+    @Test fun aRowIsOneLineAndSaysItsStateAtTheEndOnlyWhenItIsNotQuiet() {
         fun status(k: Keypad.Key) = (k as Keypad.Key.OfBot).bot.let {
             when (it.id) {
                 "cook" -> KeyLook(it.name, "Dinner at 7", it.color, status = Keypad.status(last = "success"), time = "18:02")
@@ -247,19 +246,25 @@ class ListPanelUiTest {
             }
         }
         rule.setContent { Wide(lookOf = ::status) }
-        // One status line per row: its words, and while it works what it does now; no time on its face.
-        rule.onAllNodesWithTag(KEY_STATE, useUnmergedTree = true).assertCountEquals(3)
-        rule.onNodeWithText("Done", useUnmergedTree = true).assertIsDisplayed()
-        rule.onAllNodesWithText("Needs you", useUnmergedTree = true).assertCountEquals(2) // the top group's row, and Reviewer's status
-        rule.onNodeWithText("Fixing the build", useUnmergedTree = true).assertIsDisplayed()
+        // Working and Needs you say so; Done is quiet. No time on its face, no second line.
+        rule.onAllNodesWithTag(KEY_STATE, useUnmergedTree = true).assertCountEquals(2)
+        rule.onNodeWithText("Done", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Working", useUnmergedTree = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Needs you", useUnmergedTree = true).assertCountEquals(1)
         rule.onNodeWithText("18:02").assertDoesNotExist()
+        // What it does now is what TalkBack reads, not a line under its name.
+        rule.onNodeWithText("Fixing the build", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithContentDescription("Working, 2 min: Fixing the build", useUnmergedTree = true).assertExists()
         // Not what Cook last said, nor what Reviewer asks: the status holds that.
         rule.onNodeWithText("Dinner at 7").assertDoesNotExist()
         rule.onNodeWithText("Which branch?").assertDoesNotExist()
+        // One line: the name and its state stand level.
+        val name = rule.onNodeWithText("Coder").getUnclippedBoundsInRoot()
+        val state = rule.onNodeWithText("Working", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(name.top.value, state.top.value, (name.bottom - name.top).value)
     }
 
-    @Test fun anIdleRowSaysIdleOneThatFailedSaysSoAndNewRepliesAreDotsAfterTheName() {
+    @Test fun anIdleRowSaysNothingOneThatFailedSaysSoAndUnreadIsSaidOnceAsText() {
         fun status(k: Keypad.Key) = (k as Keypad.Key.OfBot).bot.let {
             when (it.id) {
                 "cook" -> KeyLook(it.name, "", it.color, status = Keypad.status())
@@ -268,25 +273,25 @@ class ListPanelUiTest {
             }
         }
         rule.setContent { Wide(lookOf = ::status) }
-        rule.onNodeWithText("Idle", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Idle", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Couldn't finish", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("2 unread", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("New replies", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("New replies", useUnmergedTree = true).assertDoesNotExist() // said once, not as dots in the bot's colour
     }
 
     @Test fun tappingAHeadingFoldsItsPageAndTheDigitsCountOnlyTheRowsShown() {
         val relay = KeyRelay()
         rule.setContent { Wide(relay) }
         rule.onNodeWithTag(FOLDED_BUSY, useUnmergedTree = true).assertDoesNotExist()
-        rule.onNodeWithText("Home").performClick() // Home's page, which holds Cook
+        rule.onNodeWithText("House").performClick() // Home's page, which holds Cook
         rule.onNodeWithText("Cook").assertDoesNotExist()
-        rule.onNodeWithText("Home").assertIsDisplayed() // its heading stays
+        rule.onNodeWithText("House").assertIsDisplayed() // its heading stays
         rule.runOnUiThread { relay.handler!!(Keypad.Press("1"), false) }
         rule.onNodeWithText("The chat of coder").assertIsDisplayed() // 1 is the first row shown: Coder on Work
         rule.onNodeWithText("Work").performClick()
         rule.onNodeWithText("Coder").assertDoesNotExist()
         assertEquals(false, relay.handler!!(Keypad.Press("1"), false)) // no row is shown
-        rule.onNodeWithText("Home").performClick()
+        rule.onNodeWithText("House").performClick()
         rule.onNodeWithText("Cook").assertIsDisplayed()
     }
 
@@ -301,10 +306,10 @@ class ListPanelUiTest {
     @Test fun thePinnedRowsStandRightUnderTheTopGroupWithNoHeading() {
         val pinned = Keypad.pages(listOf(bots[0].copy(pinned = 1), bots[1], bots[2]), emptyList())
         rule.setContent { Wide(list = pinned) }
-        val needs = rule.onNodeWithText("Needs you").getUnclippedBoundsInRoot()
+        val chief = rule.onNodeWithTag(NAV_CHIEF).getUnclippedBoundsInRoot()
         val coder = rule.onNodeWithText("Coder").getUnclippedBoundsInRoot()
-        val home = rule.onNodeWithText("Home").getUnclippedBoundsInRoot()
-        assertTrue("Coder, pinned, is the first row under the top group", needs.bottom <= coder.top && coder.bottom <= home.top)
+        val home = rule.onNodeWithText("House").getUnclippedBoundsInRoot()
+        assertTrue("Coder, pinned, is the first row under the top group", chief.bottom <= coder.top && coder.bottom <= home.top)
         rule.onNodeWithText("Pinned").assertDoesNotExist()
     }
 
@@ -329,7 +334,7 @@ class ListPanelUiTest {
         rule.setContent { Wide(onMove = { k, p -> moves += sent(k, p) }) }
         drag("Reviewer", onto = "Cook")
         assertEquals("a row of another page: its place there", 1, moves.size)
-        assertTrue(moves.last().startsWith("reviewer {\"group\":\"Home\""))
+        assertTrue(moves.last().startsWith("reviewer {\"group\":\"House\""))
         rule.onNodeWithText("The Home page").assertIsDisplayed() // and no chat was opened
     }
 
@@ -347,20 +352,20 @@ class ListPanelUiTest {
         // pages: 0 Home [cook], 1 Work [coder, reviewer]
         assertNull("where it was", landing(listOf("page:0", "cook", "page:1", "coder", "reviewer"), "reviewer"))
         assertEquals(ListLayout.Place.In("Work", 1), landing(listOf("page:0", "cook", "page:1", "reviewer", "coder"), "reviewer"))
-        assertEquals("under Home's heading, first there", ListLayout.Place.In("Home", 1), landing(listOf("page:0", "reviewer", "cook", "page:1", "coder"), "reviewer"))
-        assertEquals("after Cook", ListLayout.Place.In("Home", 2), landing(listOf("page:0", "cook", "reviewer", "page:1", "coder"), "reviewer"))
+        assertEquals("under Home's heading, first there", ListLayout.Place.In("House", 1), landing(listOf("page:0", "reviewer", "cook", "page:1", "coder"), "reviewer"))
+        assertEquals("after Cook", ListLayout.Place.In("House", 2), landing(listOf("page:0", "cook", "reviewer", "page:1", "coder"), "reviewer"))
     }
 
     @Test fun aRowLeftUnderAFoldedHeadingGoesLastThere() {
         // Home is folded, so the list shows none of its rows: a row left under its heading is last there, after Cook.
-        assertEquals(ListLayout.Place.In("Home", 2), landing(listOf("page:0", "reviewer", "page:1", "coder"), "reviewer", folded = setOf("Home")))
+        assertEquals(ListLayout.Place.In("House", 2), landing(listOf("page:0", "reviewer", "page:1", "coder"), "reviewer", folded = setOf("House")))
     }
 
     @Test fun aGroupsRowMovesLikeABotsAndPinnedRowsAreOneOrder() {
         val team = Group(id = "g1", name = "Growth Team", membersValue = JsonArray(listOf(JsonPrimitive("coder"), JsonPrimitive("reviewer"))), pinned = 2)
         val withTeam = Keypad.pages(listOf(bots[0].copy(pinned = 1), bots[1], bots[2]), listOf(team), shared = true)
         // Pinned: Coder, Growth Team; Home: Cook; Work: Reviewer.
-        assertEquals(listOf("Pinned", "Home", "Work"), withTeam.map { it.name })
+        assertEquals(listOf("Pinned", "House", "Work"), withTeam.map { it.name })
         val order = listOf("page:0", "group:g1", "coder", "page:1", "cook", "page:2", "reviewer")
         assertEquals("above Coder on the Pinned page: first", ListLayout.Place.Pinned(1), landing(order, "group:g1", withTeam, emptySet()))
     }

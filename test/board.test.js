@@ -304,7 +304,7 @@ test('the README points to the Board and Projects in the guide, and the API and 
     '_Avoid_: resume (a Claude session is resumed), retry, rerun',
     '',
     '**Board**:',
-    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The list shows it as one row above the Chief of Staff; a wide web window shows the tiles chosen for Home as large values at the top of the main panel\'s Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone\'s home as one line above its keys. On Android from 840 dp the same tiles are Home\'s ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)). Its API paths, feed event and data file keep its earlier name, `dashboard`.',
+    'The owner\'s one page of tiles for the things they use most, under short headings. The Chief of Staff builds it by chat, and any bot may suggest a tile for it. The wide list shows its page as the **Home** row above the Chief of Staff (it was the Board row until [#2558](https://github.com/ladrok/bot-dot/issues/2558)); a wide web window shows the tiles chosen for Home as large values at the top of the main panel\'s Home page ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)), and a phone\'s home as one line above its keys. On Android from 840 dp the same tiles are Home\'s ([ADR 283](docs/adr/283-a-wide-window-is-a-list-and-one-main-panel.md)). Its API paths, feed event and data file keep its earlier name, `dashboard`.',
     '_Avoid_: dashboard, home, panel',
     '',
     '**Tile**:',

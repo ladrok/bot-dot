@@ -19,19 +19,20 @@ test("a test server's scratch folder is gone once its test file's process ends",
   assert.strictEqual(fs.existsSync(dir), false, `${dir} was left`);
 });
 
-test('a test whose cleanup fails leaves no server running, and its file still ends', () => {
+// A test file of its own whose test starts a server as `start` says (it leaves the server's pid in `pid`), after a cleanup that
+// fails. standIns: how many stand-in servers it leaves open too.
+function endsAfterFailedCleanup(helpers, start, standIns = 0) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'failed-cleanup-'));
   const pidFile = path.join(root, 'pid');
   const file = path.join(root, 'fails.test.js');
   fs.writeFileSync(file, `
     const { test } = require('node:test');
-    const { startServer, feed } = require(${JSON.stringify(path.join(__dirname, 'helpers.js'))});
+    const helpers = require(${JSON.stringify(path.join(__dirname, helpers))});
     test('its first cleanup fails, so its server is never stopped', async (t) => {
       t.after(() => { throw new Error('ENOTEMPTY'); });
-      const srv = await startServer();
-      t.after(() => srv.stop());
-      require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(srv.pid));
-      await feed(srv); // and a stream nobody closes
+      let pid;
+      ${start}
+      require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(pid));
     });`);
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   let pid = 0;
@@ -39,16 +40,35 @@ test('a test whose cleanup fails leaves no server running, and its file still en
     const { NODE_TEST_CONTEXT: _, ...env } = process.env; // a test run of its own, not a part of this one
     const r = spawnSync(process.execPath, ['--test', file], { encoding: 'utf8', timeout: 60_000, env });
     pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.ok(pid > 0, 'its server had started');
     assert.strictEqual(r.error, undefined, `the file never ended: ${r.error?.message}`);
     assert.strictEqual(r.status, 1, r.stdout);
     assert.match(r.stdout, /ENOTEMPTY/, 'the failed cleanup is still told as a failure');
-    assert.match(r.stdout + r.stderr, /fails\.test\.js left 1 botdot server\(s\) running: killed/);
+    assert.match(r.stdout + r.stderr, /fails\.test\.js left 1 server\(s\) running: killed/);
+    assert.strictEqual(Number(/left (\d+) stand-in server\(s\) open/.exec(r.stdout + r.stderr)?.[1] || 0), standIns, 'the stand-ins left open are told');
     for (let i = 0; i < 100 && alive(pid); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); // killed as the file ended: it is gone in a moment
     assert.strictEqual(alive(pid), false, 'its server was left running');
   } finally {
     if (pid && alive(pid)) process.kill(pid, 'SIGKILL');
     fs.rmSync(root, { recursive: true, force: true });
   }
+}
+
+test('a test whose cleanup fails leaves no server running, and its file still ends', () => {
+  endsAfterFailedCleanup('helpers.js', `
+      const srv = await helpers.startServer();
+      t.after(() => srv.stop());
+      pid = srv.pid;
+      await helpers.feed(srv); // and a stream nobody closes`);
+});
+
+test('nor a front door, with a stand-in botdot server behind it that nobody closes (#2566)', () => {
+  endsAfterFailedCleanup('front-door-helpers.js', `
+      const door = await helpers.startFrontDoor();
+      t.after(() => door.stop());
+      pid = door.pid;
+      const stand = await helpers.standIn(door, 'anna');
+      t.after(() => stand.close());`, 1);
 });
 
 test('npm test sweeps the scratch folders older than six hours, and only those', () => {

@@ -45,23 +45,54 @@ const freePort = () => new Promise((resolve, reject) => {
 // ends: left behind, they filled the disk run after run. One a killed process left is swept by npm test (run.js).
 const { SCRATCH_PREFIX } = require('./run');
 const scratchDirs = new Set();
-// The servers startServer started that still run, and what lets this process end while one does. A test whose cleanup failed
-// never stops its server, and that server would keep its test file, and so the whole suite, from ending (#2562). So once a
-// file's tests are over (this hook comes before the file's own `after` hooks) none of them holds the process any more: the
-// file's hooks stop theirs as ever, and one that still runs as the process ends is killed and fails the file.
+// The servers startServer and startFrontDoor (front-door-helpers.js, #2566) started that still run, and what lets this process
+// end while one does. A test whose cleanup failed never stops its server, and that server would keep its test file, and so the
+// whole suite, from ending (#2562). So once a file's tests are over (this hook comes before the file's own `after` hooks) none
+// of them holds the process any more: the file's hooks stop theirs as ever, and one that still runs as the process ends is
+// killed and fails the file.
 const running = new Map(); // child -> { broker, letGo }
+const standIns = new Map(); // stand-in server of this process -> its letGo (trackStandIn)
 const inTestFile = /\.test\.js$/.test(require.main?.filename || '');
-if (inTestFile) require('node:test').after(() => { for (const { letGo } of running.values()) letGo(); });
+if (inTestFile) require('node:test').after(() => { for (const letGo of [...[...running.values()].map((r) => r.letGo), ...standIns.values()]) letGo(); });
 process.on('exit', () => {
   for (const [child, { broker }] of running) child.kill(broker ? 'SIGTERM' : 'SIGKILL'); // the broker ends its own server on SIGTERM
   if (inTestFile && running.size) {
-    console.error(`${path.basename(require.main.filename)} left ${running.size} botdot server(s) running: killed. Each test stops the servers it starts.`);
+    console.error(`${path.basename(require.main.filename)} left ${running.size} server(s) running: killed. Each test stops the servers it starts.`);
+    process.exitCode ||= 1;
+  }
+  const open = [...standIns.keys()].filter((server) => server.listening).length;
+  if (inTestFile && open) {
+    console.error(`${path.basename(require.main.filename)} left ${open} stand-in server(s) open. Each test closes the ones it starts.`);
     process.exitCode ||= 1;
   }
   for (const d of scratchDirs) {
     try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* a broker's files of another user, removable only as root */ }
   }
 });
+
+// Keeps `child`, a server a test started, in `running` until it exits. letGo: what else is let go of with it.
+function trackServer(child, { broker = false, letGo } = {}) {
+  running.set(child, { broker, letGo() { for (const x of [child, child.stdout, child.stderr]) x.unref(); letGo?.(); } });
+  child.on('exit', () => running.delete(child));
+}
+// What makes an HTTP server of this process no longer keep the process going. An answer still being sent then is a stream
+// no test closed, and it ends; an idle connection stays, for a request of the file's `after` hooks.
+function lettingGo(server) {
+  const sockets = new Set();
+  const streams = new Set();
+  let released = false;
+  server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); if (released) s.unref(); });
+  server.on('request', (req, res) => { streams.add(res); res.on('close', () => streams.delete(res)); });
+  // Only where the server takes upgrades itself: a listener makes Node keep them from the ordinary answer.
+  if (server.listenerCount('upgrade')) server.on('upgrade', (req, s) => { streams.add(s); s.on('close', () => streams.delete(s)); });
+  return () => { released = true; server.unref(); for (const s of sockets) s.unref(); for (const x of streams) x.destroy(); };
+}
+// The same for a stand-in server that a test closes itself, once it has its listeners: let go of when the file's tests are
+// over, and one still open as the process ends fails the file.
+function trackStandIn(server) {
+  standIns.set(server, lettingGo(server));
+  server.on('close', () => standIns.delete(server));
+}
 
 // Start a server. dir: reuse a scratch folder (to restart one). env: extra settings. wait: false returns it at once,
 // without waiting for it to answer (a server that is not expected to). account: the account it serves; its socket is
@@ -152,8 +183,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   child.stderr.on('data', (c) => log.push(String(c)));
   const exited = new Promise((r) => child.on('exit', r));
   let door;
-  running.set(child, { broker, letGo() { for (const x of [child, child.stdout, child.stderr]) x.unref(); door?.letGo(); } });
-  exited.then(() => running.delete(child));
+  trackServer(child, { broker, letGo: () => door?.letGo() });
   const closed = new Promise((r) => child.once('close', r));
   // The tests reach botdot the way people do: through a front door, here a stand-in that passes every request
   // on to botdot's socket naming the account (frontDoorStandIn). srv.botdotPort is botdot's own port, which only
@@ -284,15 +314,7 @@ async function frontDoorStandIn(socketPath, account, local) {
   // An idle connection is closed by the tests' side, never by this one: one closed here after its keep-alive, while
   // a slow test held the tests' event loop, would be taken up again by fetch and fail ("other side closed").
   server.keepAliveTimeout = 0;
-  // letGo(): this door no longer keeps the process going (startServer's `running`). An answer still being sent then is a stream
-  // no test closed, and it ends; an idle connection stays, for a request of the file's `after` hooks.
-  const sockets = new Set();
-  const streams = new Set();
-  let released = false;
-  server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); if (released) s.unref(); });
-  server.on('request', (req, res) => { streams.add(res); res.on('close', () => streams.delete(res)); });
-  server.on('upgrade', (req, s) => { streams.add(s); s.on('close', () => streams.delete(s)); });
-  const letGo = () => { released = true; server.unref(); for (const s of sockets) s.unref(); for (const x of streams) x.destroy(); };
+  const letGo = lettingGo(server); // called with botdot's own (startServer's trackServer)
   const port = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
   return { port, letGo, close: () => { server.closeAllConnections(); server.close(); } };
 }
@@ -602,4 +624,4 @@ const { fakeMcpRemote } = require('./fixtures/fake-mcp-remote');
 // The times in use (timesInUse, timesFrom) are ADR 297's, tested in look-hours.test.js, weekAhead is ADR 298's, tested in week-look.test.js, and questions is ADR 305's, tested in chief-look-question.test.js:
 // the rest of the status is what is compared here.
 const plainStatus = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'timesInUse' && k !== 'timesFrom' && k !== 'weekAhead' && k !== 'questions'));
-module.exports = { plainStatus, fakeMcpRemote, streamOf, followStream, unfoldTeams, withAlways, ALWAYS_TOOLS, boatShown, REAPED, IN_OWN_FOLDER, vaultSecret, hookCall, startServer, freePort, restartServer, readData, writeData, setJobs, setQueue, onceItem, runNowItem, feed, zip, makeBot, seedRuns, QUIET_RUN, BOT_TO_BOT_RUN, heldRun, self, sharedByBot, waitFor, sleep, serverDay, fakeDocker, fakeConnectedApp, connectorEnv, ROOT };
+module.exports = { plainStatus, fakeMcpRemote, streamOf, followStream, unfoldTeams, withAlways, ALWAYS_TOOLS, boatShown, REAPED, IN_OWN_FOLDER, vaultSecret, hookCall, startServer, trackServer, trackStandIn, freePort, restartServer, readData, writeData, setJobs, setQueue, onceItem, runNowItem, feed, zip, makeBot, seedRuns, QUIET_RUN, BOT_TO_BOT_RUN, heldRun, self, sharedByBot, waitFor, sleep, serverDay, fakeDocker, fakeConnectedApp, connectorEnv, ROOT };

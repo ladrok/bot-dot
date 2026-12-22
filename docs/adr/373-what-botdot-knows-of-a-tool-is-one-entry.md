@@ -23,4 +23,4 @@ A tool of the Chief of Staff stood in up to six lists: what its answer holds, wh
 ## Consequences
 
 - A new tool without an entry, a title, a line or a translation fails `test/tool-facts.test.js`.
-- That test also asks the server about every change of the table. It found three the server refuses the Chief: its watches (`POST` and `DELETE /api/chief/watches`) and another try at a failed app build (`POST /api/app-builds/again`). They are named in the test and left as they are: letting them through is a change of what the Chief may do.
+- That test also asks the server about every change of the table. It found three the server refuses the Chief: its watches (`POST` and `DELETE /api/chief/watches`) and another try at a failed app build (`POST /api/app-builds/again`). They are named in the test and left as they are: letting them through is a change of what the Chief may do. The watches were let through afterwards ([#2516](https://github.com/ladrok/bot-dot/issues/2516)); another try at a failed app build is still refused.

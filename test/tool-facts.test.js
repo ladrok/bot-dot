@@ -13,8 +13,8 @@ const { offered, load } = require('../lib/i18n');
 const { startServer, makeBot, waitFor } = require('./helpers');
 
 const LANGS = ['en', ...offered().filter((lang) => lang !== 'en')];
-// The changes the server refuses the Chief altogether today (CHIEF_ROUTES): its watches, and another try at a failed app build.
-const REFUSED = ['POST chief/watches', 'DELETE chief/watches/:watch', 'POST app-builds/again'];
+// The change the server refuses the Chief altogether today (CHIEF_ROUTES): another try at a failed app build.
+const REFUSED = ['POST app-builds/again'];
 const entries = Object.entries(CHIEF).flatMap(([tool, t]) => Object.entries(t.changes || {}).map(([route, said]) => ({ tool, route, said })));
 const partsOf = (route) => route.split(' ')[1].split('/');
 
@@ -24,6 +24,7 @@ test('every tool of the Chief has one entry, and every entry is a tool', () => {
     assert.ok([null, 'bot', 'web', 'app', 'file'].includes(t.reads), `${name} says what its answer holds`);
     assert.ok([undefined, 'memory', 'group', 'vault', 'company', 'app'].includes(t.turn), name);
     assert.ok([undefined, 'reads', 'acts'].includes(t.look), name);
+    assert.ok(t.marksWeb === undefined || (t.marksWeb === true && t.reads === 'web'), `${name} marks its chat only for what it reads of the web`);
     if (t.look === 'reads') assert.equal(t.changes, undefined, `${name}: a look only reads`);
   }
 });

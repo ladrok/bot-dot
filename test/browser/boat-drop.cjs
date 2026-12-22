@@ -42,7 +42,7 @@ const STREAM = 'https://stream.example/desk';
   try {
     srv = await startServer({ dir, env: { BOT_DOT_BOAT_URL: boat.url } });
     await srv.api('/setup', { method: 'PUT', body: { done: true } });
-    assert.equal((await srv.api('/settings/boat-key', { method: 'PUT', body: { key: 'boat_ownkey1234567890' } })).status, 200);
+    assert.equal((await srv.api('/settings/boat-key', { method: 'PUT', body: { key: 'boat_secretkey12345' } })).status, 200);
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     const errors = [];
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

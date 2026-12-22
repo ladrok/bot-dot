@@ -195,10 +195,11 @@ fun AnnotatedString.Builder.bot(name: String, color: String?, outfit: JsonElemen
 
 fun AnnotatedString.Builder.bot(b: Named) = bot(b.name, b.color, b.outfit)
 
-/** Bots named one after another, with commas. */
-fun AnnotatedString.Builder.bots(all: List<Named>) = all.forEachIndexed { i, b ->
-    if (i > 0) append(", ")
-    bot(b)
+/** A bot as a chat's folded line names it ([ChatWho][dev.botdot.app.data.ChatWho]): with its small mark, the Chief's for the Chief; a job's call has none. */
+fun AnnotatedString.Builder.who(w: dev.botdot.app.data.ChatWho) = when {
+    !w.head -> append(w.name)
+    w.chief -> bot(w.name, CHIEF_COLOR, FigureDef.CHIEF)
+    else -> bot(w.name, w.color, w.outfit)
 }
 
 /** A bot as text names it: its name, and the colour and outfit of its small mark. */

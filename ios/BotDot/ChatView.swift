@@ -26,6 +26,8 @@ struct ChatView: View {
     @Environment(\.settingsBeside) private var beside
     @State private var files: FilesPlace?
     @State private var screen = false
+    /// "Ask the Chief to fix it" under a failed run: a new chat with the Chief, its box filled.
+    @State private var chief: ChiefRoute?
     @State private var said: (text: String?, count: Int) = (nil, 0)
     @State private var atBottom = true
     @State private var sentAt = 0
@@ -68,6 +70,7 @@ struct ChatView: View {
         .navigationDestination(isPresented: $learnedJobs) { JobsView(home: home, botId: botId, figure: figure) }
         .navigationDestination(item: $learnedSkill) { f in BotSettingsView(home: home, botId: botId, figure: figure, focusSkill: f.skill ?? "") }
         .navigationDestination(isPresented: $settings) { BotSettingsView(home: home, botId: botId, figure: figure) }
+        .navigationDestination(item: $chief) { r in ChiefView(home: home, chatId: r.chatId, words: r.words) }
         .navigationDestination(item: $files) { FilesView(api: home.api, at: $0) }
         .navigationDestination(isPresented: $screen) {
             if let bot = model.state?.bot { ScreenView(home: home, botId: botId, name: ComputerScreen.shared.title(bot: bot)) { said = ($0, said.count + 1) } }
@@ -157,7 +160,7 @@ struct ChatView: View {
                     if let s = model.state {
                         let named = namedHere
                         Color.clear.frame(height: 1).onAppear { model.loadOlder() }
-                        ForEach(s.runs.reversed(), id: \.run.id) { r in
+                        ForEach(s.rows, id: \.run.id) { r in
                             RunRow(view: r, isNew: r.run.id == s.newFirst, paths: s.opensFiles && r.run.linkFilePaths, stops: model.state?.boxStops == false, onStop: { model.stopRun(r.run.id) },
                                    color: s.bot?.color, onAnswer: { await model.answer(r.run.id, $0) },
                                    onAnswers: { await model.answerQuestions(r.run.id, $0) },
@@ -170,7 +173,8 @@ struct ChatView: View {
                                        }
                                    },
                                    onPage: { page in opening = DocumentView.shared.ofPage(botId: page.botId.isEmpty ? botId : page.botId, slug: page.slug, title: page.title, from: name) },
-                                   onQuote: { showQuestion($0, scroll) }, details: details[r.run.id] ?? 0, unfolded: unfolded.contains(r.run.id))
+                                   onQuote: { showQuestion($0, scroll) }, details: details[r.run.id] ?? 0, unfolded: unfolded.contains(r.run.id),
+                                   onRetry: { model.retryRun(r.run.id) }, onFix: { chief = ChiefRoute(words: $0) }, onSteps: { details[r.run.id, default: 0] += 1 })
                                 .answerFiles(bot: botId, paths: r.run.linkFilePaths, open: s.opensFiles ? { path in openPath(path) } : nil)
                                 .viewReply(ViewReply(s.viewChat, id: r.run.id, bot: botId) { await model.sendView($0, $1) })
                                 .contextMenu {
@@ -282,10 +286,10 @@ struct ChatView: View {
         }
     }
 
-    /// What the chat's end shows: it changes when something is added there or the newest reply grows.
+    /// What the chat's end shows: it changes when something is added there or the last reply grows.
     private var tail: String {
         guard let s = model.state else { return "" }
-        let r = s.runs.first
+        let r = s.rows.last
         return "\(r?.run.id ?? "")|\(r?.reply?.count ?? 0)|\(r?.draft?.count ?? 0)|\(s.started.count)|\(s.queued.count)|\(s.sent?.text ?? "")"
     }
 }
@@ -363,13 +367,17 @@ struct RunRow: View {
     var details = 0
     /// A quote over an answer was tapped to it: its folded reply opens, as Android's.
     var unfolded = false
+    /// What a failed run offers under why (RunView.fail): Try again, the Chief asked in these words, its steps unfolded.
+    var onRetry: () -> Void = {}
+    var onFix: (String) -> Void = { _ in }
+    var onSteps: () -> Void = {}
     /// "More" opened its folded reply.
     @State private var more = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let mine = Unread.shared.mine(r: view.run)
-            if isNew && !mine { NewLineView(color: color) }
+            if view.further { Divider() } // a further round of the block above (#627)
+            if isNew && view.newAbove { NewLineView(color: color) }
             // What started it: the notes it read, another bot's message or the Chief's task (folded), or the owner's words.
             if let notes = view.notes { NotesFoldView(notes: notes) }
             if let from = view.from { FromFoldView(fold: from) }
@@ -382,7 +390,7 @@ struct RunRow: View {
             if let asked = view.asked { Mine(text: asked, files: view.askedFiles, waiting: false, about: view.about, work: view.run.card?.isWork == true) }
             if let chip = view.chip { Text(chip).font(.caption).foregroundStyle(.secondary) }
             ForEach(view.steered, id: \.id) { SteeredRow(steered: $0) }
-            if isNew && mine { NewLineView(color: color) }
+            if isNew && !view.newAbove { NewLineView(color: color) }
             if let steps = view.steps, !view.working {
                 StepLineView(run: view.run, steps: steps, stops: false, onStop: onStop, details: details)
             }
@@ -397,6 +405,7 @@ struct RunRow: View {
                 theirs
                 if !view.working && !view.footer.isEmpty { Text(view.footer).font(.caption).foregroundStyle(.tertiary) }
             }
+            if let fail = view.fail { FailActionsView(fail: fail, onRetry: onRetry, onFix: onFix, onSteps: onSteps) }
             if view.screenshots && view.run.updateCard == nil { RunScreenshotsView(runId: view.run.id) }
             if !view.choices.isEmpty { Choices(choices: view.choices, yes: Int(view.yes), color: color, canDismiss: view.canDismiss, dismissed: view.dismissed, onAnswer: onAnswer, onDismiss: onDismiss) }
             if !view.questions.isEmpty {
@@ -427,7 +436,7 @@ struct RunRow: View {
         } else if let reply = view.reply, !reply.isEmpty {
             MarkdownView(text: reply, paths: paths)
         } else if let ended = view.ended {
-            Text(ended).foregroundStyle(view.problem ? .red : .secondary)
+            Text(ended).foregroundStyle(view.fail != nil ? Color.primary : view.problem ? .red : .secondary) // with what to do about it under it, plain words
         }
         if !view.working, view.document, let reply = view.reply { OpenAsDocumentButton(text: reply, from: view.run.botName) }
         ReplyFilesView(files: view.files)

@@ -3,21 +3,21 @@ package dev.botdot.app.data
 import kotlinx.serialization.json.JsonElement
 
 /**
- * A bot named in a chat's folded line, as it looks now (its name and colour from the bots the app has, else as the
- * run wrote it). [chief]: the Chief, drawn with its own head and colour. [head]: it has a small head beside its name;
+ * A bot named in a chat's folded line: its name as the run wrote it, as on the web page, its colour and hat as it looks
+ * now (from the bots the app has, else the run's colour). [chief]: the Chief, drawn with its own head and colour. [head]: it has a small head beside its name;
  * a job's call and "a bot" have none.
  */
-class ChatWho(val id: String?, val name: String, val color: String?, val outfit: JsonElement? = null, val chief: Boolean = false, val head: Boolean = true)
+data class ChatWho(val id: String?, val name: String, val color: String?, val outfit: JsonElement? = null, val chief: Boolean = false, val head: Boolean = true)
 
 /** What a run sent one teammate, under its folded reply: "To Coder" and the words. */
-class FoldMessage(val to: ChatWho, val text: String)
+data class FoldMessage(val to: ChatWho, val text: String)
 
 /**
- * One folded line of a bot's chat (Android's FromBotBubble, ExchangeFold): [lead] ("Message from", "Replied to",
+ * One folded line of a bot's chat (FromBotBubble and ExchangeFold draw it on Android): [lead] ("Message from", "Replied to",
  * "Messaged", "Replied") and [who], then [peek], the first words. Open, it shows [text] with its [attachments], or for
  * a reply the [messages] it sent its teammates above the reply.
  */
-class ChatFold(
+data class ChatFold(
     val lead: String,
     val who: List<ChatWho>,
     val peek: String,
@@ -27,19 +27,25 @@ class ChatFold(
 )
 
 /** A message a run read while it worked (ADR 040): the owner's, or a teammate's ([from], folded with its [peek], #1278). */
-class SteeredView(val id: String, val text: String, val attachments: List<Attachment>, val foot: String, val from: ChatWho?, val peek: String)
+data class SteeredView(val id: String, val text: String, val attachments: List<Attachment>, val foot: String, val from: ChatWho?, val peek: String)
 
 /** One note in a folded list of notes: who left it ([who]), [time] ("13:52", "" for none), and whether the wake gate held it ([later], ADR 083). */
-class NoteView(val who: ChatWho, val text: String, val time: String, val later: Boolean)
+data class NoteView(val who: ChatWho, val text: String, val time: String, val later: Boolean)
 
 /** Notes other bots left (Android's NotesFold): "[heading] Web Surfer, Coder", each named once, opening to each note. [later]: one of them waits for the next run. */
-class NotesView(val heading: String, val who: List<ChatWho>, val notes: List<NoteView>, val later: Boolean)
-
-/** A job an empty chat offers to run now (#727). */
-class JobChip(val id: String, val name: String)
+data class NotesView(val heading: String, val who: List<ChatWho>, val notes: List<NoteView>, val later: Boolean)
 
 /**
- * What Android's bot chat (ui/BotChatScreen.kt) decides beside a run's request and reply, for both phones: what folds
+ * What the run drawn last in the chat offers under why it failed (#2548): Try again where botdot takes it ([retry]), the Chief, asked in
+ * the words of [ask] for the owner to send, and Details, where what was said stands ([detail]).
+ */
+data class FailOffer(val retry: Boolean, val ask: String, val detail: String?)
+
+/** A job an empty chat offers to run now (#727). */
+data class JobChip(val id: String, val name: String)
+
+/**
+ * What a bot's chat decides beside a run's request and reply, for both phones: what folds
  * (a message from another bot or the Chief, a reply between bots, a long reply), the notes it read, the messages that
  * steered it, its chip and its footer.
  */
@@ -49,7 +55,7 @@ object ChatParts {
 
     private fun who(id: String?, name: String, color: String?, bots: List<Bot>): ChatWho {
         val now = id?.let { i -> bots.firstOrNull { it.id == i } }
-        return ChatWho(id, now?.name ?: name, now?.color ?: color, now?.outfit)
+        return ChatWho(id, name, now?.color ?: color, now?.outfit)
     }
 
     private fun chief(name: String) = ChatWho(null, name, null, chief = true)
@@ -93,8 +99,17 @@ object ChatParts {
 
     /** The messages that steered [r], in order: "Steered · 13:52" under each, a teammate's folded under its name. */
     fun steered(r: Run, bots: List<Bot>): List<SteeredView> = r.steered.map { s ->
-        val at = chatClock(s.at)
-        SteeredView(s.id, s.text, s.attachments, if (at.isEmpty()) tr("Steered") else tr("Steered") + " · $at", s.fromBot?.let { who(it.id, it.name, it.color, bots) }, peek(s.text))
+        SteeredView(s.id, s.text, s.attachments, steeredFoot(s.at), s.fromBot?.let { who(it.id, it.name, it.color, bots) }, peek(s.text))
+    }
+
+    /** Under a message a run read while it worked: "Steered · 13:52", or "Steered" when botdot does not say when. */
+    fun steeredFoot(at: String?): String = chatClock(at).let { if (it.isEmpty()) tr("Steered") else tr("Steered") + " · $it" }
+
+    /** What [r] offers under why it failed; only an error does, not a run that was stopped. [botName]: its bot, when the run does not name it. */
+    fun failOffer(r: Run, botName: String, features: Collection<String>?): FailOffer? {
+        if (r.status != "error") return null
+        val task = r.prompt.replace(Regex("\\s+"), " ").trim().let { if (it.length > 120) it.take(119) + "…" else it }
+        return FailOffer(offersRetry(r, features), tr("{name} couldn't finish “{task}”. What stopped it, and can you fix it?", "name" to r.botName.ifBlank { botName }, "task" to task), r.error?.ifBlank { null })
     }
 
     /** What started a run when it was not the owner's words: a job, a schedule, a watch that ended, its main assignment. */

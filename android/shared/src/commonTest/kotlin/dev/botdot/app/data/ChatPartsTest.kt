@@ -7,7 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** What Android's bot chat folds and draws beside a run (BotChatScreen.kt), said once for the iPhone (ChatParts). */
+/** What a bot's chat folds and draws beside a run, said once for both phones (ChatParts). */
 class ChatPartsTest {
     private val bots = listOf(
         Bot(id = "b2", name = "Fleet Doctor", color = "#ff0000"),
@@ -23,11 +23,11 @@ class ChatPartsTest {
         assertEquals("", ChatParts.peek(null))
     }
 
-    @Test fun aMessageFromAnotherBotFoldsUnderItsNameAsItIsNow() {
+    @Test fun aMessageFromAnotherBotFoldsUnderTheNameItHadInTheColourItHasNow() {
         val r = run(prompt = "Check the **fleet**") { copy(fromBot = BotRef("b2", "Old name", color = "#000000")) }
         val fold = assertNotNull(ChatParts.from(r, bots, "Chief of Staff"))
         assertEquals("Message from", fold.lead)
-        assertEquals(listOf("Fleet Doctor"), fold.who.map { it.name })
+        assertEquals(listOf("Old name"), fold.who.map { it.name }, "as the web page: renamed since, its message keeps the name it was sent under")
         assertEquals("#ff0000", fold.who.single().color)
         assertEquals("Check the fleet", fold.peek)
         assertEquals("Check the **fleet**", fold.text)
@@ -107,6 +107,25 @@ class ChatPartsTest {
         assertNull(s[0].from)
         assertEquals("Coder", s[1].from?.name)
         assertEquals("Look here", s[1].peek)
+    }
+
+    @Test fun aSteeredMessageSaysWhenWhereItsTimeCanBeRead() {
+        val at = "2026-12-18T09:00:05Z"
+        assertEquals("Steered · ${chatClock(at)}", ChatParts.steeredFoot(at))
+        assertEquals("Steered", ChatParts.steeredFoot(null))
+        assertEquals("Steered", ChatParts.steeredFoot("soon"))
+    }
+
+    @Test fun aFailedRunOffersTheChiefAndTryAgainWhereBotdotTakesIt() {
+        val failed = Api.JSON.decodeFromString(Run.serializer(), """{"id":"r1","botId":"b1","status":"error","prompt":"Copy  my\nphotos","error":"df: /mnt","failure":{"text":"Not connected.","retry":true}}""")
+        val offer = assertNotNull(ChatParts.failOffer(failed, "Ops", listOf(RUN_RETRY)))
+        assertTrue(offer.retry)
+        assertEquals("Ops couldn't finish “Copy my photos”. What stopped it, and can you fix it?", offer.ask)
+        assertEquals("df: /mnt", offer.detail)
+        assertFalse(assertNotNull(ChatParts.failOffer(failed, "Ops", emptyList())).retry)
+        assertTrue("“${"a".repeat(119)}…”" in assertNotNull(ChatParts.failOffer(failed.copy(prompt = "a".repeat(121)), "Ops", null)).ask)
+        assertNull(ChatParts.failOffer(failed.copy(status = "stopped"), "Ops", listOf(RUN_RETRY)))
+        assertNull(ChatParts.failOffer(run(), "Ops", listOf(RUN_RETRY)))
     }
 
     @Test fun aWatchsRunHasItsChip() {

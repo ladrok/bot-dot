@@ -1154,8 +1154,7 @@ internal fun chiefLine(
                 m.botPages.flatMap { (botId, pages) -> Pages.chips(botId, pages, features) },
         about = if (m.role == "user") CardEdit.about(m.card) else null,
         steered = if (m.role != "chief") emptyList() else m.steered.map { st ->
-            val at = st.at?.let { chatClock(it) }.orEmpty()
-            ChiefSteered(st.text, st.attachments, if (at.isEmpty()) tr("Steered") else "${tr("Steered")} · $at")
+            ChiefSteered(st.text, st.attachments, ChatParts.steeredFoot(st.at))
         },
         prepared = MailCard.dataCard(m, features)?.let { p ->
             val data = p.card!!

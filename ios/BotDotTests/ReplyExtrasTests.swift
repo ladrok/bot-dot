@@ -34,4 +34,12 @@ final class ReplyExtrasTests: XCTestCase {
         XCTAssertNotNil(ImageRenderer(content: quote.frame(width: 360)).cgImage)
         XCTAssertEqual(ReconnectStep.ready.button, tr("Reconnect"))
     }
+
+    /// The chat's last run failed: what to do about it draws, with Try again only where botdot takes it.
+    func testAFailedRunsButtonsDraw() {
+        for retry in [true, false] {
+            let actions = FailActionsView(fail: FailOffer(retry: retry, ask: "What stopped it?", detail: "df: /mnt"), onRetry: {}, onFix: { _ in }, onSteps: {})
+            XCTAssertNotNil(ImageRenderer(content: actions.frame(width: 360)).cgImage)
+        }
+    }
 }

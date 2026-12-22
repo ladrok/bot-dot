@@ -68,7 +68,7 @@ class VoiceTest {
             """{"id":"$id","botId":"b","status":"$status","startedAt":"2026-12-08T10:00:00Z","result":"Done."${trigger?.let { ",\"trigger\":\"$it\"" } ?: ""}${job?.let { ",\"jobName\":\"$it\"" } ?: ""}}""")
         val state = BotChatState(
             bot = null, shown = listOf(run("a", "running"), run("b", "success", "manual"), run("c", "success", "schedule"), run("d", "success", job = "Morning mail"), run("e", "error")),
-            views = { emptyList() }, queued = emptyList(), started = emptyList(), loaded = true, running = true, boxStops = false, sent = null, sending = false,
+            views = emptyMap(), queued = emptyList(), started = emptyList(), loaded = true, running = true, boxStops = false, sent = null, sending = false,
             note = null, back = null, files = emptyList(), uploading = false, notice = null, noticeCount = 0,
         )
         val chat = state.voiceChat()

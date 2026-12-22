@@ -1,5 +1,8 @@
 package dev.botdot.app.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -48,6 +51,10 @@ object I18n {
     private var phraseLists: Map<String, List<String>> = emptyMap()
     private var elision: Elision? = null
 
+    private val _changes = MutableStateFlow(0)
+    /** Counts each time the words change, another language or a newer dictionary: what keeps words it made (a chat's views) makes them again. */
+    val changes: StateFlow<Int> = _changes
+
     /** The languages for the Settings picker: code and own name; the app's own language is always among them. */
     val choices: List<Pair<String, String>>
         get() = languages.map { it.code to it.name }.let { l -> if (l.any { it.first == language }) l else l + (language to language) }
@@ -84,6 +91,7 @@ object I18n {
         strings = if (l == "en") emptyMap() else table.orEmpty()
         val rule = if (l == "en") null else Elision.of(elision)
         this.elision = rule
+        _changes.update { it + 1 }
         keep?.write(buildJsonObject {
             put("language", l)
             put("strings", JsonObject(strings))

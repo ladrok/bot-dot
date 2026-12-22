@@ -67,8 +67,6 @@ internal fun seriesColor(i: Int): Color {
     return if (i < 6) base else base.copy(alpha = 0.6f)
 }
 
-private val SERIES_NAMES = listOf(null, "ok", "warn", "bad", "muted", "text")
-
 /** A chart-like component, with its source under it and its Data toggle. */
 @Composable
 internal fun ViewChart(n: ViewNode) {
@@ -99,14 +97,7 @@ internal fun ViewChart(n: ViewNode) {
 private fun ChartBody(n: ViewNode) {
     val p = LocalPaper.current
     when (n.type) {
-        "chart" -> {
-            val labels = n.strings("labels")
-            val series = ViewDraw.series(n).mapIndexed { i, s -> ChartSeries(s.points, s.label, SERIES_NAMES[i % SERIES_NAMES.size]) }
-            val unit = n.text("unit")
-            val style = n.text("style")
-            val bars = if (style == "hbar") ViewDraw.bars(n) else emptyList()
-            KitChart(Block(type = "chart", text = n.text("title"), unit = unit, style = style?.takeIf { it != "line" }, series = series, labels = labels, bars = bars), p.mention, axes = true)
-        }
+        "chart" -> KitChart(ViewDraw.chart(n), p.mention, axes = true)
         "histogram" -> {
             val h = ViewDraw.histogram(n)
             val b = Block(type = "chart", text = n.text("title"), unit = n.text("unit"), style = "bar", series = listOf(ChartSeries(h.counts)), labels = h.labels)

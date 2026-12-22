@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
 const { app, read, cut, esc, element, thread, words, feedStandIns, fitHeight } = require('./web-page');
+const { loadMessageBox, messageForm } = require('./message-box-page');
 
 const css = read('style.css');
 const at = '2026-10-06T09:00:00.000Z';
@@ -18,25 +19,11 @@ const refused = (said, status, more = {}) => Object.assign(new Error(said), { st
 // What the page made, as values of this side (its code runs in a context of its own).
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-// A message box as composerHTML draws it.
-function composer() {
-  const ta = element({}, { scrollHeight: 22 });
-  const btn = element({}, { setAttribute(name, value) { btn[name] = value; } });
-  const note = element({}, { classes: ['hidden'] });
-  const list = element({}, { classes: ['hidden'] });
-  const form = element({ '.send-btn': btn, '.send-note': note, '.attach-list': list, '.attach-btn': element() }, { text: ta, files: element() });
-  return { form, ta, btn, note, list,
-    type(text) { ta.value = text; ta.oninput(); },
-    submit: () => form.onsubmit({ preventDefault() {} }),
-    line: () => (note.classList.contains('hidden') ? null : note.textContent),
-    files: () => Array.from(form._files, (f) => [f.name, f.status]) };
-}
-
 // A bot's chat and the Chief's, with their message boxes: the page's own functions over them. reply(path, opts)
 // is botdot's answer to a request.
 function page({ features = ['message-waits'], reply = async () => ({}) } = {}) {
   const bot = thread(), chief = thread();
-  const boxes = { bot: composer(), chief: composer() };
+  const boxes = { bot: messageForm(), chief: messageForm() };
   const doctor = { id: 'doctor', name: 'Fleet Doctor', color: '#c2473d', queued: [] };
   const state = { features, bots: [doctor], runs: [], chatId: 'c1', chatNew: false, chatStream: null, view: 'bot' };
   const doc = { '#view-bot': { dataset: { bot: 'doctor' } }, '#bot-thread': bot.thread, '#chat-thread': chief.thread, '#view-bot form.composer': boxes.bot.form, '#view-chief form.composer': boxes.chief.form };
@@ -51,7 +38,7 @@ function page({ features = ['message-waits'], reply = async () => ({}) } = {}) {
     chiefTurns: new Map(), chiefQueued: new Map(),
     $: (sel, root) => (root === undefined ? doc[sel] ?? null : of(root) ? of(root).find.$(sel, root) : root.querySelector(sel)),
     $$: (sel, root) => (of(root) ? of(root).find.$$(sel, root) : root.querySelectorAll(sel)),
-    document: { createElement: () => bot.make() },
+    document: { createElement: () => Object.assign(bot.make(), { classList: element().classList, setAttribute() {} }) },
     botById: (id) => state.bots.find((b) => b.id === id), escMentions: (t) => esc(t), mentionSig: () => 'names',
     api: async (path, opts = {}) => { said.calls.push(`${opts.method || 'GET'} ${path}`); if (opts.body) said.bodies.push(opts.body); return reply(path, opts); },
     refresh: async () => { said.refreshed++; }, showChat: async (id) => { said.shown.push(id); }, redrawBotChat: () => { said.redrawn++; },
@@ -65,16 +52,16 @@ function page({ features = ['message-waits'], reply = async () => ({}) } = {}) {
   });
   vm.runInContext(`${cut('const messageKey = ', '// Copy a whole message')}
     ${cut('const fmtSize = ', '// Files a bot attached to its reply')}
-    ${cut('const readyFiles = ', '// "@" suggestions above the message box')}
-    ${cut('function sendNoteText(err)', 'function renderChief() {')}
+    ${cut('// Send stays (docs/api.md', 'function renderChief() {')}
     ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id, at)')}
     ${cut('async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null)', '// A bot\'s running run as it happens')}
     ${cut('const chatParts = ', '// What the page knows about')}
     ${cut('// ---------- a message that waits ----------', '// ---------- a working bot\'s opening line ----------')}
     ${cut('function placeStatusLines() {', '// Stop a run.')}
-    Object.assign(this, { wireComposer, setSendBusy, sendToChief, runBot, placeStatusLines, setQueued, queuedList, queuedIn, takeBack, steerQueued });`, ctx);
-  ctx.wireComposer(boxes.bot.form, (text, files, key) => ctx.runBot('doctor', text, files, key), () => 'bot:doctor');
-  ctx.wireComposer(boxes.chief.form, ctx.sendToChief, () => 'chief');
+    Object.assign(this, { setSendBusy, sendToChief, runBot, placeStatusLines, setQueued, queuedList, queuedIn, takeBack, steerQueued });`, ctx);
+  loadMessageBox(ctx);
+  ctx.MessageBox.wire(boxes.bot.form, 'bot:doctor', ({ text, files, key }) => ctx.runBot('doctor', text, files, key));
+  ctx.MessageBox.wire(boxes.chief.form, 'chief', ({ text, files, key }) => ctx.sendToChief(text, files, key));
   const waiting = (t) => t.thread.children.find((n) => n.className === 'chat-queued') || null;
   return { ctx, state, doctor, bot, chief, boxes, said, waiting };
 }
@@ -318,7 +305,7 @@ test('web: Take back puts the text and the files into the box again, ready to se
   await back.onclick();
   assert.deepEqual(p.said.calls, ['DELETE /bots/doctor/queued/q1']);
   assert.equal(p.boxes.bot.ta.value, `${SECOND}\ntyped meanwhile`, 'in front of what was typed since');
-  assert.deepEqual(p.boxes.bot.files(), [['backup.log', 'ready']]);
+  assert.deepEqual(p.boxes.bot.chips(), [['backup.log', 'ready']]);
   assert.match(p.boxes.bot.list.innerHTML, /backup\.log/, 'drawn in the attachment list');
   assert.equal(p.boxes.bot.line(), null);
   assert.deepEqual(plain(p.doctor.queued).map((q) => q.id), ['q2'], 'gone from the chat at once; the feed\'s list follows');
@@ -358,10 +345,10 @@ test('web: a message taken back after its bot\'s chat was left is kept for that 
   assert.equal(p.boxes.bot.ta.value, '', 'not into another bot\'s box');
   assert.deepEqual(p.said.toasts, []);
   // Back in Fleet Doctor's chat its box is built again, with the message and its file.
-  const again = composer();
-  p.ctx.wireComposer(again.form, async () => {}, () => 'bot:doctor');
+  const again = messageForm();
+  p.ctx.MessageBox.wire(again.form, 'bot:doctor', async () => {});
   assert.equal(again.ta.value, SECOND);
-  assert.deepEqual(again.files(), [['backup.log', 'ready']]);
+  assert.deepEqual(again.chips(), [['backup.log', 'ready']]);
   assert.equal(again.line(), null, 'it is no failed send: no line');
   // The Chief's chats share one box: a message taken back there is in it whichever chat is open.
   const c = page({ reply: async () => ({ text: 'And the weather?', attachments: [] }) });

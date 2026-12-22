@@ -16,7 +16,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.botdot.app.data.Api
-import dev.botdot.app.data.CatchUp
+import dev.botdot.app.data.CatchUpVisit
 import dev.botdot.app.data.BrowserSignIn
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.isTrue
@@ -33,7 +33,6 @@ import dev.botdot.app.feed.Notifier
 import dev.botdot.app.feed.newChats
 import dev.botdot.app.data.queued
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +56,6 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import dev.botdot.app.data.tr
 import okio.Path.Companion.toOkioPath
 
 /** The app's shared pieces: settings, the API for the chosen botdot, the live feed, what it has, notifications. */
@@ -105,38 +103,10 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** The tile Home asked the Board's page to show: that page scrolls to it once and clears this (ADR 283). */
     var boardTile: String? by androidx.compose.runtime.mutableStateOf(null)
 
-    /** True while Bitwarden unlocks. It runs here, not in a screen, so you can keep using the app meanwhile. */
-    val bwUnlocking = MutableStateFlow(false)
-    /** Why the last unlock didn't work, shown on the Bitwarden card until the next try. */
-    val bwUnlockError = MutableStateFlow<String?>(null)
+    /** Bitwarden unlocking and the logins being saved: they run here, not in a screen, so you can keep using the app meanwhile. */
+    val secrets = dev.botdot.app.data.NeedsSecrets { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
 
-    fun unlockBitwarden(api: Api, masterPassword: String) {
-        if (bwUnlocking.value) return
-        bwUnlocking.value = true
-        bwUnlockError.value = null
-        scope.launch {
-            val r = runCatching { api.unlockBitwarden(masterPassword) }
-            val error = r.exceptionOrNull()?.let { dev.botdot.app.data.unlockFailed(it) }
-            bwUnlockError.value = error
-            bwUnlocking.value = false
-            Toast.makeText(this@BotDotApp, error ?: tr("Bitwarden is unlocked"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** Logins being saved (their request ids). Like unlocking, it runs here so you needn't wait for it. */
-    val savingLogins = MutableStateFlow(setOf<String>())
-
-    fun saveLogin(api: Api, requestId: String, body: kotlinx.serialization.json.JsonObject, botName: String) {
-        if (requestId in savingLogins.value) return
-        savingLogins.value += requestId
-        scope.launch {
-            val r = runCatching { api.answerRequest(requestId, body) }
-            val error = r.exceptionOrNull()?.let { dev.botdot.app.data.loginNotSaved(it) }
-            store.needs.refresh()
-            savingLogins.value -= requestId
-            Toast.makeText(this@BotDotApp, error ?: tr("Saved. {botName} will continue.", "botName" to botName), Toast.LENGTH_SHORT).show()
-        }
-    }
+    fun unlockBitwarden(api: Api, masterPassword: String) { scope.launch { secrets.unlock(api, masterPassword) } }
 
     /** The front door's session, kept on the phone (ADR 028): every request to botdot carries it. */
     val session by lazy { Session.onPhone(this) }
@@ -295,8 +265,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow(); inFront(true) }
-            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false; inFront(false) }
+            override fun onStart(owner: LifecycleOwner) { notifier.appInForeground = true; feed.retryNow(); visit.front(true) }
+            override fun onStop(owner: LifecycleOwner) { notifier.appInForeground = false; visit.front(false) }
         })
         scope.launch(Dispatchers.IO) { trimCache() }
         // Back online (Wi-Fi, mobile, Tailscale reconnecting): reconnect right away. On another network than before, the
@@ -311,38 +281,8 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
-    private var front: Job? = null
-    private var settling: Job? = null
-    @Volatile private var settlePending = false
-
-    /**
-     * The catch-up line (CatchUp, ADR 299): when the app was last in front is kept, as it comes to the front and every minute while it is, and as it leaves.
-     * Coming back that turns the line on has the Chief read at once, and a read with no line turns it off for the visit: a card that comes later is no catch-up.
-     * A read that fails settles nothing (CatchUp.settleOnRead): it is tried again with the next minute's tick, until one works.
-     */
-    private fun inFront(on: Boolean) {
-        front?.cancel()
-        front = scope.launch {
-            came(on)
-            while (on) {
-                delay(CatchUp.TICK_MS)
-                came(true) // a gap far longer than a minute is being away too
-            }
-        }
-    }
-
-    private suspend fun came(inFront: Boolean) {
-        val was = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        try { settings.changeCatchUp { if (inFront) CatchUp.came(it, System.currentTimeMillis()) else CatchUp.seen(it, System.currentTimeMillis()) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not kept */ }
-        val now = try { settings.catchUp.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        if (!inFront) return
-        if (was != null && now != null && CatchUp.turnedOn(was, now)) settlePending = true
-        if (now?.on == false) settlePending = false // opened since: nothing is left to settle
-        if (settlePending && settling?.isActive != true) settling = scope.launch {
-            // The read starts after this call: what it says is what botdot holds now. One that fails settles nothing, and is asked again at the next tick.
-            try { if (CatchUp.settleOnRead(store.chief, settings)) settlePending = false } catch (e: CancellationException) { throw e } catch (e: Exception) { /* asked again */ }
-        }
-    }
+    /** The catch-up line's state follows the app as it comes to the front, stays there and leaves (CatchUpVisit, ADR 299). */
+    val visit by lazy { CatchUpVisit(scope, store.chief) { settings } }
 
     /** Files a bot sent, opened here, are kept a while (to open again at once), then go. Pictures have their own
      *  cache with a size limit (below); the folder screenshots were once kept in isn't used any more. */

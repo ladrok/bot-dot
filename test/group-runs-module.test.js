@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { create, isTurn, groupOf, ASK_MAX } = require('../lib/group-runs');
+const waitingLine = require('../lib/waiting-line');
 
 test('it requires none of lib/bots.js, in its file or in what it loads', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'group-runs.js'), 'utf8');
@@ -31,7 +32,7 @@ function made(over = {}) {
   const g = create({
     chat: () => chat, notes: () => ({ promptBlock: () => '' }), groups: { list: () => [], get: () => null }, bots: { get: (id) => (id === bot.id ? bot : null) },
     queues, active, steeredInto: new Map(), runsIndexed: () => index, readMeta: (id) => index.get(id) || null, writeMeta: () => {}, announceFinished: () => {}, workspaces: '/w', indexRun: () => {},
-    enqueue: (botId, item) => { queued.push([botId, item]); return 'queued'; }, pull: () => null, saveQueue: () => { saved.push(1); }, drainQueue: () => {}, hasOwnersPlace: (x) => x.kind === 'owner' || isTurn(x), ownerMax: () => 3,
+    enqueue: (botId, item) => { queued.push([botId, item]); return 'queued'; }, pull: () => null, markWaiting: waitingLine.create({ lines: queues, save: () => { saved.push(1); }, idOf: (x) => x.runId, label: 'test' }).mark, drainQueue: () => {}, hasOwnersPlace: (x) => x.kind === 'owner' || isTurn(x), ownerMax: () => 3,
     tooMany: (b) => Object.assign(new Error(`${b.name} has too much waiting`), { status: 429 }), askBot: () => ({}), didNotStart: () => {}, stopTurn: () => {}, newRunId: () => 'r-new', askedElsewhere: () => false,
     openingLine: () => null, workingLine: () => null, heldWords: () => '', mayMessage: () => [], reach: () => [],
     ...over,

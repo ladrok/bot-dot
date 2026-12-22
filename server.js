@@ -71,6 +71,7 @@ const screenPage = require('./lib/screen-page');
 const { waitingWords } = require('./lib/bot-changes');
 const learningWords = require('./lib/learning'); // what a chip, a memory card and a memory tool's answer say
 const { CHIEF_NOTES } = require('./lib/chief-tools'); // the Chief's own place for notes (ADR 017)
+const { chiefChangeOf } = require('./lib/tool-facts'); // what a change of the Chief's is called on its card, and which need none
 const toolsLib = require('./lib/tools');
 const feed = require('./lib/events');
 // Web Push (issue #87): a browser that turned on "Notifications on this device" is sent what the phone shows, by
@@ -159,31 +160,32 @@ B.onLoginNames((botId) => store().forBot(botId).map((x) => ({ name: x.name, kind
 // the bot's is a card too. A change trial has no card of its own to withdraw.
 const { cardTag } = require('./lib/withdraw-cards');
 B.onWaitingOnCards((bot) => [
-  ...asks.list().filter((a) => a.botId === bot.id).flatMap((a) => (a.kind === 'bot-change' ? waitingWords(a.changes || {}, bot, B.appName)
-    : a.kind === 'permission' ? [`your OK to ${asksLib.PERMISSIONS[a.permission]?.label || a.permission}`]
-    : [asksLib.askText(a, { appName: B.appName })].filter(Boolean).map((line) => `your OK on “${line}”`)).map((line) => `${line} ${cardTag(a.id)}`)),
+  ...asks.list().filter((a) => a.botId === bot.id).flatMap((a) => (asksLib.kindOf(a)?.waiting?.(a, { bot, appName: B.appName })
+    || [asksLib.askText(a, { appName: B.appName })].filter(Boolean).map((line) => `your OK on “${line}”`)).map((line) => `${line} ${cardTag(a.id)}`)),
   ...loginRequests.pending().filter((r) => r.botId === bot.id).map((r) => `${r.kind === 'card' ? `your OK to pay with “${r.name}” on ${r.site}` : `your login for ${r.site}`} ${cardTag(r.id)}`),
   ...changeTrials.list().filter((a) => a.botId === bot.id).flatMap((a) => waitingWords(a.changes || {}, bot, B.appName)),
 ]);
 // The owner's OK for a write in a connected app: the run waits for it, and a late yes starts the bot again (ADR 010).
 // The Chief is a caller too, in the turns the owner started, and a late yes on its card starts its turn (ADR 047).
 const irreversibleStepsLib = require('./lib/irreversible-steps');
+// Whether a run waits for the owner now, at any of the four that make it wait (lib/waiting-runs.js): its `waitingFor: "ok"`.
+const waitsForOwner = (runId) => [connectorApprovals, irreversibleSteps, roomRuns, loginRequests].some((x) => x.waitsFor(runId));
 const connectorApprovals = require('./lib/connector-approvals').create(B.DATA_DIR, {
   onAbandoned: (ask) => require('./lib/routes/company').refuseDispatchRuns(ask),
-  asks, active: B.acceptsTools, bot: B.bots.get, effectScope: B.effectScope, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, bot: B.bots.get, effectScope: B.effectScope, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun, waitsElsewhere: waitsForOwner,
   customMay: (botId, slug) => (botId ? B.customServers.mayUse(botId, slug) : !!B.customServers.find(slug)),
   chiefApps: () => B.connectors.knownApps(), chiefFits: (ask) => chief.lateYesFits(ask.chatId, ask.at), chiefCarryOn: (ask, grant) => chief.doAgain(ask, grant), chiefName: () => chief.named().name,
 });
 // A shared room beyond a talk-only turn (ADR 067): the run its owner's mention starts, each of its tools on a card,
 // and what goes to a room on a card, collected by the front door from the outbox.
-const roomRuns = require('./lib/room-runs').create(B.DATA_DIR, { asks, bot: B.bots.get, mayPost: (bot) => B.bots.roomSettings(bot.id)?.allowRooms === true, runMeta: B.runMeta, going: (id) => !!B.runMeta(id) || !!B.waitingRun(id) });
+const roomRuns = require('./lib/room-runs').create(B.DATA_DIR, { asks, bot: B.bots.get, mayPost: (bot) => B.bots.roomSettings(bot.id)?.allowRooms === true, runMeta: B.runMeta, going: (id) => !!B.runMeta(id) || !!B.waitingRun(id), waitsElsewhere: waitsForOwner });
 B.onRoomsOf((botId) => roomRuns.roomsOf(botId));
 B.onBeforeRoomTool(roomRuns.beforeTool);
 // An irreversible step on a bot's computer waits for the owner's OK on a card; a no is final for its run and the run
 // that carries it on, and a step on a connected app's site goes through that app's card instead (ADR 107).
 const irreversibleSteps = irreversibleStepsLib.create(B.DATA_DIR, {
   onAbandoned: (ask) => require('./lib/routes/company').refuseDispatchRuns(ask),
-  asks, active: B.acceptsTools, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, groupOfRun: B.groupOfRun, waitsElsewhere: waitsForOwner,
   connectedApp: (botId, site) => { const app = irreversibleStepsLib.appOfSite(B.bots.get(botId)?.connectors, site); return app ? B.appName(app) || app : null; },
 });
 // Attention (ADR 175): the cards that wait in Needs you and when the owner last wrote, for what the Chief notices between its looks.
@@ -234,7 +236,7 @@ chief.connectorsWith({
 if (B.connectors.configured()) B.connectors.connections().catch((e) => console.error(`[connectors] ${e.message}`));
 // What the route modules share (lib/routes/shared.js): how an ask, a job and a run are shown, and what follows the
 // owner's answer. Made before anything describes an ask (asks above).
-const shared = require('./lib/routes/shared').create({ asks, connectorApprovals, irreversibleSteps, audit, roomRuns });
+const shared = require('./lib/routes/shared').create({ asks, connectorApprovals, waitsForOwner, audit });
 const { askBrief, changeOf, noOfWaiting, thenOfWaiting, groupOfCard, askedOf, withLine, chiefTurn } = shared;
 // A connected app a bot or the Chief needs that has no working connection: one Connect card, and connecting it
 // carries the work on (ADR 168). Its card names the app as people know it, before Composio was asked.
@@ -545,7 +547,7 @@ loginRequests.onChange(watchSoon);
 // A login added after the run that asked for it gave up waiting: that run's work carries on (ADR 189).
 loginRequests.onLater((r) => { try { B.carryOnAfterLogin(r); } catch (e) { console.error(`[login] ${e.message}`); } });
 // A bot's run that waits for the owner's login or card says so on the feed, as one that waits for an OK (#1095).
-loginRequests.onRunWaits((r, on) => feed.emitRun('run_waits', B.groupOfRun(r.runId), { chat: `bot:${r.botId}`, botId: r.botId, runId: r.runId, ...(on ? { waitingFor: 'ok' } : {}) }));
+loginRequests.onRunWaits(require('./lib/waiting-runs').onFeed({ groupOfRun: B.groupOfRun, elsewhere: waitsForOwner }));
 watchForFeed(); // the starting point, so the first change is noticed
 setInterval(watchForFeed, 30_000).unref();
 // Claude's sign-in, wherever the server learns it: the feed's `claude` event when it changed, whether or not an
@@ -820,7 +822,7 @@ function chiefChatOf(req, by) {
 // it, in a turn the owner started (#694), and reads its calendar and adds, moves and deletes its events (#695);
 // and sets and starts the morning standup (#698), and has a card of its board refreshed, once an hour (#1886); making, deleting, deleting a to-do item or a decision, the check-ins, Approve and Add stay the owner's.
 const CHIEF_ROUTES = [
-  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|vault|dashboard|tools|tools\/find|group-chats)$/],
+  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/watches|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|vault|dashboard|tools|tools\/find|group-chats)$/],
   ['GET', /^(bots|skills|runs|memory\/runs|group-chats)\/[^/]+$/],
   ['GET', /^runs\/[^/]+\/wait$/],
   ['GET', /^bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)$/],
@@ -831,7 +833,7 @@ const CHIEF_ROUTES = [
   ['POST', /^proxies\/[a-f0-9]{8}\/test$/],
   ['PUT', /^proxies\/default$/],
   ['GET', /^(connectors\/catalog|memory\/search|memory\/semantic|vault\/requests\/[^/]+\/wait|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/models-in-use|chief\/checkup)$/],
-  ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
+  ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/watches|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
   ['POST', /^(bots\/[^/]+\/(run|jobs|duplicate|computer\/restart)|bots\/[^/]+\/jobs\/[^/]+\/(run|run-again|call\/setup|notify\/setup|shadow|back-to-ai)|memory\/review\/[^/]+|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/],
   ['POST', /^company\/(teams|todos|decisions|events|cards|card-request)$/],
   // The apps it builds onto the Board (#2226): ask one, answer its questions in words, change one (in a turn the owner started,
@@ -842,7 +844,7 @@ const CHIEF_ROUTES = [
   ['POST', /^company\/teams\/[^/]+\/message$/],
   ['GET', /^company\/teams\/[^/]+\/chat$/],
   ['PUT', /^(company\/(dispatch|plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/chief-name|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
-  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
+  ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|chief\/watches\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
 ];
 require('./lib/project-manager').install(); // a team's answer to the Project Manager reaches its chat (ADR 217)
 const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method && re.test(parts.join('/')));
@@ -850,88 +852,39 @@ const chiefMay = (method, parts) => CHIEF_ROUTES.some(([m, re]) => m === method 
 // ---------- what the Chief changes after it read the web ----------
 // A web page or a search can carry instructions for whoever reads it. Once a Chief chat has read one (chief.js
 // `webRead`), every route of CHIEF_ROUTES that changes something waits for the owner's OK on a card, exactly as it
-// was asked, and is done on their yes (doHeldAction). Reading is free, and so is what is a request to the owner
-// already or is guarded on its own: asking for a skill or a tool (a card), asking for a login (a card), asking for a
-// reset of the account's computer (a card of its own, lib/routes/computers.js), the
-// Chief's notes (they are "outside" after a read and a forget waits, ADR 017), the Chief's own pages (a page from
-// the web is what a page is for, and it changes nothing else, ADR 069), a task for a bot (it starts as a run
-// that read the web, so the bot's own guards hold it, ADR 066), stopping a run, the checkup's
-// proposals (the owner picks them), and the steer hook reading the owner's own messages (ADR 040). A new SSH key
-// (vault/ssh-keys) and a change to one (vault/:id) wait too, but their routes hold them themselves, after their own
-// refusals, so a call they refuse never becomes a card (lib/routes/vault.js).
-// A connected app's actions follow their own grants (ADR 047): a write waits on its own card, and an "Always allow"
-// lets it through also after the web. Removing a lasting grant of the Chief's only takes trust away. A card's GET
-// with its project's logins (company/card-request, #804) only reads, by the key of that card's run alone.
-// The Chief's reminders, setting and cancelling one (ADR 249): a ⏰ message in the owner's own chat, seen where it is.
-const FREE_AFTER_WEB = /^(chief\/reminders(\/[^/]+)?|company\/card-request|app-builds\/run|asks|chief\/pages|bots\/[^/]+\/run|computer\/reset|vault\/[^/]+|chief\/memory|chief\/steer(-stop)?|chief\/connector-actions|chief\/after-web|connectors\/session\/(actions|run|wait|custom-tools|custom-run)|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome)|settings\/standing-orders\/[^/]+)$/;
-// A project's own changes and a group's (ADR 247): its teams, their bots and lead, its own bots, a message to a team,
-// its to-dos, plan, goal, dates and calendar, and making or changing a group, are done at once after the web too.
-// They stay in the account, change no bot's own powers and are seen and undone where they are; a team's turns from
-// such a message start as runs that read the web. A deletion still waits, and so does a board card: its build is a
-// Chief run on a schedule with the project's logins and apps, so it reaches outside.
-// Named one by one, so a project route added later is held until someone decides otherwise.
-const FREE_PROJECT_AFTER_WEB = /^(company\/(teams|todos|decisions|events|plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events)\/[^/]+|company\/teams\/[^/]+\/message|group-chats(\/[^/]+)?)$/;
-const heldAfterWeb = (method, parts) => method !== 'GET' && !FREE_AFTER_WEB.test(parts.join('/'))
-  && !(method !== 'DELETE' && FREE_PROJECT_AFTER_WEB.test(parts.join('/')));
+// was asked, and is done on their yes (doHeldAction). Reading is free, and so are the changes lib/tool-facts.js names as
+// FREE, each with its reason there. A route it does not name, added later, is held until someone decides otherwise.
+const heldAfterWeb = (method, parts) => method !== 'GET' && !chiefChangeOf(method, parts)?.free;
 // A bot's job the owner asked for in a turn their own message started (ADR 075): adding one, or changing one, is
 // not held. Its words may be a page's, so the job keeps the web mark and each of its runs starts as one that read
 // the web (lib/routes/jobs.js). A turn botdot started (a checkup, a look, a carry-on) still holds it.
 const ownersJobAfterWeb = (method, parts, turn) => turn?.startedBy === 'owner' && parts[0] === 'bots' && parts[1] !== chief.PAGES_OF && parts[2] === 'jobs'
   && ((method === 'POST' && parts.length === 3) || (method === 'PUT' && parts.length === 4));
-// What the held request does, as the title of its card: "Make the bot “Leaker”", "Give Scout a task".
+// What the held request does, as the title of its card: "Make the bot “Leaker”", "Change Scout" (lib/tool-facts.js).
 function heldTitle(method, parts, body) {
   const lang = B.settings.get().language; // a card drawn for the owner, made now (ADR 108)
+  const change = chiefChangeOf(method, parts);
+  return change?.title ? change.title(heldWords(change.at, body, lang)) : tr(lang, 'Change something in botdot');
+}
+// The names in a held request, as its title writes them. at: the parts its route names ({ bot, job }).
+function heldWords(at, body, lang) {
   const quoted = (s) => `“${String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)}”`;
-  const bot = parts[0] === 'bots' && parts[1] ? B.bots.get(parts[1]) : null;
-  const botName = bot?.name || tr(lang, 'a bot');
-  const job = bot && parts[2] === 'jobs' && parts[3] ? (bot.jobs || []).find((j) => j.id === parts[3]) : null;
-  const jobName = quoted(job?.name || body?.name || parts[3]);
-  const decoded = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
-  const name = () => quoted(body?.name);
-  const chiefJob = () => quoted(chief.chiefJobs.list().find((j) => j.id === parts[2])?.name || parts[2]);
-  const titles = [
-    [/^bots$/, 'POST', () => tr(lang, 'Make the bot {name}', { name: name() })],
-    [/^bots\/[^/]+$/, 'PUT', () => tr(lang, 'Change {bot}', { bot: botName })],
-    [/^bots\/[^/]+$/, 'DELETE', () => tr(lang, 'Delete {bot}', { bot: botName })],
-    [/^bots\/[^/]+\/files\/[^/]+$/, 'DELETE', () => tr(lang, 'Delete the file {file} of {bot}', { file: quoted(botFiles.nameOf(decoded(parts[3]))), bot: botName })],
-    [/^bots\/[^/]+\/run$/, 'POST', () => tr(lang, 'Give {bot} a task', { bot: botName })],
-    [/^bots\/[^/]+\/duplicate$/, 'POST', () => (body?.name ? tr(lang, 'Make a copy of {bot} called {name}', { bot: botName, name: name() }) : tr(lang, 'Make a copy of {bot}', { bot: botName }))],
-    [/^bots\/[^/]+\/jobs$/, 'POST', () => tr(lang, 'Add the job {job} to {bot}', { job: name(), bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+$/, 'PUT', () => tr(lang, 'Change the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+$/, 'DELETE', () => tr(lang, 'Remove the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/run$/, 'POST', () => tr(lang, 'Run the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/call\/setup$/, null, () => tr(lang, 'Change calls to the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/shadow$/, 'POST', () => tr(lang, 'Try a script beside the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/shadow$/, 'DELETE', () => tr(lang, 'End the script trial of the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/back-to-ai$/, 'POST', () => tr(lang, 'Turn the job {job} of {bot} back to AI', { job: jobName, bot: botName })],
-    [/^bots\/[^/]+\/jobs\/[^/]+\/notify\/setup$/, null, () => tr(lang, 'Change the notify address of the job {job} of {bot}', { job: jobName, bot: botName })],
-    [/^skills$/, 'POST', () => tr(lang, 'Make the skill {name}', { name: name() })],
-    [/^skills\/[^/]+$/, 'PUT', () => tr(lang, 'Change the skill {name}', { name: quoted(decoded(parts[1])) })],
-    [/^group-chats$/, 'POST', () => tr(lang, 'Make the group {name}', { name: name() })],
-    [/^group-chats\/[^/]+$/, 'PUT', () => tr(lang, 'Change the group {name}', { name: quoted(B.groups.get(parts[1])?.name || parts[1]) })],
-    [/^vault\/ssh-keys$/, 'POST', () => tr(lang, 'Make the SSH key {name}', { name: name() })],
-    [/^vault\/[^/]+$/, 'PUT', () => tr(lang, 'Change the SSH key {name}', { name: quoted(bitwarden.list().find((i) => i.id === parts[1])?.name || parts[1]) })],
-    [/^chief\/jobs$/, 'POST', () => tr(lang, 'Give the Chief the job {name}', { name: name() })],
-    [/^chief\/jobs\/[^/]+$/, 'PUT', () => tr(lang, "Change the Chief's job {name}", { name: chiefJob() })],
-    [/^chief\/jobs\/[^/]+$/, 'DELETE', () => tr(lang, "Remove the Chief's job {name}", { name: chiefJob() })],
-    [/^chief\/jobs\/[^/]+\/run$/, 'POST', () => tr(lang, "Run the Chief's job {name} now", { name: chiefJob() })],
-    [/^(bots\/[^/]+\/)?computer\/restart$/, 'POST', () => tr(lang, "Restart the account's computer")],
-    [/^company\/cards\/[^/]+\/refresh$/, 'POST', () => tr(lang, 'Refresh a card of your project')],
-    [/^app-builds$/, 'POST', () => tr(lang, 'Build an app on your Board')],
-    [/^app-builds\/answer$/, 'POST', () => tr(lang, 'Build an app on your Board')],
-    [/^app-builds\/changes$/, 'POST', () => tr(lang, 'Change an app on your Board')],
-    [/^dashboard/, null, () => tr(lang, 'Change your Board')],
-    [/^company/, null, () => tr(lang, 'Change your project')],
-    [/^memory/, null, () => tr(lang, 'Change how memory works')],
-    [/^settings\/quiet-hours$/, null, () => tr(lang, 'Change your quiet hours')],
-    [/^settings\/writing-first$/, null, () => tr(lang, 'Change when the Chief writes first')],
-    [/^settings\/standing-orders$/, null, () => tr(lang, 'Let the Chief do a kind of step by itself')],
-    [/^settings\/checkup$/, null, () => tr(lang, 'Change the checkup')],
-    [/^settings\/chief-name$/, null, () => tr(lang, 'Rename the Chief to {name}', { name: name() })],
-    [/^tools\/[^/]+\/[^/]+$/, 'DELETE', () => tr(lang, 'Remove {tool} from {bot}', { tool: quoted(decoded(parts[2])), bot: B.bots.get(parts[1])?.name || tr(lang, 'a bot') })],
-  ];
-  const found = titles.find(([re, m]) => re.test(parts.join('/')) && (!m || m === method));
-  return found ? found[2]() : tr(lang, 'Change something in botdot');
+  const decoded = (s) => { try { return decodeURIComponent(s); } catch { return String(s); } };
+  const bot = at.bot ? B.bots.get(at.bot) : null;
+  const proxy = at.proxy || String(body?.proxy ?? '').trim();
+  return {
+    lang,
+    named: !!body?.name,
+    name: quoted(body?.name),
+    bot: bot?.name || tr(lang, 'a bot'),
+    job: quoted((bot?.jobs || []).find((j) => j.id === at.job)?.name || body?.name || at.job),
+    chiefJob: quoted(chief.chiefJobs.list().find((j) => j.id === at.chiefJob)?.name || at.chiefJob),
+    file: quoted(botFiles.nameOf(decoded(at.file))),
+    skill: quoted(decoded(at.skill)),
+    tool: quoted(decoded(at.tool)),
+    key: quoted(at.key && bitwarden.list().find((i) => i.id === at.key)?.name || at.key),
+    proxy: proxy && proxy !== 'none' ? quoted(B.proxies.get(proxy)?.name || proxy) : null, // null: no proxy
+  };
 }
 // The request waits on a card in Needs you (an ask of kind "chief-action"), and the Chief is told so: nothing was
 // done. Its answer has `held: true`, which the Chief's tools pass on as it is (mcp-server.js).

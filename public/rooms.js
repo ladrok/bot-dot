@@ -372,7 +372,7 @@ function renderRoomChat(root, r) {
       ${composerHTML('')}`;
     $('[data-rooms-back]', root).onclick = () => setView('rooms');
     $('#room-settings', root).onclick = () => openRoomSettings(r.id);
-    wireComposer($('form.composer', root), (text, files, k) => sendToRoom(r.id, text, k), null, key);
+    MessageBox.wire($('form.composer', root), key, (m) => sendToRoom(r.id, m.text, m.key));
     holdChatEnd($('#room-thread', root));
     if (!rooms.chats.get(r.id)?.loaded) loadRoomChat(r.id);
   }

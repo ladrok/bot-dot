@@ -428,6 +428,8 @@ const dur = (ms) => (ms == null ? '—' : ms < 60000 ? tr('{s}s', { s: Math.roun
 // again with it when its send failed, so that botdot takes a message once whose answer was lost. The page
 // always sends it: a server from before ignores it.
 const messageKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+// One key for every send of what a button sends, for as long as the button is drawn (a starter, the plan's Approve).
+const withKey = (send) => { const key = messageKey(); return () => send(key); };
 
 // Copy a whole message (its Markdown, as written) with the small copy icon under it.
 // The text colour that reads best on a filled colour: near-black or white, whichever contrasts more (WCAG).

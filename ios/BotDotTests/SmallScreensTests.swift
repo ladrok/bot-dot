@@ -15,7 +15,7 @@ final class SmallScreensTests: XCTestCase {
         }
         func form(_ others: [NeedsOtherLogin]) -> NeedsLoginForm {
             NeedsLoginForm(types: [], typeLabel: "", type: "login", username: nil, typed: "", secret: "", multiline: false, master: nil,
-                           save: "", decline: "", busy: false, others: others, usingOther: false)
+                           save: "", decline: "", busy: false, others: others, usingOther: false, lead: "")
         }
         let few = form([other(1), other(2)])
         XCTAssertFalse(few.searches)

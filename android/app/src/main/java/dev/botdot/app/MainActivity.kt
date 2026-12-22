@@ -400,7 +400,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // Beside the list, one chat takes the other's place; the Chief's is the one below them all.
                 // The catch-up line ends when what it points to, or the Chief's chat, is opened (CatchUp, ADR 299).
-                fun opened(what: dev.botdot.app.data.CatchUp.Opened) { scope.launch { runCatching { app.settings.changeCatchUp { dev.botdot.app.data.CatchUp.opened(it, app.store.chief.value.value?.catchUp, what) } } } }
+                fun opened(what: dev.botdot.app.data.CatchUp.Opened) = app.visit.opened(what)
                 // Whatever way a chat is opened (the list, the line, a notification, a link inside a chat) the screen on show is what ends it: not only the list's taps.
                 // Asked again when the line turns on or its key comes, so a screen that is open already when the owner comes back ends it too.
                 val catchOn by app.settings.catchUp.collectAsState(initial = dev.botdot.app.data.CatchUp.Kept())

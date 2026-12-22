@@ -1195,25 +1195,38 @@ fun inkOn(fill: Color): Color {
  * [of]: the reply it stands under. What was typed and not sent is kept ([cardDrafts]) when the card leaves the screen
  * (its chat works, it scrolls away) and is in its boxes when it is back, until it is sent (#1545).
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun Questions(questions: List<String>?, picks: List<List<String>?>? = null, of: String? = null, onSend: suspend (String, String) -> Boolean) {
     if (questions.isNullOrEmpty()) return
-    val p = LocalPaper.current
-    val scope = rememberCoroutineScope()
     var used by remember(questions) { mutableStateOf(false) }
     if (used) return
+    val keys = remember(questions) { CardKey() }
+    Column(Modifier.fillMaxWidth().padding(end = Space.s24).raised(Radius.card).padding(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+        AnswerBoxes(questions, picks, of) { answers ->
+            // Each question with its answer (see lib/choices.js).
+            val all = dev.botdot.app.data.questionsAnswer(questions, answers)
+            onSend(all, keys.of(all)).also { if (it) used = true }
+        }
+    }
+}
+
+/**
+ * The boxes of a card of questions, in the card around them: each of [questions] (none said for an empty one) with its box
+ * and its [picks], and the button that sends them ([send]). [onSend] says whether they went: until then what was typed
+ * stays, kept by the reply it stands under ([of], [cardDrafts]).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun AnswerBoxes(questions: List<String>, picks: List<List<String>?>?, of: String?, send: String = tr("Send"), onSend: suspend (List<String>) -> Boolean) {
+    val p = LocalPaper.current
+    val scope = rememberCoroutineScope()
     val draft = cardDrafts.key(of, questions)
     val answers = remember(draft) { mutableStateListOf(*cardDrafts.of(draft, questions.size).toTypedArray()) }
     fun set(i: Int, text: String) { answers[i] = text; cardDrafts.put(draft, answers) }
-    val keys = remember(questions) { CardKey() }
-    Column(
-        Modifier.fillMaxWidth().padding(end = Space.s24).raised(Radius.card).padding(Space.s16),
-        verticalArrangement = Arrangement.spacedBy(Space.s12),
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
         questions.forEachIndexed { i, q ->
             Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                Text(q, color = p.text, fontSize = Type.s14)
+                if (q.isNotEmpty()) Text(q, color = p.text, fontSize = Type.s14)
                 BasicTextField(
                     value = answers[i],
                     onValueChange = { set(i, it) },
@@ -1235,14 +1248,10 @@ fun Questions(questions: List<String>?, picks: List<List<String>?>? = null, of: 
         }
         val canSend = answers.any { it.isNotBlank() }
         androidx.compose.material3.Button(
-            onClick = {
-                // Each question with its answer (see lib/choices.js).
-                val all = dev.botdot.app.data.questionsAnswer(questions, answers)
-                scope.launch { if (onSend(all, keys.of(all))) { cardDrafts.drop(draft); used = true } }
-            },
+            onClick = { scope.launch { if (onSend(answers.toList())) cardDrafts.drop(draft) } },
             enabled = canSend,
             modifier = Modifier.align(Alignment.End),
-        ) { Text(tr("Send")) }
+        ) { Text(send) }
     }
 }
 

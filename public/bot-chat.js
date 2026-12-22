@@ -469,7 +469,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
   if (drawn.missing && !docked) reachNew(bot.id, back);
   const runs = drawn.runs.reverse();
   if (root.dataset.bot !== bot.id) {
-    if (root.dataset.bot) carry(root, `bot:${root.dataset.bot}`); // to another bot, or into its chat in the dock (#714)
+    if (root.dataset.bot) MessageBox.leave($('form.composer', root)); // to another bot, or into its chat in the dock (#714)
     root.dataset.bot = bot.id;
     delete root.dataset.sig; // not '': a bot with no runs yet has that signature too, and would never show its intro
     root.innerHTML = `
@@ -496,10 +496,8 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
       ${composerHTML(tr('Message {name}', { name: bot.name }))}
       <div class="job-chips"${id('bot-job-chips')}></div>`;
     const form = $('form.composer', root);
-    wireComposer(form, (text, files, key, card) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, card),
-      () => `bot:${bot.id}`, bot.id, () => globalThis.BoardEdit?.cardFor('bot', bot.id));
+    MessageBox.wire(form, `bot:${bot.id}`, ({ text, files, key, card }) => runBotAbout(bot.id, text, files, key, replyingTo.get(bot.id)?.runId, null, card));
     $('.ref-list', form).insertAdjacentHTML('afterbegin', '<div class="ref-row reply-chip hidden"></div>');
-    putCarried(form, `bot:${bot.id}`);
     if (typeof Voice === 'object') Voice.attach(form, bot); // the voice button, with a key saved (voice.js, ADR 328)
     drawReplyChip(bot.id);
     const settings = docked ? docked.settings : () => setPanel('toggle');
@@ -550,7 +548,7 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
     $$('[data-run-notes]', thread).forEach((el) => (el.onclick = () => runNotes(el.dataset.runNotes, el)));
     $$('[data-stop-watch]', thread).forEach((el) => (el.onclick = () => stopWatch(el.dataset.bot, el.dataset.stopWatch, el)));
     // An answer names the reply it answers: with two questions open, it ends that one alone (#1380).
-    wireChoices(thread, (t, key, of) => sendFrom($('form.composer', root), () => runBot(bot.id, t, [], key, null, of)));
+    wireChoices(thread, (t, key, of) => MessageBox.sendFrom($('form.composer', root), () => runBot(bot.id, t, [], key, null, of)));
     $$('[data-screen-open]', thread).forEach((el) => (el.onclick = () => openScreen(el.dataset.screenOpen)));
     // What it learned: a job opens its jobs, a change to its task, rules or skills its settings. A note opens nothing.
     $$('[data-learned]', thread).forEach((el) => (el.onclick = () => openLearned(el, bot.id)));
@@ -588,24 +586,6 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
   globalThis.drawBotPlan?.(bot, runs, root);
   placeStatusLines();
 }
-// What was typed and not sent in a chat whose box is built again for another chat (#1068): another bot or group in
-// the same view, or its place changed between the open view and the dock (#714). Kept by chat, 'bot:<id>' or
-// 'group:<id>', and put back once when that chat's box is built again, behind a failed message given back.
-const carried = new Map();
-function carry(root, chat) {
-  const draft = $('form.composer', root)?._draft?.() || { text: $('textarea', root)?.value };
-  if (draft.text?.trim() || draft.refs?.length || draft.files?.length || draft.note) carried.set(chat, draft);
-}
-function putCarried(form, chat) {
-  if (!carried.has(chat)) return;
-  const draft = carried.get(chat);
-  carried.delete(chat);
-  if (form._restore) form._restore(draft);
-  else {
-    form.text.value = withFailed(form.text.value, draft.text);
-    form.text.dispatchEvent(new Event('input'));
-  }
-}
 // The chat of a bot drawn on the page: the open view's.
 const botChats = (botId) => [$('#view-bot')].filter((el) => el?.dataset.bot === botId);
 // A bot's chat drawn again: the open view's when it shows the bot.
@@ -613,7 +593,7 @@ function redrawBotChat(botId) {
   if (state.view === 'bot' && state.botId === botId) renderBotChat();
 }
 
-// Rejects when the task did not go, with nothing added to the chat (wireComposer, sendFrom). key: as sendToChief's.
+// Rejects when the task did not go, with nothing added to the chat (message-box.js). key: as sendToChief's.
 // From Send until botdot answers the task stands in the chat as the page's own bubble (sentAtOnce), with "Working"
 // under it. The answer is drawn at once, from the answer itself (tookRun): the lists are read again after it, not
 // before. A task botdot had already (again) answers the run it has, which the chat holds once.

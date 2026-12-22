@@ -136,6 +136,21 @@ test("each tool of a room run waits for the owner's answer on a card of its own:
   assert.ok(asksLib.roomTooLong(long));
 });
 
+test('a room run that waits on a tool\'s card says so, as any run that waits for the OK (ADR 371)', async () => {
+  const runs = { run1: { id: 'run1', botId: 'b1', room: { id: 'r1', name: 'Garden club' } } };
+  const { r, asks } = setUp({ runs });
+  const seen = [];
+  const off = require('../lib/events').subscribe((ev) => { if (ev.type === 'run_waits') seen.push(ev.data); });
+  try {
+    assert.equal(r.waitsFor('run1'), false);
+    await r.tool({ botId: 'b1', runId: 'run1' }, { tool: 'Bash', input: { command: 'ls' } }, 20);
+    assert.equal(r.waitsFor('run1'), true);
+    r.toolAnswered(asks.list()[0], true);
+    assert.equal(r.waitsFor('run1'), false);
+    assert.deepEqual(seen, [{ chat: 'bot:b1', botId: 'b1', runId: 'run1', waitingFor: 'ok' }, { chat: 'bot:b1', botId: 'b1', runId: 'run1' }]);
+  } finally { off(); }
+});
+
 test('the hook lets a tool through only on a yes, and blocks it whenever botdot cannot be asked', async () => {
   const dir = tmp();
   const run = (conf, answers) => new Promise((resolve) => {

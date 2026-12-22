@@ -108,6 +108,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
     val runs = vm.runs
     // Its newest reply, for the button to it (ToLatestButton): the run, and how far it got.
     val namedHere = remember(runs) { newestNames(runs.sortedBy { it.startedAt }.map { it.id to it.cards.takeIf { _ -> it.status == "success" } }) }
+    val needs = rememberNeeds(app, botId, namedHere)
     val newestRun = remember(runs) { ChatOrder.rounds(runs).lastOrNull()?.lastOrNull()?.let { "${it.id}:${it.status}" } }
     val waiting = vm.waiting
     val loaded = vm.loaded
@@ -285,7 +286,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
         ) { pad ->
             if (empty) EmptyChat(pad, bot?.name.orEmpty(), EmptyChatJobs.botJobs(bot?.jobs.orEmpty()), onJob = { runJob(it) },
                 figure = { BotFigure(bot?.color, bot?.state ?: "idle", size = 56, outfit = bot?.outfit) },
-                top = { ChatNeeds(app, botId) }) { box() }
+                top = { ChatNeeds(needs) }) { box() }
             else Box(Modifier.fillMaxSize()) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -314,7 +315,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                             vm.started.forEach { q -> androidx.compose.runtime.key(q.id) { SentBubble(SentMessage(q.id, q.text, q.attachments, card = q.card, replyTo = q.replyTo), above = false) } } // its turn came: until its run is here
                             WaitingMessages(vm.queued, bot?.name ?: "it", onSteer = if (canSteer(features)) ({ vm.steer(it) }) else null) { vm.takeBack(it) }
                             if (sent != null && running != null) SentBubble(sent, above = false, sentArrives)
-                            ChatNeeds(app, botId, except = namedHere.values.flatten().toSet()) // what stands under a reply, not again here
+                            ChatNeeds(needs)
                         }
                     }
                     if (vm.watches.isNotEmpty()) item(key = "watches") { WatchChips(vm.watches) { vm.stopWatch(it) } }
@@ -352,7 +353,7 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                                     val asksHere = (r.id in askedIn || (r.id == lastReply && !r.asks)) && r.status == "success"
                                     TheirSide(r, open = r.id in opened, asksOpen = asksHere, features = features, timed = steps, draft = vm.drafts[r.id], plan = r.plan?.takeIf { r.id != planView?.id },
                                         learned = dev.botdot.app.data.LearnedChips.of(r, features).map { x -> x.text to when (val to = dev.botdot.app.data.LearnedChips.open(x)) { dev.botdot.app.data.LearnedChips.Open.Jobs -> onJobs; is dev.botdot.app.data.LearnedChips.Open.Settings -> ({ onLearned(to.skill) }); null -> null } })
-                                    if (r.status == "success") NamedCards(app, botId, namedHere[r.id]) // the cards it names, to answer here (ADR 252)
+                                    if (r.status == "success") NamedCards(needs, namedHere[r.id]) // the cards it names, to answer here (ADR 252)
                                     // Under the reply that is last in the chat, and under the run its open question is from when newer
                                     // runs another bot or the Chief started came after it: what asks the owner can be answered where it stands.
                                     // A reply that asked keeps them only while it is the open question: answered in a group, they go (ADR 211).

@@ -5,7 +5,6 @@ import dev.botdot.app.data.Group
 import dev.botdot.app.data.GroupMessage
 import dev.botdot.app.data.Groups
 import dev.botdot.app.data.Run
-import dev.botdot.app.data.TurnLine
 import dev.botdot.app.data.TurnLines
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
@@ -37,12 +36,6 @@ internal fun groupReplyTook(r: Run, stepLine: Boolean): String = dev.botdot.app.
 /** Under a member's reply: when it ended, and how long the turn took: the shared [dev.botdot.app.data.GroupChat.replyFooter]. */
 internal fun groupReplyFooter(r: Run, stepLine: Boolean): String = dev.botdot.app.data.GroupChat.replyFooter(r, stepLine)
 
-/** The line under a group's name in the list ([dev.botdot.app.data.GroupLine], shared with the iPhone). */
-internal typealias GroupLine = dev.botdot.app.data.GroupLine
-
-/** What a group's row says ([dev.botdot.app.data.GroupLines.of]). [lines]: what the turns at work said. */
-internal fun groupLine(g: Group, bots: List<Bot>, lines: Map<String, TurnLine>): GroupLine = dev.botdot.app.data.GroupLines.of(g, bots, lines)
-
 /** What the search box finds a group by: its name, its category and its members' names. */
 internal fun groupSearchText(g: Group, bots: List<Bot>): String = dev.botdot.app.data.HomeSearch.groupText(g, bots)
 
@@ -67,7 +60,3 @@ internal fun canMakeGroup(features: Collection<String>?, otherBots: Int): Boolea
 
 /** Under the picker that adds bots to a group of [members] bots called [name]. */
 internal fun addHint(n: Int, members: Int, name: String): String = if (n > 0) trn(members + n, "{n} bot in {name}.", "{n} bots in {name}.", "name" to name) else tr("A group has two to six bots.")
-
-/** A card's bot as Needs you names it when the card was asked in a group: "Coder in Dev". */
-internal fun Named.inGroup(group: String?): Named = if (group.isNullOrBlank()) this else copy(name = dev.botdot.app.data.nameInGroup(name, group))
-

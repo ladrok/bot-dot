@@ -1,33 +1,26 @@
-// "/" in a bot's chat on the web page (#237): the message box's list, as the page's own wireMentions draws it (cut out
-// of public/chief.js and run against stand-in elements, with public/mentions.js and file-mentions.js as the page loads them). The rules
+// "/" in a bot's chat on the web page (#237): the message box's list, as the page's own message box draws it
+// (public/message-box.js, with public/mentions.js and file-mentions.js as the page loads them). The rules
 // themselves are the table's (test/fixtures/mentions.json, test/mentions-web.test.js).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
 const vm = require('vm');
-const { cut, element, finders } = require('./web-page');
+const { loadMessageBox, messageForm, listElement } = require('./message-box-page');
 const table = require('./fixtures/mentions.json');
 
 function box(features) {
-  const list = element();
-  const ta = element({}, { selectionStart: 0, selectionEnd: 0, setSelectionRange(a, b) { ta.selectionStart = a; ta.selectionEnd = b; } });
-  const wrap = element({}, { append: () => {} });
-  const form = element({ '.composer-wrap': wrap }, { text: ta });
-  const ctx = vm.createContext({
-    ...finders(), String, Math, Date, setTimeout, clearTimeout,
-    document: { createElement: () => Object.assign(list, { setAttribute() {} }) },
+  const list = listElement();
+  const b = messageForm({ ta: { selectionStart: 0, selectionEnd: 0, setSelectionRange(from, to) { b.ta.selectionStart = from; b.ta.selectionEnd = to; } } });
+  const ctx = loadMessageBox(vm.createContext({
+    document: { createElement: () => list, activeElement: b.ta },
     state: { features },
-    esc: (s) => String(s).replace(/</g, '&lt;'),
-    botLabel: (b) => b.name,
-  });
-  for (const f of ['mentions.js', 'file-mentions.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), ctx);
-  vm.runInContext(`const mentionCtx = (chat) => ({ chat, ...${JSON.stringify(table.worlds.team)} });
-    ${cut('function wireMentions(form, chat, grow)', '// onSend(text, attachments, key) sends')}
-    this.wireMentions = wireMentions;`, ctx);
-  const keys = ctx.wireMentions(form, 'fleet', () => {});
+    botLabel: (bot) => bot.name,
+    mentionCtx: (chat) => ({ chat, ...table.worlds.team }),
+  }));
+  ctx.MessageBox.wire(b.form, 'bot:fleet', async () => {});
+  const { ta } = b;
   const type = (text) => { ta.value = text; ta.selectionStart = ta.selectionEnd = text.length; ta.listeners.input.forEach((f) => f()); };
-  const press = (key) => keys.key({ key, shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  // Whether the list took the key: the box prevents what the key would do.
+  const press = (key) => { let took = false; ta.onkeydown({ key, shiftKey: false, preventDefault() { took = true; }, stopPropagation() {} }); return took; };
   const shown = () => (list.classList.contains('hidden') ? [] : [...list.innerHTML.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]));
   return { ta, type, press, shown };
 }

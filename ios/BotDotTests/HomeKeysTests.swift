@@ -28,6 +28,7 @@ final class HomeKeysTests: XCTestCase {
         let only = state(waitingOnly: true)
         XCTAssertEqual(only.sections.flatMap { $0.keys.map(\.id) }, ["p", "u", "a"], "Quin works and waits for nothing; Pinned stays whole")
         XCTAssertFalse(only.nothingWaits)
+        XCTAssertEqual(only.sections(open: "q").flatMap { $0.keys.map(\.id) }, ["p", "u", "a", "q"], "the iPad's list keeps the row of the chat that is open")
     }
 
     func testAKeyThatAsksOpensItsQuestion() {

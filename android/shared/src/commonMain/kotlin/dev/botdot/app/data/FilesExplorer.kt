@@ -19,15 +19,18 @@ object FilesExplorer {
     const val FEATURE = "files-explorer"
     /** #604: search by name across its places. */
     const val SEARCH = "workspace-search"
+    /** #1747: a bot on the Boat PC has its folder there in Files; an older server answers that it has no computer. */
+    const val BOAT_FILES = "boat-files"
+    const val BOAT = "boat"
     /** The place of what is kept in mind: files in uploads/ on botdot, listed from its Files. */
     const val KEPT = "kept"
 
     fun shows(features: Collection<String>?): Boolean = features != null && FEATURE in features
     fun searches(features: Collection<String>?): Boolean = features != null && SEARCH in features
 
-    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. A bot on the owner's own PC ("own", ADR 334) has its folder there. */
+    /** Every place of the bot, in the order the place sheet lists them; the Chief has its folder on botdot alone. A bot on the owner's own PC ("own", ADR 334) has its folder there, and one on the Boat PC ([BOAT], [computerOf]) has its own there and no project's. */
     fun places(botId: String, computer: String, projects: List<Project>): List<String> =
-        listOf(WorkspaceFiles.SERVER) + if (computer == "linux" || computer == "own") listOf(WorkspaceFiles.COMPUTER) + Projects.of(botId, projects).map { WorkspaceFiles.projectRoot(it.name) } else emptyList()
+        listOf(WorkspaceFiles.SERVER) + if (computer == BOAT) listOf(WorkspaceFiles.COMPUTER) else if (computer == "linux" || computer == "own") listOf(WorkspaceFiles.COMPUTER) + Projects.of(botId, projects).map { WorkspaceFiles.projectRoot(it.name) } else emptyList()
 
     fun placeName(root: String): String = when (root) {
         WorkspaceFiles.SERVER -> tr("On botdot")
@@ -199,10 +202,11 @@ object FilesExplorer {
     fun opensFor(ownerId: String, features: Collection<String>?): Boolean =
         shows(features) && (ownerId != UploadedFiles.CHIEF || UploadedFiles.chiefShows(features))
 
-    /** The computer whose places Files lists: none for the Chief, a project's folder is on the computer, else the bot's. */
-    fun computerOf(ownerId: String, bot: Bot?): String = when {
+    /** The computer whose places Files lists: none for the Chief, a project's folder is on the computer, else the bot's (the Boat PC only from a server with [BOAT_FILES]). */
+    fun computerOf(ownerId: String, bot: Bot?, features: Collection<String>?): String = when {
         ownerId == UploadedFiles.CHIEF -> "none"
         UploadedFiles.folderOf(ownerId) != null -> "linux"
+        bot?.computer == BOAT && (features == null || BOAT_FILES !in features) -> "none"
         else -> bot?.computer ?: "none"
     }
 

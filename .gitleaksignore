@@ -8,3 +8,6 @@
 93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/fixtures/push-seals.json:generic-api-key:145
 93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/notification-answers.test.js:generic-api-key:16
 93e6db9f4a5fe95dcbf697f7e825c023443b76c5:test/notification-answers.test.js:generic-api-key:41
+
+# This of the first commit of #1747: the made-up boat.dev key of a browser test, for a local stand-in (since changed to one .gitleaks.toml knows), no secret.
+7e928ea335fdb130f741d85f71b81cd15e6deb24:test/browser/boat-drop.cjs:generic-api-key:45

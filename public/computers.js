@@ -61,7 +61,7 @@ function openBoatComputer(bot) {
   const m = openModal(`
     <div class="modal-head"><h2>${tr("{name}'s computer", { name: botLabel(bot) })}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
     <div class="modal-body">
-      <div class="screen-frame wide-screen" id="screen-frame"><div class="screen-off">${tr('Starting…')}</div></div>
+      <div class="screen-frame wide-screen" id="screen-frame"><div class="screen-view" id="screen-view"><div class="screen-off">${tr('Starting…')}</div></div><div class="screen-drop" id="screen-drop" hidden><p></p></div><div class="screen-drop-note" id="screen-drop-note" role="status" hidden></div></div>
       <div class="screen-bar">
         <span class="muted" id="boat-state" style="font-size:12.5px"></span>
         <span style="flex:1"></span>
@@ -75,6 +75,23 @@ function openBoatComputer(bot) {
   window.addEventListener('resize', fit);
   const line = () => api(`/bots/${bot.id}/computer`).then((d) => { $('#boat-state', m).textContent = d.text || ''; }, () => {});
   let shown = false, timer = null, open = true;
+  // A file dropped while boat.dev's own stream is shown (#1747): that frame is another site's, which keeps what is dropped
+  // on it, so this dialog catches the drag before it gets there and sends the file as botdot's viewer does (its own
+  // module, with the words the server gives). The words stay beside a stream that goes away meanwhile.
+  let drops = null;
+  const takeDrops = async (config) => {
+    drops?.abort();
+    if (!config) return;
+    const mine = drops = new AbortController();
+    try {
+      const { setupDrop } = await import(`/computer/${encodeURIComponent(bot.id)}/viewer/drop.js`);
+      if (!mine.signal.aborted) setupDrop({ allowed: () => control, config, overlay: $('#screen-drop', m), note: $('#screen-drop-note', m), area: m, signal: mine.signal });
+    } catch (e) { console.warn(`A drop onto the screen isn't taken: ${e.message}`); }
+  };
+  // The shield is off the stream only with control and while this window is the active one. A file is dragged from another
+  // window, which may lie right over the stream: without the shield that drag would go to boat.dev's page, unseen here.
+  const guard = () => $('#screen-shield', m)?.classList.toggle('hidden', control && document.hasFocus());
+  const guarding = vnc ? null : setInterval(guard, 250); // no event says that a window with the focus in another site's frame lost it
   const shield = () => {
     $('#screen-control', m).textContent = control ? `👁 ${tr('Just watch')}` : `🖱 ${tr('Take control')}`;
     $('#screen-done', m).classList.toggle('hidden', !control || !state.features.includes('screen-done'));
@@ -84,7 +101,7 @@ function openBoatComputer(bot) {
       screenControl($('#screen-frame iframe', m), bot.id, control);
       return;
     }
-    $('#screen-shield', m)?.classList.toggle('hidden', control);
+    guard();
     $('#screen-frame iframe', m)?.setAttribute('tabindex', control ? '0' : '-1'); // no keys reach it by Tab either
   };
   const ask = async () => {
@@ -92,7 +109,7 @@ function openBoatComputer(bot) {
     let d;
     try { d = await api(`/bots/${bot.id}/computer/desktop`, { method: 'POST', ...(vnc ? { body: { via: 'vnc' } } : {}) }); } catch (e) {
       shown = false;
-      $('#screen-frame', m).innerHTML = `<div class="screen-off"><div class="big">🖥</div>${esc(e.message)}</div>`;
+      $('#screen-view', m).innerHTML = `<div class="screen-off"><div class="big">🖥</div>${esc(e.message)}</div>`;
       $('#screen-control', m).disabled = true;
       $('#screen-full', m).classList.add('hidden');
       timer = setTimeout(ask, BOAT_ASK_MS);
@@ -102,7 +119,7 @@ function openBoatComputer(bot) {
     if (d.state !== 'running') {
       // Started again, or its desktop still readying: a new address once it runs, never the old one.
       shown = false;
-      $('#screen-frame', m).innerHTML = `<div class="screen-off">${tr('Starting…')}</div>`;
+      $('#screen-view', m).innerHTML = `<div class="screen-off">${tr('Starting…')}</div>`;
       $('#screen-control', m).disabled = true;
       $('#screen-full', m).classList.add('hidden');
       timer = setTimeout(ask, 3000);
@@ -113,11 +130,12 @@ function openBoatComputer(bot) {
     $('#screen-control', m).disabled = false;
     if (!shown && vnc) {
       shown = true;
-      $('#screen-frame', m).innerHTML = `<iframe src="${screenUrl(bot.id, control)}" title="${esc(tr('Live screen'))}"></iframe>`;
+      $('#screen-view', m).innerHTML = `<iframe src="${screenUrl(bot.id, control)}" title="${esc(tr('Live screen'))}"></iframe>`;
       line();
     } else if (!shown) {
       shown = true;
-      $('#screen-frame', m).innerHTML = `<iframe src="${esc(boatFrameUrl(d.url))}" title="${esc(tr('Live screen'))}" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe><div class="screen-shield" id="screen-shield"></div>`;
+      $('#screen-view', m).innerHTML = `<iframe src="${esc(boatFrameUrl(d.url))}" title="${esc(tr('Live screen'))}" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe><div class="screen-shield" id="screen-shield"></div>`;
+      takeDrops(d.drop);
       shield();
       line();
     }
@@ -127,6 +145,8 @@ function openBoatComputer(bot) {
   screenDone(m, bot);
   m.addEventListener('close', () => {
     open = false;
+    drops?.abort();
+    clearInterval(guarding);
     clearTimeout(timer);
     m.classList.remove('wide', 'screen');
     m.style.removeProperty('--screen-w');

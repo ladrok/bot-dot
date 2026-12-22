@@ -1155,7 +1155,14 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 /* A boat.dev machine's desktop (#564): 1920x1080, and a shield over it that keeps clicks and keys off it until Take control. */
 .screen-frame.wide-screen { aspect-ratio: 16 / 9; position: relative; }
 .screen-frame.wide-screen iframe { position: absolute; inset: 0; }
+.screen-view { display: contents; }
 .screen-shield { position: absolute; inset: 0; cursor: default; }
+/* A file dragged over it (#1747), as in botdot's own viewer (screen/viewer/drop.css): where it goes, then a note of where it went. */
+.screen-drop, .screen-drop-note { position: absolute; z-index: 2; background: var(--raise); color: var(--text); text-align: center; border-radius: var(--r-14); }
+.screen-drop { inset: var(--sp-8); display: grid; place-items: center; padding: var(--sp-16); border: 2px dashed var(--muted); }
+.screen-drop p { margin: 0; font-weight: 600; }
+.screen-drop-note { left: 50%; bottom: var(--sp-16); transform: translateX(-50%); width: max-content; max-width: min(90%, 520px); padding: var(--sp-8) var(--sp-12); font-size: var(--fs-14); line-height: 1.5; white-space: pre-line; pointer-events: none; }
+.screen-drop[hidden], .screen-drop-note[hidden] { display: none; }
 .screen-off { text-align: center; color: #9a9994; padding: var(--sp-24); }
 .screen-off .big { font-size: var(--fs-32); }
 .screen-off .btn { margin-top: var(--sp-12); }

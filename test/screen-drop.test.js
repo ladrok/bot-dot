@@ -1,7 +1,7 @@
 // A file dropped onto the screen viewer goes to the bot's folder on its computer (#1736, ADR 279): the page botdot
 // serves carries what the viewer needs for it (the bot, the words in the account's language, the size and number the
-// route takes, whether the bot's computer is on boat.dev), and the route it uploads by is the Files page's own, with
-// its size limit. The drop itself is checked in a browser: test/browser/screen-drop.cjs.
+// route takes), and the route it uploads by is the Files page's own, with its size limit. The drop itself is checked in a
+// browser: test/browser/screen-drop.cjs. A Boat PC's files: boat-files.test.js.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -58,7 +58,6 @@ test("the viewer's page carries what a drop needs: the bot, the route's limits a
   assert.doesNotMatch(en, /\{drop\}/, 'the mark is filled');
   const drop = attr(en);
   assert.equal(drop.bot, ann.id);
-  assert.equal(drop.boat, false);
   assert.equal(drop.maxBytes, uploads.MAX_BYTES);
   assert.equal(drop.maxFiles, uploads.MAX_FILES);
   assert.equal(drop.words.hint, "Drop the file to put it in the bot's folder");
@@ -79,13 +78,9 @@ test("the viewer's page carries what a drop needs: the bot, the route's limits a
   }
 });
 
-test("a bot whose computer is on boat.dev is told so in the page: its files have no upload route there yet", () => {
-  const html = '<div data-drop="{drop}">{lang}</div>';
-  const boat = attr(screenPage.page(html, 'en', 'bot-b', { boat: true }));
-  assert.equal(boat.boat, true);
-  assert.equal(boat.bot, 'bot-b');
-  assert.equal(attr(screenPage.page(html, 'en', 'bot-b')).boat, false);
-  assert.match(boat.words.boat, /Boat PC/);
+test('a bot on a Boat PC gets the same page: its files have the same route', () => {
+  const drop = attr(screenPage.page('<div data-drop="{drop}">{lang}</div>', 'en', 'bot-b'));
+  assert.deepEqual(drop, screenDrop.config('en', 'bot-b'));
 });
 
 test("the viewer uploads by the Files page's route: into the bot's own folder on the computer, never over a file, up to the limit", async () => {

@@ -157,7 +157,7 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
     // A project's folder (#703), opened from its settings: its one place, nothing kept in mind, no search.
     val folder = UploadedFiles.folderOf(ownerId)
     val name = if (chief) chiefName else folder ?: bot?.name.orEmpty()
-    val computer = FilesExplorer.computerOf(ownerId, bot)
+    val computer = FilesExplorer.computerOf(ownerId, bot, features)
     val viewer = DocumentView.shows(features)
     val withProjects = FilesExplorer.makesProjects(ownerId, computer, features)
     val searches = FilesExplorer.searchesFor(ownerId, features)

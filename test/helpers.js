@@ -45,7 +45,19 @@ const freePort = () => new Promise((resolve, reject) => {
 // ends: left behind, they filled the disk run after run. One a killed process left is swept by npm test (run.js).
 const { SCRATCH_PREFIX } = require('./run');
 const scratchDirs = new Set();
+// The servers startServer started that still run, and what lets this process end while one does. A test whose cleanup failed
+// never stops its server, and that server would keep its test file, and so the whole suite, from ending (#2562). So once a
+// file's tests are over (this hook comes before the file's own `after` hooks) none of them holds the process any more: the
+// file's hooks stop theirs as ever, and one that still runs as the process ends is killed and fails the file.
+const running = new Map(); // child -> { broker, letGo }
+const inTestFile = /\.test\.js$/.test(require.main?.filename || '');
+if (inTestFile) require('node:test').after(() => { for (const { letGo } of running.values()) letGo(); });
 process.on('exit', () => {
+  for (const [child, { broker }] of running) child.kill(broker ? 'SIGTERM' : 'SIGKILL'); // the broker ends its own server on SIGTERM
+  if (inTestFile && running.size) {
+    console.error(`${path.basename(require.main.filename)} left ${running.size} botdot server(s) running: killed. Each test stops the servers it starts.`);
+    process.exitCode ||= 1;
+  }
   for (const d of scratchDirs) {
     try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* a broker's files of another user, removable only as root */ }
   }
@@ -139,11 +151,14 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   child.stdout.on('data', (c) => log.push(String(c)));
   child.stderr.on('data', (c) => log.push(String(c)));
   const exited = new Promise((r) => child.on('exit', r));
+  let door;
+  running.set(child, { broker, letGo() { for (const x of [child, child.stdout, child.stderr]) x.unref(); door?.letGo(); } });
+  exited.then(() => running.delete(child));
   const closed = new Promise((r) => child.once('close', r));
   // The tests reach botdot the way people do: through a front door, here a stand-in that passes every request
   // on to botdot's socket naming the account (frontDoorStandIn). srv.botdotPort is botdot's own port, which only
   // the Chief's and the bots' tools use.
-  const door = await frontDoorStandIn(socket, account, env.BOT_DOT_REACH === 'local');
+  door = await frontDoorStandIn(socket, account, env.BOT_DOT_REACH === 'local');
   exited.then(() => door.close()); // also when botdot stops by itself (a restore restarts it)
   const port = door.port;
   const base = `http://127.0.0.1:${port}`;
@@ -192,8 +207,8 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
     finished: (runId) => waitFor(async () => { const r = await api(`/runs/${runId}`); return r.data.status && !['running', 'queued'].includes(r.data.status) ? r.data : null; }, { what: `run ${runId} to finish` }),
     // The scheduler's next minute, now: a job due then ('* * * * *') starts as it would at that minute.
     tick: async () => (await api('/test-tick', { method: 'POST' })).data.at,
-    exited,
-    async stop() { if (child.exitCode === null) { child.kill('SIGTERM'); await exited; } },
+    get exited() { child.ref(); return exited; }, // whoever waits for its end holds the process until then
+    async stop() { if (child.exitCode === null) { child.ref(); child.kill('SIGTERM'); await exited; } },
   };
   if (!wait) return srv;
   // The free port was let go before botdot took it: under load another test's server can take it first. Then
@@ -269,8 +284,17 @@ async function frontDoorStandIn(socketPath, account, local) {
   // An idle connection is closed by the tests' side, never by this one: one closed here after its keep-alive, while
   // a slow test held the tests' event loop, would be taken up again by fetch and fail ("other side closed").
   server.keepAliveTimeout = 0;
+  // letGo(): this door no longer keeps the process going (startServer's `running`). An answer still being sent then is a stream
+  // no test closed, and it ends; an idle connection stays, for a request of the file's `after` hooks.
+  const sockets = new Set();
+  const streams = new Set();
+  let released = false;
+  server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); if (released) s.unref(); });
+  server.on('request', (req, res) => { streams.add(res); res.on('close', () => streams.delete(res)); });
+  server.on('upgrade', (req, s) => { streams.add(s); s.on('close', () => streams.delete(s)); });
+  const letGo = () => { released = true; server.unref(); for (const s of sockets) s.unref(); for (const x of streams) x.destroy(); };
   const port = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
-  return { port, close: () => { server.closeAllConnections(); server.close(); } };
+  return { port, letGo, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 // Stop botdot, change what it left in its data folder, start it again on the same folder.

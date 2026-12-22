@@ -2,7 +2,9 @@
 // asked, a held event loop with the slow calls inside it, and memory.db's statements timed like the broker's calls.
 const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const fs = require('fs');
+const net = require('node:net');
 const os = require('os');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
@@ -65,13 +67,22 @@ test('memory.db statements and exec are timed and still work as before', () => {
   } finally { db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a broker call is logged with its operation, whose and its file, from the code that asked for it', () => {
-  process.env.BOT_DOT_SLOW_SYNC_MS = '1';
+test('a broker call is logged with its operation, whose and its file, from the code that asked for it', async () => {
+  process.env.BOT_DOT_SLOW_SYNC_MS = '30';
   const { callSync } = require('../lib/privilege-client');
-  const socket = process.env.BOT_DOT_PRIVILEGE_SOCKET;
-  delete process.env.BOT_DOT_PRIVILEGE_SOCKET; // no broker: the call fails, after the same node start
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'held-'));
+  const old = process.env.BOT_DOT_PRIVILEGE_SOCKET;
+  const socket = path.join(dir, 's');
+  process.env.BOT_DOT_PRIVILEGE_SOCKET = socket;
+  // A broker on this thread can't answer while callSync holds it, so the call lasts its whole timeout on any machine.
+  const broker = net.createServer((connection) => connection.destroy());
   try {
-    assert.throws(() => callSync('files', { principal: 'b1', request: { op: 'readFileSync', args: ['/data/workspaces/b1/site/pages.json'] } }));
-  } finally { if (socket !== undefined) process.env.BOT_DOT_PRIVILEGE_SOCKET = socket; }
+    broker.listen(socket);
+    await once(broker, 'listening');
+    assert.throws(() => callSync('files', { principal: 'b1', request: { op: 'readFileSync', args: ['/data/workspaces/b1/site/pages.json'] } }, { timeout: 60 }), /took too long/);
+  } finally {
+    if (old === undefined) delete process.env.BOT_DOT_PRIVILEGE_SOCKET; else process.env.BOT_DOT_PRIVILEGE_SOCKET = old;
+    broker.close(); fs.rmSync(dir, { recursive: true, force: true });
+  }
   assert.match(lines.at(-1) || '', /^\[held\] \d+ ms broker files readFileSync of b1 b1\/site\/pages\.json from [^ ]*held\.test\.js:\d+/);
 });

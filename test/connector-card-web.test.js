@@ -103,7 +103,11 @@ test('web: a closed card of rows shows its first three rows and hides every late
   const cells = [['need-rows'], ['need-rows', 'open'], ['need-tool'], ['need-tool', 'open']].flatMap((classes) => [1, 2, 3, 4, 5, 6].flatMap((row) => ['dt', 'dd'].map((tag) => cell(classes, row, tag))));
   const onCells = rules.filter((r) => 'display' in r.decls && cells.some((chain) => subjectMatches(chain, r.selector))).map((r) => r.selector);
   assert.deepEqual(onCells.filter((selector) => cells.some((chain) => matches(chain, selector))), ['.need-card:not(.open) .need-facts > :nth-child(n+7)', '.need-card.need-rows:not(.open) .need-facts dd:nth-child(-n+6)']);
-  assert.deepEqual(onCells.filter((selector) => !cells.some((chain) => matches(chain, selector))), ['#login-request.confirming .modal-body > :not(.req-confirm)'], 'a rule that sets `display` on a row from somewhere this test does not know: say here where it stands');
+  // A card that says what each answer does (need-says, `answers`) shows every row whole, closed too: the two rules that say so.
+  const says = ['.need-card.need-says.need-rows:not(.open) .need-facts > :nth-child(n+7)', '.need-card.need-says.need-rows:not(.open) .need-facts dd:nth-child(n)'];
+  assert.deepEqual(onCells.filter((selector) => !cells.some((chain) => matches(chain, selector))), [...says, '#login-request.confirming .modal-body > :not(.req-confirm)'], 'a rule that sets `display` on a row from somewhere this test does not know: say here where it stands');
+  for (let row = 1; row <= 9; row++) assert.deepEqual(shows(['need-rows', 'need-says'], row), [true, true], `closed need-says card, row ${row}: label and value both show`);
+  for (let row = 1; row <= 9; row++) assert.equal(winner(rules, cell(['need-rows', 'need-says'], row, 'dd'), '-webkit-line-clamp')?.value, 'unset', `closed need-says card, row ${row}: its value is not cut to three lines`);
   // The values that show on a closed card of rows keep to three lines; opened, every value is whole.
   for (let row = 1; row <= 3; row++) {
     assert.deepEqual([display(['need-rows'], row, 'dd'), winner(rules, cell(['need-rows'], row, 'dd'), '-webkit-line-clamp')?.value], ['-webkit-box', '3'], `row ${row}`);

@@ -1129,5 +1129,20 @@
   "Setting when reports come": "Ustawiam, kiedy przychodzą raporty",
   "Writing a report": "Piszę raport",
   "Looking at its other runs": "Przeglądam swoje inne przebiegi",
-  "Looking at my other runs": "Przeglądam moje inne przebiegi"
+  "Looking at my other runs": "Przeglądam moje inne przebiegi",
+  "Does all {n} once, with exactly these details.": "Wykonuje wszystkie {n} jednorazowo, dokładnie z tymi szczegółami.",
+  "Does this once, with exactly these details.": "Wykonuje to raz, dokładnie z tymi szczegółami.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Pozwala {bot} robić to od teraz, bez względu na szczegóły, dopóki nie cofniesz tego w jego ustawieniach.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Pozwala Szefowi robić to od teraz, bez względu na szczegóły, dopóki nie cofniesz tego w ustawieniach Szefa.",
+  "Nothing is done, and {bot} is told.": "Nic się nie dzieje, a {bot} dostaje odpowiedź.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "Strona pisze, że tego nie da się cofnąć. Przejęcie jego ekranu liczy się jako odmowa.",
+  "Clicks it once, in the run that waits for it.": "Klika raz, w przebiegu, który na to czeka.",
+  "Nothing is clicked, and {bot} is told.": "Nic nie zostaje kliknięte, a {bot} dostaje odpowiedź.",
+  "Does exactly this.": "Wykonuje dokładnie to.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Szef może {does} także po czytaniu internetu, bez karty, dopóki nie poprosisz, żeby przestał.",
+  "Nothing changes.": "Nic się nie zmienia.",
+  "Its rule: “{rule}”.": "Jego zasada: „{rule}”.",
+  "Does this once, in this run. Its rule stays.": "Robi to raz, w tym przebiegu. Jego zasada zostaje.",
+  "Does this in every run without asking, until you take it back in its settings.": "Robi to w każdym przebiegu bez pytania, dopóki nie cofniesz tego w jego ustawieniach.",
+  "{bot} won’t do it.": "{bot} tego nie zrobi."
 }

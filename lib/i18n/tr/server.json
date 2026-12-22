@@ -1059,5 +1059,20 @@
   "Setting when reports come": "Raporların ne zaman geleceği ayarlanıyor",
   "Writing a report": "Bir rapor yazılıyor",
   "Looking at its other runs": "Diğer çalışmalarına bakılıyor",
-  "Looking at my other runs": "Diğer çalışmalarıma bakıyorum"
+  "Looking at my other runs": "Diğer çalışmalarıma bakıyorum",
+  "Does all {n} once, with exactly these details.": "{n} işlemin hepsini bir kez, tam olarak bu ayrıntılarla yapar.",
+  "Does this once, with exactly these details.": "Bunu bir kez, tam olarak bu ayrıntılarla yapar.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Sen ayarlarından geri alana kadar, ayrıntılar ne olursa olsun {bot} bundan sonra bunu yapabilir.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Sen Şefin ayarlarından geri alana kadar, ayrıntılar ne olursa olsun Şef bundan sonra bunu yapabilir.",
+  "Nothing is done, and {bot} is told.": "Hiçbir şey yapılmaz, {bot} bilgilendirilir.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "Sayfa bunun geri alınamayacağını söylüyor. Ekranın kontrolünü ele almak hayır sayılır.",
+  "Clicks it once, in the run that waits for it.": "Bekleyen çalışmada bir kez tıklar.",
+  "Nothing is clicked, and {bot} is told.": "Hiçbir şey tıklanmaz, {bot} bilgilendirilir.",
+  "Does exactly this.": "Tam olarak bunu yapar.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Sen durmasını isteyene kadar Şef, web'i okuduktan sonra da kart göstermeden şunu yapabilir: {does}.",
+  "Nothing changes.": "Hiçbir şey değişmez.",
+  "Its rule: “{rule}”.": "Kuralı: “{rule}”.",
+  "Does this once, in this run. Its rule stays.": "Bunu bu çalışmada bir kez yapar. Kuralı geçerli kalır.",
+  "Does this in every run without asking, until you take it back in its settings.": "Bunu her çalışmada sormadan yapar; sen ayarlarından geri alana kadar sürer.",
+  "{bot} won’t do it.": "{bot} bunu yapmayacak."
 }

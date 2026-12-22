@@ -1028,5 +1028,20 @@
   "Setting when reports come": "Настраивает, когда приходят отчёты",
   "Writing a report": "Пишет отчёт",
   "Looking at its other runs": "Смотрит свои другие запуски",
-  "Looking at my other runs": "Смотрю мои другие запуски"
+  "Looking at my other runs": "Смотрю мои другие запуски",
+  "Does all {n} once, with exactly these details.": "Выполнит все {n} один раз, ровно с этими данными.",
+  "Does this once, with exactly these details.": "Выполнит это один раз, ровно с этими данными.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Позволит боту {bot} делать это отныне, при любых подробностях, пока вы не отмените это в его настройках.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Позволит Шефу делать это отныне, при любых подробностях, пока вы не отмените это в настройках Шефа.",
+  "Nothing is done, and {bot} is told.": "Ничего не будет сделано, а {bot} получит ответ.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "Страница сообщает, что это нельзя отменить. Если вы возьмёте управление его экраном на себя, это считается отказом.",
+  "Clicks it once, in the run that waits for it.": "Нажмёт один раз, в запуске, который этого ждёт.",
+  "Nothing is clicked, and {bot} is told.": "Ничего не будет нажато, а {bot} получит ответ.",
+  "Does exactly this.": "Сделает ровно это.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Позволит Шефу {does} и после чтения интернета, без карточки, пока вы не попросите перестать.",
+  "Nothing changes.": "Ничего не изменится.",
+  "Its rule: “{rule}”.": "Его правило: «{rule}».",
+  "Does this once, in this run. Its rule stays.": "Сделает это один раз, в этом запуске. Его правило остаётся.",
+  "Does this in every run without asking, until you take it back in its settings.": "Будет делать это в каждом запуске без вопросов, пока вы не отмените это в его настройках.",
+  "{bot} won’t do it.": "{bot} этого не сделает."
 }

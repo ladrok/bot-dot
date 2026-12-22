@@ -1028,5 +1028,20 @@
   "Setting when reports come": "Réglage de l'envoi des rapports",
   "Writing a report": "Écriture d'un rapport",
   "Looking at its other runs": "Coup d'œil à ses autres exécutions",
-  "Looking at my other runs": "Je regarde mes autres exécutions"
+  "Looking at my other runs": "Je regarde mes autres exécutions",
+  "Does all {n} once, with exactly these details.": "Fait les {n} une fois, exactement avec ces détails.",
+  "Does this once, with exactly these details.": "Fait ceci une fois, exactement avec ces détails.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Permet à {bot} de faire ceci désormais, quels que soient les détails, jusqu'à ce que tu le révoques dans ses paramètres.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Permet au Chef de faire ceci désormais, quels que soient les détails, jusqu'à ce que tu le révoques dans les paramètres du Chef.",
+  "Nothing is done, and {bot} is told.": "Rien n'est fait, et {bot} est prévenu.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "La page indique que c'est irréversible. Prendre le contrôle de son écran compte comme un non.",
+  "Clicks it once, in the run that waits for it.": "Clique une fois, dans l'exécution qui attend.",
+  "Nothing is clicked, and {bot} is told.": "Rien n'est cliqué, et {bot} est prévenu.",
+  "Does exactly this.": "Fait exactement ceci.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Permet au Chef de {does} même après avoir lu le web, sans carte, jusqu'à ce que tu lui demandes d'arrêter.",
+  "Nothing changes.": "Rien ne change.",
+  "Its rule: “{rule}”.": "Sa règle : « {rule} ».",
+  "Does this once, in this run. Its rule stays.": "Fait ceci une fois, dans cette exécution. Sa règle reste en vigueur.",
+  "Does this in every run without asking, until you take it back in its settings.": "Fait ceci à chaque exécution sans demander, jusqu'à ce que tu le révoques dans ses paramètres.",
+  "{bot} won’t do it.": "{bot} ne le fera pas."
 }

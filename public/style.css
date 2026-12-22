@@ -1255,6 +1255,26 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .need-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8); justify-content: flex-end; margin-top: auto; padding-top: var(--sp-4); }
 .need-actions .btn { white-space: nowrap; }
 .need-actions .need-link { margin-right: auto; align-self: center; color: var(--muted); font-size: var(--fs-12); }
+/* A card that says what each answer does (needs.js answersHTML, docs/api.md `answers`): what the yes approves wraps in full,
+   never "…" (Milestones 5 and 8), then three full-width buttons, the label over the line that says what it does. */
+.need-card.need-says:not(.open) .need-title { display: block; overflow: visible; }
+.need-card.need-says:not(.open) .need-meta { white-space: normal; overflow: visible; text-overflow: clip; }
+.need-says .need-title, .need-says .need-meta { overflow-wrap: anywhere; }
+.need-says .need-meta { font-size: var(--fs-14); }
+/* Its rows too: closed, none is cut to three lines or hidden after the sixth, since a yes approves all of them. */
+.need-card.need-says.need-rows:not(.open) .need-facts > :nth-child(n+7) { display: block; }
+.need-card.need-says.need-rows:not(.open) .need-facts dt { white-space: normal; overflow: visible; text-overflow: clip; }
+.need-card.need-says.need-rows:not(.open) .need-facts dd:nth-child(n) { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: pre-wrap; }
+.need-actions .need-answers { display: flex; flex-direction: column; gap: var(--sp-8); width: 100%; }
+.need-answer { display: flex; flex-direction: column; gap: var(--sp-4); align-items: stretch; text-align: left; border: 0; border-radius: var(--r-14); padding: var(--sp-12) var(--sp-16); font: inherit; line-height: 1.5; background: var(--fill); color: var(--text); cursor: pointer; }
+.need-answer:hover { background: var(--line-2); }
+.need-answer:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.need-answer:disabled { cursor: default; opacity: .6; }
+.need-answer b { font-size: var(--fs-16); font-weight: 600; }
+.need-answer span { font-size: var(--fs-14); color: var(--muted); overflow-wrap: anywhere; }
+.need-answer.primary { background: var(--ink); color: var(--ink-text); }
+.need-answer.primary:hover { opacity: .88; background: var(--ink); }
+.need-answer.primary span { color: inherit; opacity: .78; }
 /* Back on the title's line, not a row of its own (#1187); what the title says goes under them. */
 .title-back { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-8); }
 .title-back > p { flex-basis: 100%; }

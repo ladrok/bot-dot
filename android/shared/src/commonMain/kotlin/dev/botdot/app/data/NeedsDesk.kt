@@ -67,6 +67,8 @@ data class NeedsQuestion(val title: String?, val text: String, val yes: String, 
 data class NeedsButton(
     val id: String, val label: String, val look: NeedsButtonLook, val enabled: Boolean = true, val ask: NeedsQuestion? = null, val tint: String? = null,
     val connecting: Boolean = false,
+    /** The line that says what this answer does, under its label: the card draws its buttons full width (`answers`, docs/decisions/2026-12-22-the-ask-card-says-what-each-answer-does.md). */
+    val line: String? = null,
 )
 
 data class NeedsOption(val id: String, val label: String)
@@ -821,25 +823,30 @@ class NeedsDesk(
                 if (e != null) on(key, ALWAYS + OTHER, one(a.title, true, tr("Always allowed"), always = true))
                 val question = if (e != null) NeedsQuestion(e.question, e.note, e.all, e.only)
                     else NeedsQuestion(null, ToolCard.text(a.warning).ifEmpty { if (a.chiefsAction) alwaysAllowChief(who.name) else ALWAYS_ALLOW_QUESTION }, always)
+                val ans = a.answers
                 add(a.title, connectorLine(who.name, a.held, a.stoppedAt, time) ?: a.reason,
                     facts(a.rows) + listOfNotNull(
                         a.details.takeIf { connectorDetails(a) }?.let { NeedsBlock(NeedsLook.BOX, it) },
                         if (connectorTooLong(a)) NeedsBlock(NeedsLook.MUTED, TOO_LONG, small = true) else null,
                     ),
-                    listOfNotNull(
+                    if (ans != null) answerButtons(ans, yes = connectorOnce(a), always = connectorAlways(a), alwaysAsk = question)
+                    else listOfNotNull(
                         NeedsButton(ALWAYS, always, NeedsButtonLook.LINK, ask = question).takeIf { connectorAlways(a) },
                         decline,
                         NeedsButton(YES, tr("Allow once"), NeedsButtonLook.PRIMARY).takeIf { connectorOnce(a) },
-                    ))
+                    ), folds = ans == null)
             }
             a.kind == "chief-action" -> {
                 val always = a.always?.takeIf { it.isNotBlank() && a.chiefActionYes }
+                val ans = a.answers
                 on(key, YES, one(a.title, true, tr("Approved")))
                 on(key, NO, one(a.title, false, null))
                 if (always != null) on(key, ALWAYS, one(a.title, true, tr("Always allowed"), always = true))
                 add(a.title, a.chiefActionLine, facts(a.rows) + listOfNotNull(if (a.tooLong) NeedsBlock(NeedsLook.MUTED, TOO_LONG, small = true) else null),
-                    if (!a.chiefActionYes) listOf(decline)
-                    else listOfNotNull(decline, always?.let { NeedsButton(ALWAYS, it, NeedsButtonLook.SECONDARY, ask = NeedsQuestion(null, ToolCard.text(a.warning).ifEmpty { "$it?" }, it)) }, NeedsButton(YES, tr("Approve"), NeedsButtonLook.PRIMARY)))
+                    if (ans != null) answerButtons(ans, yes = a.chiefActionYes, always = always != null, alwaysAsk = ans.always?.let { NeedsQuestion(null, ToolCard.text(a.warning).ifEmpty { "${it.label}?" }, it.label) })
+                    else if (!a.chiefActionYes) listOf(decline)
+                    else listOfNotNull(decline, always?.let { NeedsButton(ALWAYS, it, NeedsButtonLook.SECONDARY, ask = NeedsQuestion(null, ToolCard.text(a.warning).ifEmpty { "$it?" }, it)) }, NeedsButton(YES, tr("Approve"), NeedsButtonLook.PRIMARY)),
+                    folds = ans == null)
             }
             a.isRoomCard -> {
                 on(key, YES, one(a.title, true, tr("Allowed")))
@@ -861,6 +868,16 @@ class NeedsDesk(
                     t.body.takeIf { it.isNotEmpty() }?.let { NeedsBlock(NeedsLook.BOX, it) },
                     t.warning.takeIf { it.isNotEmpty() }?.let { NeedsBlock(NeedsLook.WARNING, it) },
                 ) + facts(t.facts).map { it.copy(shows = NeedsWhen.OPEN) }, listOf(NeedsButton(NO, ToolCard.DECLINE, NeedsButtonLook.SECONDARY), NeedsButton(YES, ToolCard.INSTALL, NeedsButtonLook.PRIMARY)))
+            }
+            (a.kind == "override" || a.kind == "computer-step") && a.answers != null -> {
+                // A rule to lift or an irreversible step, from a server that says what each answer does (`answers`): the action is the
+                // question, one line says why, a step keeps its rows; the card never folds, so what a yes approves shows in full.
+                val ans = a.answers ?: return
+                val title = a.headline ?: a.title
+                on(key, YES, one(title, true, tr("Allowed")))
+                on(key, NO, one(title, false, null))
+                if (ans.always != null) on(key, ALWAYS, one(title, true, tr("Always allowed"), always = true))
+                add(title, a.lead ?: a.reason, if (a.kind == "computer-step") changedParts(a.parts) else emptyList(), answerButtons(ans), folds = false)
             }
             a.kind in VAULT_KINDS -> {
                 // A switch of a saved login, a Vault entry to remove, a secret to save (hidden until Show), secrets to
@@ -945,6 +962,14 @@ class NeedsDesk(
                     if (key in l.pressing) tr("Sending…") else tr("Send"), runId)))
         }
     }
+
+    // The buttons of a card that says what each answer does: Allow once, Always allow, Decline, full width, each with its line.
+    // yes, always: whether this card gives them (an action too long to show can't be allowed once). alwaysAsk: the question before "Always allow".
+    private fun answerButtons(ans: AskAnswers, yes: Boolean = true, always: Boolean = true, alwaysAsk: NeedsQuestion? = null) = listOfNotNull(
+        ans.yes?.takeIf { yes }?.let { NeedsButton(YES, it.label, NeedsButtonLook.PRIMARY, line = it.line.ifEmpty { null }) },
+        ans.always?.takeIf { always }?.let { NeedsButton(ALWAYS, it.label, NeedsButtonLook.SECONDARY, ask = alwaysAsk, line = it.line.ifEmpty { null }) },
+        NeedsButton(NO, ans.no.label, NeedsButtonLook.SECONDARY, line = ans.no.line.ifEmpty { null }),
+    )
 
     /** What a bot change changes ([partGroups]): the parts that are no text as rows of one box, and each changed text with what goes struck above what comes. */
     private fun changedParts(parts: List<ChangedPart>): List<NeedsBlock> = partGroups(parts).map { g ->

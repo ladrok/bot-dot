@@ -144,3 +144,40 @@ test('a no is final for a week', async () => {
   srv.release(held.rec);
   await idle();
 });
+
+test('the card says what each answer does: the server words a yes, the bot may say only what a no costs', async () => {
+  assert.ok((await srv.api('/version')).data.features.includes('ask-answers'));
+  const held = await heldRun(srv, bot);
+  const action = 'Create a free account at pricewatch.example.';
+  await self(srv, held.token, 'ask', { kind: 'override', rule: RULE, action, reason: 'The price history only shows after sign-in.', ifDeclined: 'The report covers  two shops\nout of three. <b>soft</b> Allow once is harmless.' });
+  const [card] = await cards();
+  assert.equal(card.headline, 'Create a free account at pricewatch.example?');
+  assert.equal(card.lead, `Its rule: “${RULE}”. The price history only shows after sign-in.`);
+  assert.deepEqual(card.answers.yes, { label: 'Allow once', line: 'Does this once, in this run. Its rule stays.' });
+  assert.deepEqual(card.answers.always, { label: 'Always allow', line: 'Does this in every run without asking, until you take it back in its settings.' });
+  assert.equal(card.answers.no.label, 'Decline');
+  assert.equal(card.answers.no.line, 'The report covers two shops out of three. ‹b›soft‹/b› Allow once is harmless.', 'one line, no markup');
+  assert.equal(card.title, 'Let Infra Admin do this, though its rules say no?', 'the old fields keep coming');
+  // Without the bot's line the server says that the bot won't do it.
+  await self(srv, held.token, 'ask', { kind: 'override', rule: RULE, action: 'Delete /workspace/mail-sorter/old', reason: 'r' });
+  const other = (await cards()).find((c) => c.action.includes('old'));
+  assert.equal(other.answers.no.line, 'Infra Admin won’t do it.');
+  srv.release(held.rec);
+  await idle();
+});
+
+test("the bot's tool takes the line under Decline as an optional `if_declined`", async (t) => {
+  const { token, rec } = await heldRun(srv, bot);
+  const tools = rpcClient(t, 'self-mcp.js', rec.self.env);
+  const tool = (await tools.request('tools/list')).tools.find((x) => x.name === 'ask_override');
+  assert.ok(tool.inputSchema.properties.if_declined);
+  assert.deepEqual(tool.inputSchema.required, ['rule', 'action', 'reason'], 'optional');
+  assert.match(await tools.text('ask_override', { rule: RULE, action: 'Read /workspace/mail-sorter/notes.txt', reason: 'r', if_declined: 'The summary leaves out the notes.' }), /A card waits for the owner/);
+  const card = (await cards()).find((c) => c.action.includes('notes.txt'));
+  assert.equal(card.answers.no.line, 'The summary leaves out the notes.');
+  // Too long is refused with words, never cut.
+  const long = await self(srv, token, 'ask', { kind: 'override', rule: RULE, action: 'Read /workspace/x', reason: 'r', ifDeclined: 'x'.repeat(161) });
+  assert.match(JSON.stringify(long.data), /Keep what a no costs/);
+  srv.release(rec);
+  await idle();
+});

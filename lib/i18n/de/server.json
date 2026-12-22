@@ -1079,5 +1079,20 @@
   "Setting when reports come": "Stellt ein, wann Berichte kommen",
   "Writing a report": "Schreibt einen Bericht",
   "Looking at its other runs": "Sieht sich seine anderen Durchläufe an",
-  "Looking at my other runs": "Ich sehe mir meine anderen Durchläufe an"
+  "Looking at my other runs": "Ich sehe mir meine anderen Durchläufe an",
+  "Does all {n} once, with exactly these details.": "Führt alle {n} einmal aus, genau mit diesen Angaben.",
+  "Does this once, with exactly these details.": "Führt das einmal aus, genau mit diesen Angaben.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Erlaubt {bot} ab jetzt, das zu tun, egal mit welchen Details, bis du es in seinen Einstellungen widerrufst.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Erlaubt dem Stabschef ab jetzt, das zu tun, egal mit welchen Details, bis du es in den Einstellungen des Stabschefs widerrufst.",
+  "Nothing is done, and {bot} is told.": "Es passiert nichts, und {bot} wird informiert.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "Die Seite sagt, dass sich das nicht rückgängig machen lässt. Wenn du die Kontrolle über den Bildschirm übernimmst, zählt das als Nein.",
+  "Clicks it once, in the run that waits for it.": "Klickt es einmal, in dem Durchlauf, der darauf wartet.",
+  "Nothing is clicked, and {bot} is told.": "Es wird nichts geklickt, und {bot} wird informiert.",
+  "Does exactly this.": "Tut genau das.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Erlaubt dem Stabschef, {does}, auch nachdem er das Web gelesen hat, ohne Karte, bis du ihn bittest, damit aufzuhören.",
+  "Nothing changes.": "Es ändert sich nichts.",
+  "Its rule: “{rule}”.": "Seine Regel: „{rule}“.",
+  "Does this once, in this run. Its rule stays.": "Tut das einmal, in diesem Durchlauf. Seine Regel bleibt.",
+  "Does this in every run without asking, until you take it back in its settings.": "Tut das in jedem Durchlauf ohne Nachfrage, bis du es in seinen Einstellungen zurücknimmst.",
+  "{bot} won’t do it.": "{bot} tut das nicht."
 }

@@ -1010,5 +1010,20 @@
   "Setting when reports come": "Mengatur kapan laporan datang",
   "Writing a report": "Menulis laporan",
   "Looking at its other runs": "Melihat proses lainnya",
-  "Looking at my other runs": "Saya melihat proses saya yang lain"
+  "Looking at my other runs": "Saya melihat proses saya yang lain",
+  "Does all {n} once, with exactly these details.": "Melakukan semuanya ({n}) sekali, persis dengan detail ini.",
+  "Does this once, with exactly these details.": "Melakukan ini sekali, persis dengan detail ini.",
+  "Lets {bot} do this from now on, whatever the details, until you revoke it in its settings.": "Membolehkan {bot} melakukan ini mulai sekarang, apa pun detailnya, sampai kamu mencabutnya di pengaturannya.",
+  "Lets the Chief do this from now on, whatever the details, until you revoke it in the Chief’s settings.": "Membolehkan Kepala Staf melakukan ini mulai sekarang, apa pun detailnya, sampai kamu mencabutnya di pengaturan Kepala Staf.",
+  "Nothing is done, and {bot} is told.": "Tidak ada yang dilakukan, dan {bot} diberi tahu.",
+  "The page says this cannot be undone. Taking control of its screen counts as a no.": "Halaman bilang ini tidak bisa dibatalkan. Mengambil alih layarnya dihitung sebagai tidak.",
+  "Clicks it once, in the run that waits for it.": "Mengeklik sekali, di proses yang sedang menunggu.",
+  "Nothing is clicked, and {bot} is told.": "Tidak ada yang diklik, dan {bot} diberi tahu.",
+  "Does exactly this.": "Melakukan persis ini.",
+  "Lets the Chief {does} also after it read the web, without a card, until you ask it to stop.": "Membolehkan Kepala Staf {does} juga setelah membaca web, tanpa kartu, sampai kamu memintanya berhenti.",
+  "Nothing changes.": "Tidak ada yang berubah.",
+  "Its rule: “{rule}”.": "Aturannya: “{rule}”.",
+  "Does this once, in this run. Its rule stays.": "Melakukan ini sekali, di proses ini. Aturannya tetap berlaku.",
+  "Does this in every run without asking, until you take it back in its settings.": "Melakukan ini di setiap proses tanpa bertanya, sampai kamu menariknya di pengaturannya.",
+  "{bot} won’t do it.": "{bot} tidak akan melakukannya."
 }

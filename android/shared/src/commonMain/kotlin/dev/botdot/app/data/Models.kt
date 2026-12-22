@@ -961,6 +961,11 @@ data class Ask(
     @SerialName("always") val alwaysValue: JsonElement? = null,
     // "Always allow" for one bot or all bots (ADR 201): { question, note, only, all }, kept as it came.
     @SerialName("everyBot") val everyBotValue: JsonElement? = null,
+    // What each answer does (`answers`, with `ask-answers` in features): the action as the question (`headline`), one line
+    // under it (`lead`) and the three buttons with their lines. Kept as they came, like the fields above.
+    @SerialName("headline") val headlineValue: JsonElement? = null,
+    @SerialName("lead") val leadValue: JsonElement? = null,
+    @SerialName("answers") val answersValue: JsonElement? = null,
     @SerialName("more") val moreValue: JsonElement? = null,
     // A skill a bot wrote after its run read content from others (docs/api.md, "A skill that waits"): `written`,
     // and the server's line for it (`text`). Kept as they came, like the fields above.
@@ -1027,6 +1032,12 @@ data class Ask(
     val always: String? get() = alwaysValue.textOrNull()
     /** Whom "Always allow" asks about, this bot or all bots (ADR 201); null on a card that offers this bot only. */
     val everyBot: EveryBot? get() = EveryBot.of(everyBotValue)
+    /** The action itself as the card's question (a rule a bot asks to lift), or null: the card's [title]. */
+    val headline: String? get() = headlineValue.textOrNull()
+    /** The one line under the question that says why, or null. */
+    val lead: String? get() = leadValue.textOrNull()
+    /** What each answer does, in the server's words, or null from a server that sends none: the card as it was. */
+    val answers: AskAnswers? get() = AskAnswers.of(answersValue)
 
     /** What a yes would start, or null: the yes only changes the setting, or the server says nothing of it. */
     val then: Then? get() = Then.of(thenValue)
@@ -1138,6 +1149,25 @@ data class EveryBot(val question: String, val note: String, val only: String, va
         fun of(v: JsonElement?): EveryBot? {
             val o = v as? JsonObject ?: return null
             return EveryBot(o["question"].textOrNull() ?: return null, o["note"].textOrNull().orEmpty(), o["only"].textOrNull() ?: return null, o["all"].textOrNull() ?: return null)
+        }
+    }
+}
+
+/** One answer of a card: the button's words and the one line under them that says what it does. */
+data class AskAnswer(val label: String, val line: String)
+
+/**
+ * What the three answers of a card do (`answers`, docs/api.md "A rule a bot asks to lift"), as the server worded them: a
+ * bot can't soften what a yes gives. [yes] and [always] are missing where the card can't give them.
+ */
+data class AskAnswers(val yes: AskAnswer?, val always: AskAnswer?, val no: AskAnswer) {
+    companion object {
+        /** `answers` as the server sent it; null without a no and a yes or an always, so that a card never shows fewer buttons than it has. */
+        fun of(v: JsonElement?): AskAnswers? {
+            val o = v as? JsonObject ?: return null
+            fun one(e: JsonElement?): AskAnswer? { val a = e as? JsonObject ?: return null; return AskAnswer(a["label"].textOrNull() ?: return null, a["line"].textOrNull().orEmpty()) }
+            val yes = one(o["yes"]); val always = one(o["always"])
+            return AskAnswers(yes, always, one(o["no"]) ?: return null).takeIf { yes != null || always != null }
         }
     }
 }

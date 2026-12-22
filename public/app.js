@@ -688,6 +688,7 @@ async function whileBusy(button, words, work, spin = false) {
   if (button.dataset.busy) return undefined;
   const beside = [...(button.parentElement?.querySelectorAll('button') || [button])];
   const was = button.textContent;
+  const markup = button.children?.length ? button.innerHTML : null; // a label over its line (`need-answer`) comes back as it was
   const before = beside.map((b) => b.disabled);
   button.dataset.busy = '1';
   beside.forEach((b) => { b.disabled = true; });
@@ -696,7 +697,7 @@ async function whileBusy(button, words, work, spin = false) {
   try { return await work(); } finally {
     delete button.dataset.busy;
     beside.forEach((b, i) => { b.disabled = before[i]; });
-    button.textContent = was;
+    if (markup !== null) button.innerHTML = markup; else button.textContent = was;
     if (spin) button.classList.remove('spin');
   }
 }

@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -306,7 +307,7 @@ internal fun CardGroup(group: List<NeedsCard>, needs: NeedsHands, onReply: (Chat
 private fun CardView(card: NeedsCard, needs: NeedsHands, onReply: (ChatHit) -> Unit, onChat: (String) -> Unit) {
     card.busy?.let { return Busy(it) }
     val p = LocalPaper.current
-    Card(card.who?.let { Named(it.name, it.color, it.outfit) }, card.title, card.meta, card.done, card.folds, card.failed) {
+    Card(card.who?.let { Named(it.name, it.color, it.outfit) }, card.title, card.meta, card.done, card.folds, card.failed, says = card.buttons.any { it.line != null }) {
         val login = card.login
         if (login != null) return@Card LoginBody(card, login, needs)
         if (card.done) return@Card Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { card.blocks.forEach { Muted(it.text) } }
@@ -348,9 +349,9 @@ private fun Block(b: NeedsBlock) {
     }
 }
 
-/** [folds]: closed until tapped, then everything shows (not for cards you type into). [failed]: why its last answer did not go (#1071), read out when it comes. */
+/** [folds]: closed until tapped, then everything shows (not for cards you type into). [says]: the card says what each answer does, its line a size up. [failed]: why its last answer did not go (#1071), read out when it comes. */
 @Composable
-private fun Card(who: Named?, title: String, meta: String?, done: Boolean, folds: Boolean, failed: String?, content: @Composable () -> Unit) {
+private fun Card(who: Named?, title: String, meta: String?, done: Boolean, folds: Boolean, failed: String?, says: Boolean = false, content: @Composable () -> Unit) {
     val p = LocalPaper.current
     var open by remember { mutableStateOf(!folds) }
     Column(
@@ -364,7 +365,7 @@ private fun Card(who: Named?, title: String, meta: String?, done: Boolean, folds
         }
         val whole = open || !folds
         Text(title, style = MaterialTheme.typography.titleMedium, color = p.text, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-        if (!meta.isNullOrBlank()) Text(meta, color = p.muted, fontSize = Type.s12, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        if (!meta.isNullOrBlank()) Text(meta, color = p.muted, fontSize = if (says) Type.s14 else Type.s12, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
         CompositionLocalProvider(LocalCardOpen provides whole) { content() }
         if (failed != null) Text(failed, color = p.err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
     }
@@ -387,6 +388,8 @@ private fun Body(text: String, mono: Boolean = false) {
 private fun Buttons(card: NeedsCard, needs: NeedsHands) {
     val p = LocalPaper.current
     val tap = { b: NeedsButton -> needs.tap(card.key, b) }
+    // A card that says what each answer does: three full-width buttons, the label over its line.
+    if (card.buttons.any { it.line != null }) return Answers(card.buttons, tap)
     card.buttons.filter { it.look == NeedsButtonLook.LINK && it.id != NeedsDesk.REVEAL }.forEach { b -> TextButton(onClick = { tap(b) }, enabled = b.enabled) { Text(b.label) } }
     val row = card.buttons.filter { it.look == NeedsButtonLook.PRIMARY || it.look == NeedsButtonLook.SECONDARY }
     if (row.isNotEmpty()) ButtonRow {
@@ -397,6 +400,29 @@ private fun Buttons(card: NeedsCard, needs: NeedsHands) {
             } else SecondaryButton(onClick = { tap(b) }, enabled = b.enabled) {
                 if (b.connecting) ButtonSpinner(p.text)
                 Text(b.label, color = p.text)
+            }
+        }
+    }
+}
+
+/** Allow once, Always allow and Decline as full-width buttons, each with the server's line that says what it does (`answers`). */
+@Composable
+private fun Answers(buttons: List<NeedsButton>, tap: (NeedsButton) -> Unit) {
+    val p = LocalPaper.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+        buttons.filter { it.look == NeedsButtonLook.PRIMARY || it.look == NeedsButtonLook.SECONDARY }.forEach { b ->
+            val primary = b.look == NeedsButtonLook.PRIMARY
+            val ink = if (primary) p.inkText else p.text
+            Button(onClick = { tap(b) }, enabled = b.enabled, modifier = Modifier.fillMaxWidth(), shape = Radius.card,
+                colors = ButtonDefaults.buttonColors(containerColor = if (primary) p.ink else p.fill, contentColor = ink, disabledContainerColor = if (primary) p.ink else p.fill, disabledContentColor = ink.copy(alpha = 0.6f)),
+                contentPadding = PaddingValues(horizontal = Space.s16, vertical = Space.s12)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (b.connecting) ButtonSpinner(ink)
+                        Text(b.label, fontSize = Type.s16, fontWeight = FontWeight.SemiBold)
+                    }
+                    b.line?.let { Text(it, fontSize = Type.s14, color = if (primary) ink.copy(alpha = 0.78f) else p.muted) }
+                }
             }
         }
     }

@@ -187,16 +187,16 @@ function homeFailed() {
   }
   return mine.sort((a, b) => String(b.run.startedAt).localeCompare(String(a.run.startedAt)));
 }
-const homeHead = (x) => (x.bot ? botFigure(x.color || x.bot.color, 'idle', '', x.bot.outfit, x.bot.id) : chiefFigure());
+const homeHead = (x) => (x.bot ? botFigure(x.color || x.bot.color, 'idle', '', outfitOf(x.bot), x.bot.id) : chiefFigure());
 // The failed run's words: what stopped it in plain words (`failure.text`), else its problem.
 const homeFailedText = (run) => (typeof run.failure?.text === 'string' && run.failure.text.trim()) || (typeof run.problem === 'string' && run.problem.trim()) || tr("Couldn't finish");
 function homeFailedRowHTML({ bot, run }, i) {
   const retry = run.failure?.retry === true && (state.features || []).includes('run-retry');
-  return `<div class="kp-need failed" data-failed-row="${esc(run.id)}">${botFigure(bot.color, 'idle', '', bot.outfit, bot.id)}<button type="button" class="kp-need-text" data-home-details="${i}" title="${esc(bot.name)}"><b>${esc(bot.name)}</b> <span>${esc(homeFailedText(run))}</span></button><div class="kp-acts"><button type="button" class="kp-no" data-home-details="${i}">${tr('Details')}</button>${retry ? `<button type="button" class="kp-allow" data-retry-run="${esc(run.id)}">${tr('Try again')}</button>` : ''}</div></div>`;
+  return `<div class="kp-need failed" data-failed-row="${esc(run.id)}">${botFigure(bot.color, 'idle', '', outfitOf(bot), bot.id)}<button type="button" class="kp-need-text" data-home-details="${i}" title="${esc(bot.name)}"><b>${esc(bot.name)}</b> <span>${esc(homeFailedText(run))}</span></button><div class="kp-acts"><button type="button" class="kp-no" data-home-details="${i}">${tr('Details')}</button>${retry ? `<button type="button" class="kp-allow" data-retry-run="${esc(run.id)}">${tr('Try again')}</button>` : ''}</div></div>`;
 }
 function homeAskingRowHTML(x, i) {
   const who = x.bot ? x.bot.name : x.group.name;
-  return `<div class="kp-need asking" data-asking-row="${esc(x.key)}">${x.bot ? botFigure(x.bot.color, 'idle', '', x.bot.outfit, x.bot.id) : groupPicture(x.group)}<button type="button" class="kp-need-text" data-home-reply="${i}" title="${esc(who)}"><b>${esc(who)}</b> <span>${esc(x.text)}</span></button><div class="kp-acts"><button type="button" class="kp-allow" data-home-reply="${i}">${tr('Reply')}</button></div></div>`;
+  return `<div class="kp-need asking" data-asking-row="${esc(x.key)}">${x.bot ? botFigure(x.bot.color, 'idle', '', outfitOf(x.bot), x.bot.id) : groupPicture(x.group)}<button type="button" class="kp-need-text" data-home-reply="${i}" title="${esc(who)}"><b>${esc(who)}</b> <span>${esc(x.text)}</span></button><div class="kp-acts"><button type="button" class="kp-allow" data-home-reply="${i}">${tr('Reply')}</button></div></div>`;
 }
 // What the section draws and wires: the cards, the questions and the failed runs, in that order; `shown` are the rows drawn.
 function homeNeedsRows() {

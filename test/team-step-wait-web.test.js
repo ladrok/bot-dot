@@ -23,7 +23,9 @@ test('web: a head on a setup step fills its avatar (the icons\' 16 px rule shran
   assert.match(css, /\.co-wait \.avatar\.lg \{ width: 96px; height: 96px; \}/);
 });
 
-test('Android: the Team step says the same while the Chief proposes', () => {
-  const kt = require('fs').readFileSync(require('path').join(__dirname, '..', 'android/app/src/main/java/dev/botdot/app/ui/CompanyTeam.kt'), 'utf8');
-  assert.match(kt, /ChiefAtWork\(if \(long\) tr\("Almost there…"\) else tr\("Putting your team together…"\)\)/);
+test('Android and iPhone: the Team step says the same while the Chief proposes', () => {
+  const source = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', file), 'utf8');
+  assert.match(source('android/shared/src/commonMain/kotlin/dev/botdot/app/data/SetupSteps.kt'), /wait = if \(l\.long\) tr\("Almost there…"\) else tr\("Putting your team together…"\)/);
+  assert.match(source('android/app/src/main/java/dev/botdot/app/ui/CompanyTeam.kt'), /ChiefAtWork\(team\.wait\)/);
+  assert.match(source('ios/BotDot/SetupStepsView.swift'), /Text\(team\.wait\)/);
 });

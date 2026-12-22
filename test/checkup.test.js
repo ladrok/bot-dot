@@ -6,6 +6,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const checkup = require('../lib/checkup');
+const choices = require('../lib/choices');
+const offers = require('../lib/offers');
+const i18n = require('../lib/i18n');
 
 const at = (iso) => new Date(iso);
 const RULE = { kind: 'rule', bot: 'Web Surfer', change: 'Use the saved X login straight away for read-only lookups.', day: '2026-10-09', evidence: 'you answered "Yes, use the X account"' };
@@ -261,6 +264,90 @@ test('a plain answer is a pick; anything else is not', () => {
   assert.equal(p('Why 2? The job found mail on Friday.'), null);
   assert.equal(p('do 1 but make it every 2 hours'), null);
   assert.equal(p(''), null);
+});
+
+// ---------- in the account's language (#2576) ----------
+
+const CHIEF_RULE = { ...RULE, bot: 'Chief of Staff', change: 'Krótsze odpowiedzi rano.', evidence: 'napisałeś „krócej”' };
+const BOT = { kind: 'bot', bot: 'Train Watcher', change: 'A bot that watches the trains.', day: '2026-10-08', evidence: 'you asked twice' };
+const SKILL = { ...RULE, kind: 'skill' };
+
+test('an account in Polish gets the whole message, its title and its buttons in Polish, and what is kept stays language-independent', async () => {
+  const w = make({ answer: json(CHIEF_RULE) });
+  w.settings.language = 'pl';
+  await w.tickAt('2026-10-12T08:00:00Z');
+  assert.deepEqual(w.posted[0], {
+    title: 'Przegląd, 12 paź',
+    text: 'Po tym przeglądzie proponuję jedną zmianę:\n\n1. **Zasada, Szef sztabu:** Krótsze odpowiedzi rano.\n   Dlaczego: 9 paź, napisałeś „krócej”\n\nMam to zrobić?',
+    choices: ['Zrób to', 'Nie teraz'],
+  });
+  const [p] = w.checkups.record();
+  assert.deepEqual([p.kind, p.bot], ['rule', 'Chief of Staff']);
+  assert.deepEqual(w.checkups.answered('chat-1', 'Zrób to'), { picked: [1], declined: [] });
+  // The same proposal is known again after a switch of language.
+  w.settings.language = 'de';
+  assert.equal((await w.tickAt('2026-10-13T08:00:00Z')).posted, false);
+});
+
+test('a checkup asked for in a chat is in the account\'s language too, and its buttons still count after a switch of language', () => {
+  const w = make();
+  w.settings.language = 'pl';
+  const r = w.checkups.propose([RULE, JOB, TILE], { chatId: 'c9' });
+  assert.match(r.text, /^Po tym przeglądzie proponuję 3 zmiany:\n\n1\. \*\*Zasada, 🌐 Web Surfer:\*\* .*\n {3}Dlaczego: 9 paź, /);
+  assert.deepEqual(r.choices, ['Zrób 1', 'Zrób wszystkie', 'Nie teraz']);
+  assert.deepEqual(r.proposals.map((p) => [p.kind, p.bot]), [['rule', '🌐 Web Surfer'], ['job', 'Mail Watcher'], ['tile', '']]);
+  w.settings.language = 'en';
+  assert.deepEqual(w.checkups.answered('c9', 'Zrób 1'), { picked: [1], declined: [2, 3] });
+});
+
+test('a rule for the Chief names it as the owner does', () => {
+  const [p] = checkup.proposalsOf(json(CHIEF_RULE), {});
+  assert.match(checkup.messageOf([p], { today: '2026-10-12', chiefName: '**Ada**' }).text, /\*\*Rule, Ada:\*\*/);
+  assert.match(checkup.messageOf([p], { today: '2026-10-12' }).text, /\*\*Rule, Chief of Staff:\*\*/);
+});
+
+const FRAME = /after this checkup|Checkup,|\bRule\b|New bot|Chief of Staff|Why:|new since|Should I|Which should|Do it|Do all|Do \d|Not now/;
+const buttonsOf = (list, lang) => checkup.messageOf(list, { today: '2026-10-12', lang }).choices;
+for (const lang of i18n.offered().filter((l) => l !== 'en')) {
+  test(`${lang}: nothing of a checkup's message is left in English, and each button is read as what it says`, () => {
+    const kept = (...list) => checkup.proposalsOf(json(...list), { bots: ['Web Surfer', 'Mail Watcher'] }).map((p) => ({ ...p, back: true }));
+    for (const list of [kept(CHIEF_RULE), kept(RULE, JOB, TILE), kept(SKILL, BOT)]) {
+      const m = checkup.messageOf(list, { today: '2026-10-12', lang });
+      assert.doesNotMatch([m.title, m.text, ...m.choices].join('\n'), FRAME);
+      for (const p of list) for (const part of [p.change, p.evidence, ...(p.bot && p.bot !== 'Chief of Staff' ? [p.bot] : [])]) assert.ok(m.text.includes(part), part);
+      // As the Chief writes them in a chat: a [[choices: …]] line.
+      assert.deepEqual(choices.split(`x\n[[choices: ${m.choices.join(' | ')}]]`).choices, m.choices);
+    }
+    const [one, no] = buttonsOf(kept(RULE), lang);
+    assert.deepEqual(checkup.picksOf(one, 1), { picked: [1], declined: [] });
+    assert.deepEqual(checkup.picksOf(` ${one.toUpperCase()}. `, 1), { picked: [1], declined: [] });
+    assert.deepEqual(checkup.picksOf(no, 1), { picked: [], declined: [1] });
+    assert.equal(checkup.picksOf(one, 3), null, 'which one?');
+    const [first, all, none] = buttonsOf(kept(RULE, JOB, TILE), lang);
+    assert.deepEqual(checkup.picksOf(first, 3), { picked: [1], declined: [2, 3] });
+    assert.deepEqual(checkup.picksOf(first.replace('1', '3'), 3), { picked: [3], declined: [1, 2] });
+    assert.equal(checkup.picksOf(first.replace('1', '4'), 3), null);
+    assert.deepEqual(checkup.picksOf(all, 3), { picked: [1, 2, 3], declined: [] });
+    assert.deepEqual(checkup.picksOf(none, 3), { picked: [], declined: [1, 2, 3] });
+    // The yes is marked for one proposal and for none of several, as in English.
+    assert.equal(choices.yesOf([one, no]), 0);
+    assert.equal(choices.yesOf([first, all, none]), -1);
+    assert.deepEqual(offers.answerTo({ choices: [one, no], line: 'x?' }, one), { answer: 'yes' });
+    assert.deepEqual(offers.answerTo({ choices: [one, no], line: 'x?' }, no), { answer: 'no' });
+  });
+}
+
+test('no button of a checkup means one thing in one language and another in the next', () => {
+  const meaning = new Map();
+  for (const lang of i18n.offered()) {
+    const [it] = buttonsOf([RULE], lang);
+    const [first, all, none] = buttonsOf([RULE, JOB], lang);
+    for (const [button, means] of [[it, 'it'], [first, '1'], [all, 'all'], [none, 'none']]) {
+      const key = button.toLowerCase();
+      assert.equal(meaning.get(key) ?? means, means, `${lang}: ${button}`);
+      meaning.set(key, means);
+    }
+  }
 });
 
 // ---------- the record: what may come back ----------

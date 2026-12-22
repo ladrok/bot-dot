@@ -299,3 +299,27 @@ test('proposals and their outcome need the chat they belong to', async () => {
   assert.equal((await srv.asChief('/chief/checkup/proposals', { method: 'POST', body: { proposals: [] } })).status, 400);
   assert.equal((await srv.asChief('/chief/checkup/outcome', { method: 'POST', body: { picked: [1] } })).status, 400);
 });
+
+test('in an account set to Polish both checkups are in Polish: the chat, the message, the marked yes and the tap that is read (#2576)', async () => {
+  await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } });
+  try {
+    fs.rmSync(path.join(srv.data, 'checkups.json'));
+    srv.reply(JSON.stringify({ proposals: [{ kind: 'rule', bot: 'Chief of Staff', change: 'Pisz krócej.', day: today(), evidence: 'napisałeś „krócej”' }] }));
+    const { chatId: id } = await checkupNow();
+    const chat = await chatOf(id);
+    assert.match(chat.title, /^Przegląd, \d{1,2} \p{L}+$/u);
+    const [m] = chat.messages;
+    assert.match(m.text, /^Po tym przeglądzie proponuję jedną zmianę:\n\n1\. \*\*Zasada, Szef sztabu:\*\* Pisz krócej\.\n {3}Dlaczego: \d{1,2} \p{L}+, napisałeś „krócej”\n\nMam to zrobić\?$/u);
+    assert.deepEqual([m.choices, m.yes], [['Zrób to', 'Nie teraz'], 0]);
+    srv.reply('Zrobione.');
+    await say(id, 'Zrób to');
+    assert.deepEqual(record().proposals.map((p) => [p.kind, p.bot, p.status]), [['rule', 'Chief of Staff', 'picked']]);
+    assert.match(srv.runs().at(-1).stdin, /My message: Zrób to\n\n<from-botdot>\n[^\n]*I pick 1\b/);
+    const c = (await srv.api('/chief/chats', { method: 'POST' })).data;
+    await inOwnersTurn(c.id, 'Zrób przegląd', async (turn) => {
+      const made = (await srv.asChief('/chief/checkup/proposals', { method: 'POST', ...turn, body: { proposals: [{ ...JOB(), change: 'Sprawdzaj co 3 godziny.' }, { ...RULE(), change: 'Pytaj raz.' }] } })).data;
+      assert.match(made.text, /^Po tym przeglądzie proponuję 2 zmiany:\n\n1\. \*\*Zadanie, Web Surfer:/);
+      assert.deepEqual(made.choices, ['Zrób 1', 'Zrób wszystkie', 'Nie teraz']);
+    });
+  } finally { await srv.api('/settings', { method: 'PUT', body: { language: 'en' } }); }
+});

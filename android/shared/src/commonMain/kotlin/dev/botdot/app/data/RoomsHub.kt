@@ -38,6 +38,7 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
     /** The room whose chat is on screen, with its "New" line; null for none. */
     val open: StateFlow<OpenRoom?> = _open.asStateFlow()
     private val reading = mutableSetOf<String>()
+    private var readsTaken = 0 // by the front door, so a list asked for before one is told from one after
     private val _members = MutableStateFlow(false)
     /** The room's maker takes a person out (ADR 365). */
     val members: StateFlow<Boolean> = _members.asStateFlow()
@@ -112,7 +113,7 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
         took(r.copy(unread = 0, firstUnread = null))
         try {
             val answer = runCatching { a.readRoom(r.id, r.last?.id) }
-            answer.onSuccess { took(it) }
+            answer.onSuccess { readsTaken++; took(it) }
             if (answer.isFailure) {
                 // Not reached: its count comes back a little later, and the room is read again if it is still open.
                 delay(5_000)
@@ -131,11 +132,18 @@ class RoomsHub(private val scope: CoroutineScope, private val api: StateFlow<Api
     fun opened(id: String) { if (_open.value?.id != id) _open.value = OpenRoom(id) }
     fun closed(id: String) { if (_open.value?.id == id) _open.value = null }
 
-    /** Reads the rooms and invitations again. */
+    /**
+     * Reads the rooms and invitations again. A list on its way while a room was read may still count what was read, and
+     * would bring the count back and have the open room read a second time (#2536): it is asked for again instead.
+     */
     suspend fun refresh() {
         val a = api.value ?: return
         if (!_on.value) return
-        runCatching { a.rooms() }.onSuccess { _list.value = it }
+        while (true) {
+            val before = readsTaken
+            val list = runCatching { a.rooms() }.getOrNull() ?: return
+            if (readsTaken == before) { _list.value = list; return }
+        }
     }
 
     /** A room as an answer gave it: in the list, in its place, or first when new. */

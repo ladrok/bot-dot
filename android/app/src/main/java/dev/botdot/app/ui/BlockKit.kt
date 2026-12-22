@@ -61,6 +61,9 @@ import kotlin.math.abs
 
 private val VIOLET = Color(0xFF8B7CF6)
 
+/** How strong the area under a line is, as on the web page (style.css) and the iPhone (ChartBlock). */
+private const val AREA_ALPHA = 0.14f
+
 /** A level's colours: its words and its soft background. */
 @Composable
 internal fun levelColors(level: String?): Pair<Color, Color> {
@@ -110,7 +113,7 @@ fun KitSpark(points: List<Double>, color: Color, modifier: Modifier) {
             if (i == 0) { line.moveTo(x, y); area.moveTo(x, size.height); area.lineTo(x, y) } else { line.lineTo(x, y); area.lineTo(x, y) }
         }
         area.lineTo(size.width, size.height); area.close()
-        drawPath(area, color.copy(alpha = 0.14f))
+        drawPath(area, color.copy(alpha = AREA_ALPHA))
         drawPath(line, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
@@ -225,14 +228,22 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
                             }
                         }
                     }
-                } else lines.forEach { (l, c) ->
-                    var path: Path? = null
-                    l.points.forEachIndexed { i, v ->
-                        if (v == null) { path?.let { drawPath(it, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }; path = null; return@forEachIndexed }
-                        val x = size.width * i / (n - 1)
-                        path = (path ?: Path().also { it.moveTo(x, y(v)) }).also { it.lineTo(x, y(v)) }
+                } else plot.marks.groupBy { it.line to it.run }.forEach { (stretch, marks) ->
+                    // Each unbroken stretch by itself: a gap ends the line and the area under it.
+                    val c = colors[stretch.first]
+                    val points = marks.map { Offset(plot.at(it.at).toFloat() * size.width, y(it.to)) }
+                    if (plot.filled) {
+                        val area = Path()
+                        area.moveTo(points.first().x, h)
+                        points.forEach { area.lineTo(it.x, it.y) }
+                        area.lineTo(points.last().x, h)
+                        area.close()
+                        drawPath(area, c.copy(alpha = AREA_ALPHA))
                     }
-                    path?.let { drawPath(it, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                    val line = Path()
+                    line.moveTo(points.first().x, points.first().y)
+                    points.forEach { line.lineTo(it.x, it.y) } // the first point too: a stretch of one is a round dot
+                    drawPath(line, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
                 picked?.let { i ->
                     val x = plot.at(i).toFloat() * size.width

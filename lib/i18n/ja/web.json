@@ -742,26 +742,13 @@
   "All bots": "すべてのボット",
   "Set up for everyone on this botdot": "このbotdotの全員向けに設定済み",
   "Replace": "置き換え",
-  "Your apps": "あなたのアプリ",
   "Connect again": "再連携",
   "unknown": "不明",
   "Bots…": "ボット…",
   "Add account": "アカウントを追加",
   "Disconnect": "接続解除",
-  "No apps connected yet. Pick one below.": "まだアプリを連携していません。下から選んでください。",
   "Always allowed for all bots": "すべてのボットに常に許可",
-  "Marketplace": "マーケットプレイス",
-  "{n} matches": {
-    "other": "{n}件一致"
-  },
-  "{n} apps": {
-    "other": "{n}個のアプリ"
-  },
   "Search apps, e.g. gmail, calendar, notion": "アプリを検索（例：gmail、calendar、notion）",
-  "All categories": "すべてのカテゴリ",
-  "{n} actions": {
-    "other": "{n}個のアクション"
-  },
   "Give to bots": "ボットに渡す",
   "no sign-in needed": "サインイン不要",
   "Finish connecting": "連携を完了",
@@ -2115,5 +2102,8 @@
   "Join a room": "ルームに参加",
   "That isn't a room's invite link.": "ルームの招待リンクではありません。",
   "Sign in with Mistral": "Mistral でサインイン",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe での作業は、再度サインインするか別のモデルを選ぶまで待機します。"
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe での作業は、再度サインインするか別のモデルを選ぶまで待機します。",
+  "Ask the Chief to fix it": "チーフに直してもらう",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}は「{task}」を完了できませんでした。何が原因で止まったのか、直せますか？",
+  "Add by address": "アドレスで追加"
 }

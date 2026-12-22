@@ -1010,5 +1010,8 @@
   "Setting when reports come": "レポートの時期を設定中",
   "Writing a report": "レポートを書いています",
   "Looking at its other runs": "ほかの実行を確認中",
-  "Looking at my other runs": "自分のほかの実行を確認しています"
+  "Looking at my other runs": "自分のほかの実行を確認しています",
+  "Only the owner presses Try again": "「再試行」を押せるのはオーナーだけです。",
+  "This run can't be tried again.": "この実行は再試行できません。",
+  "Too much waits for this bot: try again in a moment.": "このボットは待ち状態が多すぎます。少し待ってからもう一度お試しください。"
 }

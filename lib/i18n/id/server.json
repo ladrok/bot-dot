@@ -1010,5 +1010,8 @@
   "Setting when reports come": "Mengatur kapan laporan datang",
   "Writing a report": "Menulis laporan",
   "Looking at its other runs": "Melihat proses lainnya",
-  "Looking at my other runs": "Saya melihat proses saya yang lain"
+  "Looking at my other runs": "Saya melihat proses saya yang lain",
+  "Only the owner presses Try again": "Hanya pemilik yang menekan Coba lagi.",
+  "This run can't be tried again.": "Proses ini tidak bisa dicoba lagi.",
+  "Too much waits for this bot: try again in a moment.": "Terlalu banyak yang menunggu bot ini: coba lagi sebentar lagi."
 }

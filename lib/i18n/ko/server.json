@@ -1010,5 +1010,8 @@
   "Setting when reports come": "보고서 받을 때 설정 중",
   "Writing a report": "보고서 작성 중",
   "Looking at its other runs": "다른 실행 보는 중",
-  "Looking at my other runs": "내 다른 실행을 보고 있어요"
+  "Looking at my other runs": "내 다른 실행을 보고 있어요",
+  "Only the owner presses Try again": "다시 시도는 소유자만 누를 수 있어요.",
+  "This run can't be tried again.": "이 실행은 다시 시도할 수 없어요.",
+  "Too much waits for this bot: try again in a moment.": "이 봇에 대기 중인 작업이 너무 많아요. 잠시 후 다시 시도해 주세요."
 }

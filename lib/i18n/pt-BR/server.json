@@ -1028,5 +1028,8 @@
   "Setting when reports come": "Definindo quando os relatórios chegam",
   "Writing a report": "Escrevendo um relatório",
   "Looking at its other runs": "Olhando as outras execuções",
-  "Looking at my other runs": "Estou olhando minhas outras execuções"
+  "Looking at my other runs": "Estou olhando minhas outras execuções",
+  "Only the owner presses Try again": "Só o dono toca em Tentar de novo.",
+  "This run can't be tried again.": "Esta execução não pode ser tentada de novo.",
+  "Too much waits for this bot: try again in a moment.": "Há coisa demais esperando este bot: tente de novo daqui a pouco."
 }

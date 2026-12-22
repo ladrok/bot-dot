@@ -1010,5 +1010,8 @@
   "Setting when reports come": "正在设置汇报时间",
   "Writing a report": "正在写汇报",
   "Looking at its other runs": "正在查看其他运行",
-  "Looking at my other runs": "我正在查看其他运行"
+  "Looking at my other runs": "我正在查看其他运行",
+  "Only the owner presses Try again": "只有所有者才能点重试。",
+  "This run can't be tried again.": "这次运行无法重试。",
+  "Too much waits for this bot: try again in a moment.": "这个机器人排队的任务太多：请稍后再试。"
 }

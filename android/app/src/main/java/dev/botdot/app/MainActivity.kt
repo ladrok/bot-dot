@@ -585,7 +585,7 @@ class MainActivity : ComponentActivity() {
                         val id = e.arguments?.getString("id") ?: ""
                         BotChatScreen(app, id, files, shared, onJobs = { panelKept = SettingsPanel.jobs(panelKept, id) }, onSettings = { panelKept = SettingsPanel.toggle(panelKept, id) }, onNeeds = { nav.navigate("needs") }, onLearned = { panelKept = SettingsPanel.settings(id, it) },
                             // A group made from this bot's chat is in the list and open.
-                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onGroup = { openGroup(it) }, onScreen = { nav.navigate("screen/$id") }, onFiles = { nav.navigate("files/$id") }) { nav.popBackStack() }
+                            onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onGroup = { openGroup(it) }, onScreen = { nav.navigate("screen/$id") }, onFiles = { nav.navigate("files/$id") }, onChiefSay = { app.chiefWords = it; open("chief/new") }) { nav.popBackStack() }
                     }
                     composable("chief/{id}?attach={attach}", arguments = attachArg) { e ->
                         val (files, text) = remember { takeShared(e.arguments?.getString("attach") == "1") }
@@ -653,7 +653,8 @@ class MainActivity : ComponentActivity() {
                                             onNeeds = { undock { nav.navigate("needs") } }, onLearned = { panelKept = SettingsPanel.settings(o.id, it) },
                                             onSignIn = { undock { nav.navigate("settings") { launchSingleTop = true } } },
                                             onChangeProvider = { undock(::openModelSettings) }, onGroup = { undock { openGroup(it) } },
-                                            onScreen = { undock { nav.navigate("screen/${o.id}") } }, onFiles = { undock { nav.navigate("files/${o.id}") } }) { undock() }
+                                            onScreen = { undock { nav.navigate("screen/${o.id}") } }, onFiles = { undock { nav.navigate("files/${o.id}") } },
+                                            onChiefSay = { words -> undock { app.chiefWords = words; open("chief/new") } }) { undock() }
                                     }
                                 }
                             }

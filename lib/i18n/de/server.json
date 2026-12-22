@@ -1079,5 +1079,8 @@
   "Setting when reports come": "Stellt ein, wann Berichte kommen",
   "Writing a report": "Schreibt einen Bericht",
   "Looking at its other runs": "Sieht sich seine anderen Durchläufe an",
-  "Looking at my other runs": "Ich sehe mir meine anderen Durchläufe an"
+  "Looking at my other runs": "Ich sehe mir meine anderen Durchläufe an",
+  "Only the owner presses Try again": "Nur der Besitzer drückt auf Erneut versuchen.",
+  "This run can't be tried again.": "Dieser Lauf kann nicht erneut versucht werden.",
+  "Too much waits for this bot: try again in a moment.": "Bei diesem Bot wartet zu viel: Versuche es gleich noch einmal."
 }

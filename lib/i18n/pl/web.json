@@ -1238,30 +1238,11 @@
   "Composio API key": "Klucz API Composio",
   "Composio key {key}": "Klucz Composio {key}",
   "Replace": "Zastąp",
-  "Your apps": "Twoje aplikacje",
   "Connect again": "Połącz ponownie",
   "unknown": "nieznany",
   "Bots…": "Boty…",
   "Disconnect": "Rozłącz",
-  "No apps connected yet. Pick one below.": "Jeszcze brak połączonych aplikacji. Wybierz jedną poniżej.",
-  "Marketplace": "Katalog",
-  "{n} matches": {
-    "one": "{n} wynik",
-    "few": "{n} wyniki",
-    "many": "{n} wyników"
-  },
-  "{n} apps": {
-    "one": "{n} aplikacja",
-    "few": "{n} aplikacje",
-    "many": "{n} aplikacji"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Szukaj aplikacji, np. gmail, calendar, notion",
-  "All categories": "Wszystkie kategorie",
-  "{n} actions": {
-    "one": "{n} akcja",
-    "few": "{n} akcje",
-    "many": "{n} akcji"
-  },
   "Give to bots": "Daj botom",
   "no sign-in needed": "bez logowania",
   "Finish connecting": "Dokończ łączenie",
@@ -2227,5 +2208,8 @@
   "Join a room": "Dołącz do pokoju",
   "That isn't a room's invite link.": "To nie jest link z zaproszeniem do pokoju.",
   "Sign in with Mistral": "Zaloguj się przez Mistral",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Praca z Mistral Vibe zaczeka, aż zalogujesz się ponownie albo wybierzesz inny model."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Praca z Mistral Vibe zaczeka, aż zalogujesz się ponownie albo wybierzesz inny model.",
+  "Ask the Chief to fix it": "Poproś Szefa o naprawę",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
+  "Add by address": "Dodaj przez adres"
 }

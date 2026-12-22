@@ -780,32 +780,13 @@
   "All bots": "Todos os bots",
   "Set up for everyone on this botdot": "Configurado para todos neste botdot",
   "Replace": "Substituir",
-  "Your apps": "Seus apps",
   "Connect again": "Conectar de novo",
   "unknown": "desconhecido",
   "Bots…": "Bots…",
   "Add account": "Adicionar conta",
   "Disconnect": "Desconectar",
-  "No apps connected yet. Pick one below.": "Nenhum app conectado ainda. Escolha um abaixo.",
   "Always allowed for all bots": "Sempre permitido para todos os bots",
-  "Marketplace": "Catálogo",
-  "{n} matches": {
-    "one": "{n} resultado",
-    "many": "{n} resultados",
-    "other": "{n} resultados"
-  },
-  "{n} apps": {
-    "one": "{n} app",
-    "many": "{n} apps",
-    "other": "{n} apps"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Pesquisar apps, por ex.: gmail, calendar, notion",
-  "All categories": "Todas as categorias",
-  "{n} actions": {
-    "one": "{n} ação",
-    "many": "{n} ações",
-    "other": "{n} ações"
-  },
   "Give to bots": "Dar aos bots",
   "no sign-in needed": "não precisa de login",
   "Finish connecting": "Concluir a conexão",
@@ -2237,5 +2218,8 @@
   "Join a room": "Entrar numa sala",
   "That isn't a room's invite link.": "Esse não é um link de convite para uma sala.",
   "Sign in with Mistral": "Entrar com a Mistral",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "O trabalho com o Mistral Vibe fica em espera até você entrar de novo ou escolher outro modelo."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "O trabalho com o Mistral Vibe fica em espera até você entrar de novo ou escolher outro modelo.",
+  "Ask the Chief to fix it": "Pedir ao Chefe para corrigir",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} não conseguiu terminar “{task}”. O que o parou, e você pode corrigir?",
+  "Add by address": "Adicionar por endereço"
 }

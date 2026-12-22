@@ -799,5 +799,8 @@
   "Select text": "选择文本",
   "Select the words to quote.": "选择要引用的文字。",
   "Sign in with Mistral": "使用 Mistral 登录",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。"
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。",
+  "Ask the Chief to fix it": "请幕僚长修复",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
+  "Add by address": "通过地址添加"
 }

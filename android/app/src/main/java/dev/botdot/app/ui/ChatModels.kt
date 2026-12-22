@@ -148,6 +148,9 @@ class BotChatModel(private val app: BotDotApp, val botId: String) : ViewModel() 
     /** Stop one of its runs: Stop in its block (RunBlock). */
     fun stop(runId: String) = chat.stopRun(runId)
 
+    /** Try again on a run that did not finish (`POST /runs/:id/retry`). */
+    fun retryRun(runId: String) = chat.retryRun(runId)
+
     /** Whether [runId] takes a reply (`reply-to`, #627). */
     fun replies(runId: String): Boolean = chat.replies(runId)
 

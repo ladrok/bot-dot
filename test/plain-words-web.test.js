@@ -30,8 +30,8 @@ test('web: without Advanced a new password has no Type, says Website, and asks f
   assert.match(vault, /<label class="field"\$\{advanced\(\) \? '' : ' style="display:none"'\} title="\$\{esc\(tr\('Only these hosts/);
 });
 
-test('web: without Advanced the marketplace leaves out apps that need a key or a developer app', () => {
-  assert.match(read('connectors.js'), /conn\.catalog\.filter\(\(t\) => advanced\(\) \|\| connectedSlugs\.has\(t\.slug\) \|\| !\['developer', 'key'\]\.includes\(t\.connect\)\)/);
+test('web: without Advanced the apps list leaves out apps that need a key or a developer app', () => {
+  assert.match(read('connectors.js'), /conn\.catalog\.filter\(\(t\) => !connectedSlugs\.has\(t\.slug\) && \(advanced\(\) \|\| !\['developer', 'key'\]\.includes\(t\.connect\)\)\)/);
 });
 
 test('web: without Advanced, Setup shows the phone as a QR code to scan, and no bot computers or extras', () => {

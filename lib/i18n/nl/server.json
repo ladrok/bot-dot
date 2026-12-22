@@ -1019,5 +1019,8 @@
   "Setting when reports come": "Stelt in wanneer rapporten komen",
   "Writing a report": "Schrijft een rapport",
   "Looking at its other runs": "Bekijkt zijn andere uitvoeringen",
-  "Looking at my other runs": "Ik bekijk mijn andere uitvoeringen"
+  "Looking at my other runs": "Ik bekijk mijn andere uitvoeringen",
+  "Only the owner presses Try again": "Alleen de eigenaar drukt op Opnieuw proberen.",
+  "This run can't be tried again.": "Deze run kan niet opnieuw worden geprobeerd.",
+  "Too much waits for this bot: try again in a moment.": "Er wacht te veel op deze bot: probeer het zo nog eens."
 }

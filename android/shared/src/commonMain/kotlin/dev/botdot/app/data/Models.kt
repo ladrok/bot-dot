@@ -507,7 +507,13 @@ data class Run(
     @SerialName("steps") val stepsValue: JsonElement? = null,
     // A project update's data (`update`, `project-update-card`, #1755), kept as it came. Read it through [update].
     @SerialName("update") val updateValue: JsonElement? = null,
+    // What it says when it did not finish, for the chat (`run-retry`): the sentence without what Claude Code said, and whether
+    // Try again is offered. Kept as it came; read it through [failure].
+    @SerialName("failure") val failureValue: JsonElement? = null,
 ) {
+    /** What the chat says of a run that did not finish, and whether Try again is offered; null from a server without `run-retry`. */
+    val failure: RunFailure? get() = RunFailure.of(failureValue)
+
     /** A project update's data, for its card; null for any other run and from a server without `project-update-card`. */
     val update: ProjectUpdateCard? get() = if (kind == "project-update") ProjectUpdateCard.of(updateValue) else null
 

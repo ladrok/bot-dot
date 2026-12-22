@@ -1028,5 +1028,8 @@
   "Setting when reports come": "Imposto quando arrivano i report",
   "Writing a report": "Scrivo un report",
   "Looking at its other runs": "Guardo le mie altre esecuzioni",
-  "Looking at my other runs": "Guardo le mie altre esecuzioni"
+  "Looking at my other runs": "Guardo le mie altre esecuzioni",
+  "Only the owner presses Try again": "Solo il proprietario preme Riprova.",
+  "This run can't be tried again.": "Questa esecuzione non può essere riprovata.",
+  "Too much waits for this bot: try again in a moment.": "Troppe cose aspettano questo bot: riprova tra un momento."
 }

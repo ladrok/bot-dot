@@ -780,32 +780,13 @@
   "All bots": "Все боты",
   "Set up for everyone on this botdot": "Настроено для всех на этом botdot",
   "Replace": "Заменить",
-  "Your apps": "Ваши приложения",
   "Connect again": "Подключить снова",
   "unknown": "неизвестно",
   "Bots…": "Боты…",
   "Add account": "Добавить аккаунт",
   "Disconnect": "Отключить",
-  "No apps connected yet. Pick one below.": "Подключённых приложений пока нет. Выберите ниже.",
   "Always allowed for all bots": "Всегда разрешено всем ботам",
-  "Marketplace": "Каталог",
-  "{n} matches": {
-    "one": "{n} совпадение",
-    "few": "{n} совпадения",
-    "many": "{n} совпадений"
-  },
-  "{n} apps": {
-    "one": "{n} приложение",
-    "few": "{n} приложения",
-    "many": "{n} приложений"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Поиск приложений, например gmail, calendar, notion",
-  "All categories": "Все категории",
-  "{n} actions": {
-    "one": "{n} действие",
-    "few": "{n} действия",
-    "many": "{n} действий"
-  },
   "Give to bots": "Дать ботам",
   "no sign-in needed": "вход не нужен",
   "Finish connecting": "Завершить подключение",
@@ -2237,5 +2218,8 @@
   "Join a room": "Присоединиться к комнате",
   "That isn't a room's invite link.": "Это не ссылка-приглашение в комнату.",
   "Sign in with Mistral": "Войти через Mistral",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель.",
+  "Ask the Chief to fix it": "Попросить Шефа исправить",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} не смог закончить «{task}». Что его остановило, и можешь ли ты это исправить?",
+  "Add by address": "Добавить по адресу"
 }

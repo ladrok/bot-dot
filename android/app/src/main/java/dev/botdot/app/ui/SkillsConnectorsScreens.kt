@@ -146,8 +146,7 @@ private const val COMPOSIO_KEYS = dev.botdot.app.data.Apps.COMPOSIO_KEYS
  */
 private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<dev.botdot.app.data.Bot>, onBots: (CustomServer) -> Unit, onRemove: (CustomServer) -> Unit, add: suspend (String, String, String) -> Boolean) {
     if (servers == null) return
-    item { Text(tr("Your MCP servers"), color = LocalPaper.current.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Space.s12)) }
-    if (servers.isEmpty()) item { Hint(tr("No MCP servers yet. Add one below: a remote server whose address starts with https://.")) }
+    if (servers.isNotEmpty()) item { Text(tr("Your MCP servers"), color = LocalPaper.current.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Space.s12)) }
     items(servers, key = { "s:${it.id}" }) { s ->
         val p = LocalPaper.current
         Row(Modifier.fillMaxWidth().raised(Radius.card).padding(Space.s12), verticalAlignment = Alignment.CenterVertically) {
@@ -167,7 +166,13 @@ private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<d
         var url by remember { mutableStateOf("") }
         var key by remember { mutableStateOf("") }
         var adding by remember { mutableStateOf(false) }
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+        var open by remember { mutableStateOf(false) }
+        // "Add by address" is a row; the form opens under it.
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = Space.s12, horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Add by address"), color = p.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(if (open) "−" else "+", color = p.muted, style = MaterialTheme.typography.titleMedium)
+        }
+        if (open) Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             Field(name, { name = it }, placeholder = { Text(tr("Name, e.g. Linear")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Field(url, { url = it }, placeholder = { Text("https://…/mcp") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
             Field(key, { key = it }, placeholder = { Text(tr("Key, if it needs one")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
@@ -176,7 +181,7 @@ private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<d
                 Spacer(Modifier.weight(1f))
                 TextButton(enabled = url.isNotBlank() && !adding, onClick = {
                     adding = true
-                    scope.launch { if (add(name.trim(), url.trim(), key.trim())) { name = ""; url = ""; key = "" }; adding = false }
+                    scope.launch { if (add(name.trim(), url.trim(), key.trim())) { name = ""; url = ""; key = ""; open = false }; adding = false }
                 }) { Text(tr("Add"), color = p.okText) }
             }
         }
@@ -249,6 +254,21 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
                 }
                 return@LazyColumn
             }
+            item {
+                Field(query, { query = it }, placeholder = { Text(tr("Find an app: Gmail, Notion, Slack…")) }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.s12))
+            }
+            items(found, key = { "f:${it.slug}" }) { a ->
+                Row(Modifier.fillMaxWidth().clickable { connect(a.slug) }.padding(vertical = Space.s12, horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(a.name.ifBlank { a.slug }, color = p.text, style = MaterialTheme.typography.bodyLarge)
+                        if (!a.description.isNullOrBlank()) Text(a.description!!, color = p.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    }
+                    Text(tr("Connect"), color = p.okText, style = MaterialTheme.typography.labelMedium)
+                }
+            }
             // The key, always at the top: replaced or removed here (#440).
             item {
                 // The machine's key (ADR 206): set for every account here; changed only with Advanced on.
@@ -263,8 +283,7 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
                 }
             }
             if (!i.error.isNullOrBlank()) item { Text(i.error!!, color = p.err) }
-            item { Text(tr("Connected"), color = p.text, style = MaterialTheme.typography.titleMedium) }
-            if (i.connections.isEmpty() && i.reconnect.isEmpty()) item { Hint(tr("No apps yet. Search for one below.")) }
+            if (i.connections.isNotEmpty() || i.reconnect.isNotEmpty()) item { Text(tr("Connected"), color = p.text, style = MaterialTheme.typography.titleMedium) }
             items(i.reconnect, key = { "r:${it.slug}" }) { a ->
                 Row(Modifier.fillMaxWidth().raised(Radius.card).padding(Space.s12), verticalAlignment = Alignment.CenterVertically) {
                     Text(a.name.ifBlank { a.slug }, color = p.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -299,21 +318,6 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
             }
             serverItems(servers, botsNow.orEmpty(), { serverBots = it }, { askRemoveServer = it }) { name, url, key ->
                 runCatching { api!!.addCustomServer(name, url, key) }.onSuccess { tell(tr("Added")); load() }.onError { tell(it.message ?: tr("Couldn't add")) }.isSuccess
-            }
-            item {
-                Field(query, { query = it }, placeholder = { Text(tr("Find an app: Gmail, Notion, Slack…")) }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-                    modifier = Modifier.fillMaxWidth().padding(top = Space.s12))
-            }
-            items(found, key = { "f:${it.slug}" }) { a ->
-                Row(Modifier.fillMaxWidth().clickable { connect(a.slug) }.padding(vertical = Space.s12, horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(a.name.ifBlank { a.slug }, color = p.text, style = MaterialTheme.typography.bodyLarge)
-                        if (!a.description.isNullOrBlank()) Text(a.description!!, color = p.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                    }
-                    Text(tr("Connect"), color = p.okText, style = MaterialTheme.typography.labelMedium)
-                }
             }
         }
     }

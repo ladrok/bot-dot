@@ -769,6 +769,28 @@ fun ActionChips(chips: List<Pair<CharSequence, (() -> Unit)?>>, whole: Boolean =
     }
 }
 
+/**
+ * What a run that did not finish offers under what stopped it (web: failActionsHTML): Try again when the server says it may be
+ * tried ([onRetry]), the Chief, who looks into what stopped it ([onFix]), and Details, where what Claude Code said stands
+ * ([error]) and, when the run took steps, its steps open ([onSteps]).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FailActions(error: String?, onRetry: (() -> Unit)?, onFix: () -> Unit, onSteps: (() -> Unit)? = null) {
+    val p = LocalPaper.current
+    var details by remember { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = Space.s4)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = Space.s8), horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            if (onRetry != null) Text(tr("Try again"), color = p.inkText, fontSize = Type.s14, modifier = Modifier.clip(Radius.pill).background(p.ink).clickable(onClick = onRetry).padding(horizontal = Space.s16, vertical = Space.s12))
+            Text(tr("Ask the Chief to fix it"), color = p.text, fontSize = Type.s14, modifier = Modifier.clip(Radius.pill).background(p.fill).clickable(onClick = onFix).padding(horizontal = Space.s16, vertical = Space.s12))
+            Text(tr("Details"), color = p.muted, fontSize = Type.s14, modifier = Modifier.clip(Radius.pill).clickable { details = !details; if (details) onSteps?.invoke() }.padding(horizontal = Space.s8, vertical = Space.s12))
+        }
+        if (details && !error.isNullOrBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(error, color = p.muted, fontSize = Type.s12, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(top = Space.s8))
+        }
+    }
+}
+
 /** The most a chip that is cut shows. */
 internal const val CHIP_CHARS = dev.botdot.app.data.LearnedChips.CHARS
 

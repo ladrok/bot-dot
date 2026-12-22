@@ -119,8 +119,8 @@ test('web: the Apps page draws a connection without a status, and says why when 
   });
   vm.runInContext(read('connectors.js'), ctx);
   await ctx.renderConnectors(true);
-  assert.match(root.innerHTML, /<b>GitHub MCP<\/b><div><span class="pill ">unknown<\/span>/);
-  data.connections = [{ id: 'ca_1', toolkit: 'github', app: null, usedBy: null }]; // something it can't draw
+  assert.match(root.innerHTML, /<b>GitHub MCP<\/b><\/div><div class="app-acts"><span class="pill ">unknown<\/span>/);
+  data.connections = [null]; // something it can't draw
   await ctx.renderConnectors(true);
   assert.match(root.innerHTML, /<h1>Apps<\/h1>.*<div class="req-note">Couldn't show your apps: /s);
 });

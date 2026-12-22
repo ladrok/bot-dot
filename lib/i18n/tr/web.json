@@ -761,29 +761,13 @@
   "All bots": "Tüm botlar",
   "Set up for everyone on this botdot": "Bu botdot'taki herkes için kurulu",
   "Replace": "Değiştir",
-  "Your apps": "Uygulamaların",
   "Connect again": "Yeniden bağla",
   "unknown": "bilinmiyor",
   "Bots…": "Botlar…",
   "Add account": "Hesap ekle",
   "Disconnect": "Bağlantıyı kes",
-  "No apps connected yet. Pick one below.": "Henüz bağlı uygulama yok. Aşağıdan birini seç.",
   "Always allowed for all bots": "Tüm botlara her zaman izinli",
-  "Marketplace": "Katalog",
-  "{n} matches": {
-    "one": "{n} sonuç",
-    "other": "{n} sonuç"
-  },
-  "{n} apps": {
-    "one": "{n} uygulama",
-    "other": "{n} uygulama"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Uygulama ara, ör. gmail, calendar, notion",
-  "All categories": "Tüm kategoriler",
-  "{n} actions": {
-    "one": "{n} eylem",
-    "other": "{n} eylem"
-  },
   "Give to bots": "Botlara ver",
   "no sign-in needed": "giriş gerekmez",
   "Finish connecting": "Bağlamayı bitir",
@@ -2176,5 +2160,8 @@
   "Join a room": "Bir odaya katıl",
   "That isn't a room's invite link.": "Bu bir oda davet bağlantısı değil.",
   "Sign in with Mistral": "Mistral ile giriş yap",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe ile çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe ile çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler.",
+  "Ask the Chief to fix it": "Şefe düzelttir",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} “{task}” işini bitiremedi. Onu ne durdurdu ve düzeltebilir misin?",
+  "Add by address": "Adresle ekle"
 }

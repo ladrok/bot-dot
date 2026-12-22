@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
  * opens it. Only against a botdot server that has groups, and with another bot to add.
  */
 @Composable
-fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: String, onJobs: () -> Unit, onSettings: () -> Unit, onScreen: () -> Unit, onNeeds: () -> Unit, onLearned: (skill: String?) -> Unit = { onSettings() }, onSignIn: () -> Unit = {}, onChangeProvider: () -> Unit = {}, onGroup: (String) -> Unit = {}, onFiles: () -> Unit = {}, onBack: () -> Unit) {
+fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: String, onJobs: () -> Unit, onSettings: () -> Unit, onScreen: () -> Unit, onNeeds: () -> Unit, onLearned: (skill: String?) -> Unit = { onSettings() }, onSignIn: () -> Unit = {}, onChangeProvider: () -> Unit = {}, onGroup: (String) -> Unit = {}, onFiles: () -> Unit = {}, onChiefSay: (String) -> Unit = {}, onBack: () -> Unit) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -351,7 +351,12 @@ fun BotChatScreen(app: BotDotApp, botId: String, shared: List<Uri>, sharedText: 
                                     open = RunSteps.open(stepsOpen, r), onOpen = { if (it) stepsOpen[r.id] = r.isRunning else stepsOpen.remove(r.id) }, onStop = { vm.stop(r.id) })
                                 val theirs = @Composable { ViewReplyScope(r.id, linkFilePaths = r.linkFilePaths) {
                                     val asksHere = (r.id in askedIn || (r.id == lastReply && !r.asks)) && r.status == "success"
+                                    // A failure of the newest run offers what to do about it (FailActions): the same request again, the Chief, its details.
+                                    val fixes = at == 0 && n == rounds.lastIndex && r.status == "error"
                                     TheirSide(r, open = r.id in opened, asksOpen = asksHere, features = features, timed = steps, draft = vm.drafts[r.id], plan = r.plan?.takeIf { r.id != planView?.id },
+                                        onRetry = if (fixes && dev.botdot.app.data.offersRetry(r, features)) ({ vm.retryRun(r.id) }) else null,
+                                        onFix = if (fixes) ({ onChiefSay(tr("{name} couldn't finish “{task}”. What stopped it, and can you fix it?", "name" to r.botName.ifBlank { bot?.name.orEmpty() }, "task" to r.prompt.replace(Regex("\\s+"), " ").trim().let { if (it.length > 120) it.take(119) + "…" else it })) }) else null,
+                                        onSteps = if (fixes && steps) ({ stepsOpen[r.id] = r.isRunning }) else null,
                                         learned = dev.botdot.app.data.LearnedChips.of(r, features).map { x -> x.text to when (val to = dev.botdot.app.data.LearnedChips.open(x)) { dev.botdot.app.data.LearnedChips.Open.Jobs -> onJobs; is dev.botdot.app.data.LearnedChips.Open.Settings -> ({ onLearned(to.skill) }); null -> null } })
                                     if (r.status == "success") NamedCards(needs, namedHere[r.id]) // the cards it names, to answer here (ADR 252)
                                     // Under the reply that is last in the chat, and under the run its open question is from when newer
@@ -413,7 +418,7 @@ private fun drawsAsked(r: Run): Boolean = !r.inbox.isNullOrEmpty() || when (Unre
 }
 
 @Composable
-private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features: Collection<String>? = null, draft: String? = null, plan: Plan? = null, learned: List<Pair<String, (() -> Unit)?>> = emptyList(), timed: Boolean = false) {
+private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features: Collection<String>? = null, draft: String? = null, plan: Plan? = null, learned: List<Pair<String, (() -> Unit)?>> = emptyList(), timed: Boolean = false, onRetry: (() -> Unit)? = null, onFix: (() -> Unit)? = null, onSteps: (() -> Unit)? = null) {
     val p = LocalPaper.current
     val paths = LocalPathActions.current.takeIf { r.linkFilePaths }
     // [timed]: its step line says how long it took (#636), and its reply has no footer.
@@ -457,11 +462,15 @@ private fun TheirSide(r: Run, open: Boolean = false, asksOpen: Boolean, features
         // the reply as it is written so far stands in the reply's place and grows there (ReplyDraft).
         "running" -> if (draft.isNullOrEmpty()) BotFilesRow(r.files) else TheirBubble(plain = true) { Column { MarkdownText(draftSource(draft), paths = paths, copy = false, draft = true); BotFilesRow(r.files) } }
         "success" -> reply()
-        else -> when (val ended = endedWords(r, features)) {
+        else -> when (val ended = endedWords(r, features, plain = onFix != null)) {
             // A stopped run the server says nothing of, and every stopped run of a botdot from before `ended-by`.
             is Ended.Stopped -> TheirBubble(footer, chips = learned, wholeChips = whole, plain = true) { Column { Text(ended.text, color = p.muted); PlanFold(plan) } }
-            is Ended.Problem -> TheirBubble(footer, error = true, copyText = r.error?.ifBlank { null } ?: ended.text, chips = learned, wholeChips = whole) {
-                Column { Text(ended.text, color = p.text, style = MaterialTheme.typography.bodyLarge); ReconnectCards(r.reconnect, r.botId); PlanFold(plan) }
+            // Plain words like any reply, no red box; what to do about it stands under it (FailActions).
+            is Ended.Problem -> {
+                TheirBubble(footer, plain = true, copyText = r.error?.ifBlank { null } ?: ended.text, chips = learned, wholeChips = whole) {
+                    Column { Text(ended.text, color = p.text, style = MaterialTheme.typography.bodyLarge); ReconnectCards(r.reconnect, r.botId); PlanFold(plan) }
+                }
+                if (onFix != null) FailActions(r.error, onRetry, onFix, onSteps)
             }
         }
     }

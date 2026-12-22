@@ -742,26 +742,13 @@
   "All bots": "所有机器人",
   "Set up for everyone on this botdot": "已为这台 botdot 上的所有人设置",
   "Replace": "替换",
-  "Your apps": "你的应用",
   "Connect again": "重新连接",
   "unknown": "未知",
   "Bots…": "机器人…",
   "Add account": "添加账号",
   "Disconnect": "断开连接",
-  "No apps connected yet. Pick one below.": "还没有连接应用。从下面选一个吧。",
   "Always allowed for all bots": "对所有机器人始终允许",
-  "Marketplace": "应用目录",
-  "{n} matches": {
-    "other": "{n} 个结果"
-  },
-  "{n} apps": {
-    "other": "{n} 个应用"
-  },
   "Search apps, e.g. gmail, calendar, notion": "搜索应用，如 gmail、calendar、notion",
-  "All categories": "全部类别",
-  "{n} actions": {
-    "other": "{n} 个操作"
-  },
   "Give to bots": "分配给机器人",
   "no sign-in needed": "无需登录",
   "Finish connecting": "完成连接",
@@ -2115,5 +2102,8 @@
   "Join a room": "加入房间",
   "That isn't a room's invite link.": "这不是房间的邀请链接。",
   "Sign in with Mistral": "使用 Mistral 登录",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。"
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。",
+  "Ask the Chief to fix it": "请幕僚长修复",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
+  "Add by address": "通过地址添加"
 }

@@ -1028,5 +1028,8 @@
   "Setting when reports come": "Настраивает, когда приходят отчёты",
   "Writing a report": "Пишет отчёт",
   "Looking at its other runs": "Смотрит свои другие запуски",
-  "Looking at my other runs": "Смотрю мои другие запуски"
+  "Looking at my other runs": "Смотрю мои другие запуски",
+  "Only the owner presses Try again": "Нажать «Повторить» может только владелец.",
+  "This run can't be tried again.": "Этот запуск нельзя повторить.",
+  "Too much waits for this bot: try again in a moment.": "Слишком много ждёт этого бота: попробуйте через минуту."
 }

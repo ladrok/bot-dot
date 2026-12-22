@@ -593,6 +593,8 @@ fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashb
                 return@forEach
             }
             add(about(a.bot, when {
+                // What the card says first: the action itself (`headline`), as the web page's rows say it.
+                !a.headline.isNullOrBlank() -> a.headline.orEmpty()
                 // A tool: what its notification says under the bot's name ("Asks to install gh"), as one line. The
                 // words are made here, because `GET /api/asks` has no such line; without the tool's name, the title.
                 ToolCard.isTool(a) -> ToolCard.name(a).let { tool -> if (tool.isNotEmpty()) tr("{who} asks to install {tool}", "who" to who, "tool" to tool) else if (a.title.isNotBlank()) "$who: ${a.title}" else tr("{who} asks to install a tool", "who" to who) }

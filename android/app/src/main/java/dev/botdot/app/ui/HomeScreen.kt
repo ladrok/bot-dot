@@ -196,7 +196,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val chiefWho = chiefNamed()
     val chiefName = chiefWho.name
     val needsWho = remember(waiting, chiefWho) { waiting.map { if (it.color == null) chiefWho else Named("", it.color, it.outfit) } }
-    val needs = waitingCount(waiting) // the one count, for the list's row and for Home's tab
+    val needs = waitingCount(waiting) // the one count, for the phone's Needs you and the list's "Waiting on me"
     val chiefBusy = home.chiefBusy // the logo's dot pulses while it works
     // The catch-up line under the Chief's row (CatchUp, ADR 299). A tap opens what it points to, which ends it (MainActivity).
     val catchUpRow: (@Composable () -> Unit)? = home.catchUp?.let { line ->
@@ -395,6 +395,12 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                     .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't answer"), android.widget.Toast.LENGTH_LONG).show() }
                 store.needs.refresh()
             }
+        }, onAlways = { id ->
+            scope.launch {
+                runCatching { (api ?: throw ApiException(tr("Can't reach botdot."))).answerAsk(id, true, always = true) }
+                    .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't answer"), android.widget.Toast.LENGTH_LONG).show() }
+                store.needs.refresh()
+            }
         })
         BoardCards(dash, bots.orEmpty(), onClick = onDashboard, onEdit = if (dev.botdot.app.data.HomeTiles.shows(server?.features)) ({ choosingHome = true }) else null)
         RoomsRow(app) { onOpen("rooms") }
@@ -507,8 +513,8 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                         AppUpdateBanner(api, server) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }
                 }
-                // The top group, as the web page's: Home (the Board), the Chief and Needs you, the one thing that waits for the owner.
-                topGroup(active, chiefName, chiefBusy, home.chiefUnread, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
+                // The top group, as the web page's: Home (Needs you first, then the Board and Today) and the Chief.
+                topGroup(active, chiefName, chiefBusy, home.chiefUnread, onBoard = onHome, onChief = onChief, catchUp = catchUpRow)
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
                 if (pages.isNotEmpty()) item(key = "waiting") { WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s8, vertical = Space.s4), onChange = setWaiting) }
                 if (home.nothingWaits(active)) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }

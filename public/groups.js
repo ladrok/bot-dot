@@ -89,9 +89,9 @@ function groupLine(g) {
 function groupContactHTML(g, wide = false) {
   const line = groupLine(g);
   const place = g.pinned > 0 ? `data-pin="${g.pinned}"` : `data-group="${esc(g.category || '')}" data-place="${groupsIn(g.category || '').indexOf(g) + 1}"`;
-  // From 1001 px a group is a row of two lines like a bot: its name over its status (list.js, statusLine); below it, over its last message.
+  // From 1001 px a group is a row of one line like a bot: its name and, at its end, its state when it is not quiet (list.js, stateEnd); below it, over its last message.
   const body = wide
-    ? `<div class="grow"><div class="top"><span class="name">${esc(g.name)}</span></div>${statusLine(g)}</div>${line.after}`
+    ? `<div class="grow"><div class="top"><span class="name">${esc(g.name)}</span></div></div>${stateEnd(g)}`
     : `<div class="grow"><div class="top"><span class="name">${esc(g.name)}</span><span class="time">${esc(shortTime(g.last?.at))}</span>${line.after}</div>
         <div class="prev ${line.cls}">${line.who ? `<span class="who">${esc(line.who)}:</span> ` : ''}${esc(line.prev)}</div></div>`;
   return `

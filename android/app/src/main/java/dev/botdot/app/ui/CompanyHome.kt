@@ -246,6 +246,11 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                     runCatching { (ui.api ?: throw dev.botdot.app.data.ApiException(tr("Can't reach botdot."))).answerAsk(id, yes) }.onFailure { ui.tell(it.message ?: tr("Couldn't answer")) }
                     ui.app.store.needs.refresh()
                 }
+            }, onAlways = { id ->
+                ui.scope.launch {
+                    runCatching { (ui.api ?: throw dev.botdot.app.data.ApiException(tr("Can't reach botdot."))).answerAsk(id, true, always = true) }.onFailure { ui.tell(it.message ?: tr("Couldn't answer")) }
+                    ui.app.store.needs.refresh()
+                }
             })
         }
         if (!overview && !one) rows()

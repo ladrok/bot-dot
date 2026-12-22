@@ -19,6 +19,24 @@ object NeedsRows {
     /** Whether a tap on the row's words opens its chat: a row answered on Home. Any other row opens Needs you as a whole. */
     fun opensChat(w: Waiting): Boolean = w.permission != null || w.act != null
 
+    /**
+     * What a row of a rule to lift says beside its action ([Waiting.text]): the card it stands for ([id]), the line under it
+     * ([lead]) and its answers in the server's words, the second yes ([always]) and the two others ([yes] is missing where the
+     * card gives none).
+     */
+    data class Says(val id: String, val lead: String?, val yes: String?, val always: String?, val no: String)
+
+    /**
+     * The words and answers of [w], from the cards that wait ([asks]): the card whose action the row says, from the same bot and
+     * group. null for a row that cannot say it all: it opens its card. [Waiting] itself is unchanged, so that the iOS app's rows
+     * stay as they are until it draws the same.
+     */
+    fun says(w: Waiting, asks: List<Ask>?): Says? {
+        val a = asks?.firstOrNull { it.rowSaysAll && it.headline == w.text && it.bot?.id == w.bot && it.group?.id == w.group } ?: return null
+        val ans = a.answers ?: return null
+        return Says(a.id, a.lead?.takeIf { it.isNotBlank() }, ans.yes?.label, ans.always?.label, ans.no.label)
+    }
+
     /** Where a row's words open: the group it was asked in, else its bot's chat, else Needs you. */
     sealed class Opens {
         data class Group(val id: String) : Opens()

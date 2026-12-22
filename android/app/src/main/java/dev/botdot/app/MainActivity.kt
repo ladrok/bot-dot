@@ -52,7 +52,6 @@ import dev.botdot.app.ui.Space
 import dev.botdot.app.ui.SpaceRail
 import dev.botdot.app.ui.BOARD
 import dev.botdot.app.ui.HomePage
-import dev.botdot.app.data.HomeTab
 import dev.botdot.app.ui.rememberSpaceWays
 import dev.botdot.app.data.Appearance
 import dev.botdot.app.data.Spaces
@@ -358,7 +357,7 @@ class MainActivity : ComponentActivity() {
                 val projectIds = projects.map { it.id }
                 val spaceList = remember(projects, botsNow, waitingNow, groupsNow, needsHeld) { Spaces.list(projects, botsNow.orEmpty(), waitingNow, groupsNow.orEmpty(), needsHeld) }
                 var searchAsk by rememberSaveable { mutableStateOf(0) }
-                var scrollToToday by remember { mutableStateOf(false) } // the list's Needs you row asks Home to scroll to Today
+                var scrollToNeeds by remember { mutableStateOf(false) } // a shortcut to what waits asks Home to scroll to its top, where Needs you is
                 fun goSpace(id: String, keep: Boolean = true) {
                     val request = ++conversationRequest
                     space = id
@@ -471,8 +470,8 @@ class MainActivity : ComponentActivity() {
                         onNew = { open("chief/new") },
                         onDashboard = { open("dashboard") },
                         onHit = { h -> app.jump = h; if (h.chatId != null) open("chief/${h.chatId}") else if (h.group != null) open("group/${h.group?.id}") else h.bot?.let { open("bot/${it.id}") } },
-                        // Beside Home's page: its Today, at the tab of what waits.
-                        onNeedsYou = if (mainPanel) ({ opened(dev.botdot.app.data.CatchUp.Opened.Needs); scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id) }; scrollToToday = true; panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) }) else ({ open("needs") }),
+                        // Beside Home's page: its top, where what waits stands.
+                        onNeedsYou = if (mainPanel) ({ opened(dev.botdot.app.data.CatchUp.Opened.Needs); scrollToNeeds = true; panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) }) else ({ open("needs") }),
                         onHome = { panelKept = SettingsPanel.chosen(panelKept, room); nav.popBackStack("home", inclusive = false) },
                         onOpen = { open(it) },
                         // Beside the chat the list's width says what a row shows.
@@ -574,7 +573,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("home") {
                         if (homePage) HomePage(app, onAllTiles = { open("dashboard") }, onTile = { app.boardTile = it; open("dashboard") }, onChat = { open("chief/$it") }, onGroup = { open("group/$it") },
-                            scrollToToday = scrollToToday, onScrolled = { scrollToToday = false })
+                            scrollToNeeds = scrollToNeeds, onScrolled = { scrollToNeeds = false }, onBot = { open("bot/$it") })
                         else if (wide) ChiefScreen(app, "latest", emptyList(), "", onSettings = { panelKept = SettingsPanel.toggle(panelKept, SettingsPanel.CHIEF) }, onNeeds = { nav.navigate("needs") },
                             onBot = { open("bot/$it") }, onScreen = { nav.navigate("screen/$it") }, onSkills = { nav.navigate("skills") }, onSignIn = { nav.navigate("settings") { launchSingleTop = true } }, onChangeProvider = ::openModelSettings, onFiles = { nav.navigate("files/${UploadedFiles.CHIEF}") }, onGroup = { openGroup(it) }, onProject = { goSpace(it) }) {}
                         else Home(Modifier.fillMaxSize())
@@ -662,7 +661,11 @@ class MainActivity : ComponentActivity() {
                     }
                     // Add: a new chat with the Chief, who builds the Board, its box started for the owner to finish.
                     composable("dashboard") { DashboardScreen(app, onBot = { nav.navigate("bot/$it") }, onNeeds = { nav.navigate("needs") }, onAdd = { app.chiefWords = dev.botdot.app.data.BoardWords.START; open("chief/new") }, onChangeApp = { app.chiefWords = it; open("chief/new") }) { nav.popBackStack() } }
-                    composable("needs") { e -> NeedsYouScreen(app, onGroup = openGroup, onChat = { nav.navigate("chief/$it") }, onDone = { if (nav.currentBackStackEntry == e) nav.popBackStack() }) { nav.popBackStack() } }
+                    composable("needs") { e ->
+                        // From 840 dp Home is Needs you at its top (#2558): every way into the page leads there.
+                        if (homePage) LaunchedEffect(Unit) { scrollToNeeds = true; nav.popBackStack("home", inclusive = false) }
+                        else NeedsYouScreen(app, onGroup = openGroup, onChat = { nav.navigate("chief/$it") }, onDone = { if (nav.currentBackStackEntry == e) nav.popBackStack() }) { nav.popBackStack() }
+                    }
                     // A bot's files, or the Chief's (#603), full screen.
                     // Storage opens one at a folder: ?root=…&path=…; the board's Files tile also opens a file over it: &file=….
                     composable("files/{id}?root={root}&path={path}&file={file}", arguments = listOf(navArgument("root") { defaultValue = "" }, navArgument("path") { defaultValue = "" }, navArgument("file") { defaultValue = "" })) { e ->

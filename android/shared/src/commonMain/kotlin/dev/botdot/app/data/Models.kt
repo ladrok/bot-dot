@@ -1104,6 +1104,12 @@ data class Ask(
     /** Whether such a card takes a yes: it shows all the yes does, no row clipped and nothing too long to show. */
     val chiefActionYes: Boolean get() = kind == "chief-action" && !rowsCut && !tooLong
 
+    /**
+     * Whether Home's row answers a rule to lift on its own: the card says the whole action (`headline`), its answers come in
+     * the server's words (`answers`), and nothing is too long to show or cut. Any other card is opened from its row.
+     */
+    val rowSaysAll: Boolean get() = kind == "override" && !headline.isNullOrBlank() && answers != null && !tooLong && !rowsCut
+
     /** A shared room's card (kind "room-tool" or "room-post", docs/api.md "Shared rooms: the owner's mention"). */
     val isRoomCard: Boolean get() = kind == "room-tool" || kind == "room-post"
 

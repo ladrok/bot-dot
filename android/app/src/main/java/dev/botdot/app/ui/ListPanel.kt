@@ -30,7 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -68,8 +68,8 @@ import dev.botdot.app.data.tr
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-// The list of a wide window (ADR 283), the web page's: the Board, the Chief of Staff and Needs you first, then the
-// pages of Keypad.pages, each bot and group a row with its head, its name and its status line. The rows' order, their
+// The list of a wide window (ADR 283), the web page's: Home and the Chief of Staff first, then the
+// pages of Keypad.pages, each bot and group a row with its head, its name and, when it is not quiet, its state. The rows' order, their
 // digits and their status are the keypad's pure rules; this file only draws them.
 
 /** The tags of the list's rows of the top group (the tests of the list). */
@@ -83,11 +83,11 @@ internal sealed interface NavMark {
     data object ChiefHead : NavMark
 }
 
-internal val BOARD_MARK = NavMark.Icon(Icons.Outlined.GridView)
+internal val BOARD_MARK = NavMark.Icon(Icons.Outlined.Home)
 internal val NEEDS_MARK = NavMark.Icon(Icons.Outlined.Notifications)
 
 /**
- * A row of the list's top group (Board, the Chief, Needs you): its mark, its name and what stands after it ([after]: a
+ * A row of the list's top group (Home, the Chief): its mark, its name and what stands after it ([after]: a
  * count, or the dots of new replies). [active]: its page is the one in the main panel, so the row is raised.
  */
 @Composable
@@ -122,9 +122,8 @@ internal fun ListSeparator() {
 }
 
 /**
- * A bot's or a group's row in the list: its head, its name with the dots of its new replies after it, and under the name
- * its status line ([KeyLook.status]): a dot in the state's colour and the status's words, or while it works what it
- * does. [active]: its chat is the one in the main panel. [number]: its digit (1 to 9), shown while a hardware keyboard is
+ * A bot's or a group's row in the list, one line: its head and its name, and at the end its state ([KeyLook.status])
+ * when it is not quiet ([StateEnd]). [active]: its chat is the one in the main panel. [number]: its digit (1 to 9), shown while a hardware keyboard is
  * attached; 0: none. [lifted]: it is being dragged; the list shows where it lands as it moves.
  */
 @Composable
@@ -154,39 +153,34 @@ internal fun PanelRow(look: KeyLook, active: Boolean, modifier: Modifier = Modif
             .semantics { selected = active }.clickable(onClickLabel = look.name, onClick = onClick).padding(horizontal = Space.s8, vertical = Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KeyHead(look, 40)
+        KeyHead(look, 32)
         Spacer(Modifier.size(10.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(look.name, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag(KEY_NAME))
-                // What asks the owner says so in its status line: the dots are for what is only new.
-                if (!look.asks) UnreadDots(look.unread, look.color, Modifier.padding(start = Space.s8))
-                Spacer(Modifier.weight(1f))
-                if (number in 1..9) Text("$number", color = p.faint, fontSize = Type.s12, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = Space.s8))
-            }
-            if (shows == ListWidth.Shows.ALL) StatusLine(look)
-        }
+        // One line (#2558): the name, then what is not quiet at the end. A bot at rest has its name alone.
+        Text(look.name, color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag(KEY_NAME))
+        StateEnd(look, words = shows == ListWidth.Shows.ALL)
+        if (number in 1..9) Text("$number", color = p.faint, fontSize = Type.s12, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = Space.s8))
     }
 }
 
 /**
- * A row's status line (#664): a dot in the state's colour and the status's muted words (#724), or while it works what it
- * does now (and which member, for a group). Needs you, the one that asks for the owner, keeps its amber and weight 600.
- * TalkBack reads the status's words and its time.
+ * A row's state, at its end (#664, #2558): said only when it is not quiet ([Keypad.quiet]): Working, Needs you, Couldn't
+ * finish, or how many are unread, once and in no bot's colour ([words]: a row too narrow for them has the state's dot). What a working bot does stands in what TalkBack reads, with
+ * the status's words and its time. Needs you, the one that asks for the owner, keeps its amber and weight 600.
  */
 @Composable
-private fun StatusLine(look: KeyLook) {
+private fun StateEnd(look: KeyLook, words: Boolean) {
     val p = LocalPaper.current
     val kind = look.status.kind
+    if (Keypad.quiet(kind)) return
     val loud = Keypad.loud(kind)
     val live = kind == Keypad.StatusKind.WORKING && look.line.isNotBlank()
-    val text = if (!live) look.status.text else if (look.who.isNotEmpty()) "${look.who}: ${look.line}" else look.line
+    val doing = if (!live) "" else if (look.who.isNotEmpty()) "${look.who}: ${look.line}" else look.line
     val said = listOf(look.status.text, look.time).filter { it.isNotEmpty() }.joinToString(", ")
-    Row(Modifier.padding(top = Space.s4).testTag(KEY_STATE).semantics(mergeDescendants = true) { contentDescription = if (live) "$said: $text" else said },
+    Row(Modifier.padding(start = Space.s8).testTag(KEY_STATE).semantics(mergeDescendants = true) { contentDescription = if (live) "$said: $doing" else said },
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(statusDot(kind, p)))
-        Spacer(Modifier.width(Space.s8))
-        Text(text, color = if (loud) p.warnText else p.muted, fontSize = Type.s12, fontWeight = if (loud) FontWeight.SemiBold else FontWeight.Normal, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A row too narrow for words has the state's dot alone.
+        if (kind != Keypad.StatusKind.UNREAD || !words) { Box(Modifier.size(6.dp).clip(CircleShape).background(statusDot(kind, p))); if (words) Spacer(Modifier.width(Space.s8)) }
+        if (words) Text(look.status.text, color = if (loud) p.warnText else p.muted, fontSize = Type.s12, fontWeight = if (loud) FontWeight.SemiBold else FontWeight.Normal, lineHeight = Type.line16, maxLines = 1)
     }
 }
 
@@ -217,7 +211,7 @@ internal const val PAGE_HEADING = "page-heading"
 
 private const val PAGE = "page:"
 
-/** The Board row of the wide list is the active one while Home (or the Board's page) is in the main panel. */
+/** The Home row of the wide list is the active one while Home (or the Board's page) is in the main panel. */
 internal const val BOARD = "board"
 
 /** The Chief's row is the active one while its chat is in the main panel. */
@@ -311,14 +305,13 @@ internal fun landing(order: List<String>, id: String, pages: List<Keypad.Page>, 
 }
 
 /**
- * The top group of the list (ADR 283): the Board, which opens Home, the Chief of Staff and Needs you with how many wait
- * ([needs]); under it a line. [active]: [BOARD], the Chief ([CHIEF_ROW]), or none of them.
+ * The top group of the list (ADR 283, #2558): Home, which shows what waits first, then the Board and Today, and the Chief of
+ * Staff; under it a line. [active]: [BOARD] (Home), the Chief ([CHIEF_ROW]), or none of them.
  */
-internal fun LazyListScope.topGroup(active: String?, chiefName: String, chiefBusy: Boolean, chiefUnread: Int, needs: Int, onBoard: () -> Unit, onChief: () -> Unit, onNeeds: () -> Unit, catchUp: (@Composable () -> Unit)? = null) {
-    item(key = "nav-board") { NavRow(BOARD_MARK, dev.botdot.app.data.BoardWords.NAME, active == BOARD, NAV_BOARD, onClick = onBoard) }
+internal fun LazyListScope.topGroup(active: String?, chiefName: String, chiefBusy: Boolean, chiefUnread: Int, onBoard: () -> Unit, onChief: () -> Unit, catchUp: (@Composable () -> Unit)? = null) {
+    item(key = "nav-board") { NavRow(BOARD_MARK, tr("Home"), active == BOARD, NAV_BOARD, onClick = onBoard) }
     item(key = "nav-chief") { NavRow(NavMark.ChiefHead, chiefName, active == CHIEF_ROW, NAV_CHIEF, busy = chiefBusy, after = { UnreadDots(chiefUnread, CHIEF_COLOR) }, onClick = onChief) }
     if (catchUp != null) item(key = "catch-up") { catchUp() }
-    item(key = "nav-needs") { NavRow(NEEDS_MARK, tr("Needs you"), false, NAV_NEEDS, after = { CountChip(needs, hot = true) }, onClick = onNeeds) }
     item(key = "nav-sep") { ListSeparator() }
 }
 

@@ -222,10 +222,10 @@ test('web: a list of figures only has no search, a mark for the Board, and a lin
   assert.doesNotMatch(html, /side-search-btn/);
 });
 
-// What a row and the top of the list hold from 1001 px (list.js, drawContacts): the status line under the name, the dots and the "?"
+// What a row and the top of the list hold from 1001 px (list.js, drawContacts): a state at the end of the line (not quiet only), the dots and the "?"
 // after the figure, the Needs you count, the catch-up line, "Waiting on me" and "No bot waits on you". Each stands in a narrow list.
 const BELOW_ROW = (...rest) => [...ROW, ...rest];
-const ST = BELOW_ROW({ tag: 'div', classes: ['grow'], index: 2 }, { tag: 'div', classes: ['st'], index: 2 });
+const END = BELOW_ROW({ tag: 'span', classes: ['st-end', 'working'], index: 3 }); // a state that is not quiet, at the row's end
 const AFTER = (cls) => BELOW_ROW({ tag: 'span', classes: [cls], index: 3 });
 const LISTING = [...SIDE, { tag: 'div', classes: ['contacts'], index: 3 }];
 const FILTER = [...LISTING, { tag: 'div', classes: ['list-filter'], index: 5 }];
@@ -233,10 +233,12 @@ const FILTER_BUTTON = [...FILTER, { tag: 'button', classes: ['on'], index: 1 }];
 const inFilter = (cls, tag = 'span') => [...FILTER_BUTTON, { tag, classes: [cls], index: 1 }];
 const pos = (rules, chain) => winner(rules, chain, 'position')?.value || 'static';
 
-test('web: a list of figures only shows no status line, and its dots, its "?" and its count stand at the figure\'s corner', () => {
+test('web: a list of figures only says a state as a dot, and its dots, its "?" and its count stand at the figure\'s corner', () => {
   for (const [side, figures] of [[300, false], [240, false], [200, false], [140, false], [139, true], [110, true], [72, true]]) {
     const rules = cssAt(1400, side);
-    assert.equal(shown(rules, ST), !figures, `${side}: the status line ("Watching, last 09:00 AM", "1 unread")`);
+    assert.equal(shown(rules, END), true, `${side}: a state that is not quiet ("Working", "1 unread") is always said`);
+    assert.equal(pos(rules, END) === 'absolute', figures, `${side}: the state ${figures ? 'is a dot at the figure\'s corner' : 'ends the line, in words'}`);
+    assert.equal(winner(rules, END, 'width')?.value === '9px', figures, `${side}: ${figures ? 'a dot of 9px, its words in its title' : 'its words are drawn'}`);
     for (const cls of ['unread-dots', 'asks-mark', 'count']) {
       assert.equal(shown(rules, AFTER(cls)), true, `${side}: the ${cls} of a row`);
       assert.equal(pos(rules, AFTER(cls)) === 'absolute', figures, `${side}: the ${cls} ${figures ? 'is laid over the row\'s corner, so the figure stays in the middle' : 'stands in the row'}`);

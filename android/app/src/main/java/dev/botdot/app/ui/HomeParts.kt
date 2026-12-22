@@ -325,7 +325,7 @@ internal val HOME_TILES: String get() = tr("Tiles on home")
  * shows the rest. The first [NEEDS_ROWS] rows, then how many more.
  */
 @Composable
-internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (dev.botdot.app.data.Waiting) -> dev.botdot.app.data.Spaces.Space? = { null }, onReview: () -> Unit, onChat: (dev.botdot.app.data.Waiting) -> Unit = { onReview() }, onAnswer: (String, Boolean) -> Unit) {
+internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (dev.botdot.app.data.Waiting) -> dev.botdot.app.data.Spaces.Space? = { null }, onReview: () -> Unit, onChat: (dev.botdot.app.data.Waiting) -> Unit = { onReview() }, onAnswer: (String, Boolean) -> Unit, onAlways: (String) -> Unit) {
     val p = LocalPaper.current
     val shape = Radius.card
     val chief = chiefNamed()
@@ -346,10 +346,24 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (d
             Box(Modifier.size(6.dp).clip(CircleShape).background(p.warn)) // what was the tinted frame (#723)
             Spacer(Modifier.size(Space.s8))
             val words = if (!dev.botdot.app.data.NeedsRows.opensChat(w)) Modifier else Modifier.clip(Radius.small).clickable(onClickLabel = w.text) { onChat(w) }
-            Text(w.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(words))
+            // A rule a bot asks to lift says its whole action, its line and its answers in the server's words, answered on the row (#2558);
+            // no row is cut to two lines: what it says is all there is, else its card is a tap away.
+            val says = dev.botdot.app.data.NeedsRows.says(w, needs?.asks)
+            Column(Modifier.weight(1f).then(words)) {
+                Text(w.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, fontWeight = if (says != null) FontWeight.SemiBold else FontWeight.Normal)
+                says?.lead?.let { Text(it, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16) }
+            }
             // An ask from a project's bot, on Home (#841): that project's small square.
             projectOf(w)?.let { s -> Box(Modifier.padding(start = Space.s8).semantics { contentDescription = s.name }) { SpaceSquare(s.name, s.color, 18.dp) } }
-            w.permission?.let { id ->
+            if (says != null) {
+                val id = says.id
+                Spacer(Modifier.size(6.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    says.yes?.let { Text(it, color = p.inkText, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).background(p.ink).clickable { onAnswer(id, true) }.padding(horizontal = Space.s16, vertical = Space.s8)) }
+                    says.always?.let { Text(it, color = p.text, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).clickable { onAlways(id) }.padding(horizontal = Space.s12, vertical = Space.s8)) }
+                    Text(says.no, color = p.muted, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).clickable { onAnswer(id, false) }.padding(horizontal = Space.s12, vertical = Space.s8))
+                }
+            } else w.permission?.let { id ->
                 Spacer(Modifier.size(6.dp))
                 Text(tr("No"), color = p.muted, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).clickable { onAnswer(id, false) }.padding(horizontal = Space.s12, vertical = Space.s8))
                 Text(tr("Allow"), color = p.inkText, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).background(p.ink).clickable { onAnswer(id, true) }.padding(horizontal = Space.s16, vertical = Space.s8))

@@ -15,10 +15,10 @@ function page() {
     ...words, ...finders(doc), esc, state, chiefFigure: () => '', chiefTitle: () => 'A < B',
     openChiefChat: (id) => opened.push(id), boardTiles: () => [], canHome: () => false, needsCount: () => state.waiting || 0,
     setTileSize() {}, redrawTiles() {}, tileResizing: () => false, wireTileResize() {}, placeAsk() {}, fadeNotes() {},
-    drawNeedCards() {}, needsItems: () => [], askingItems: () => [], drawBoardLine() {},
+    needsItems: () => [], needsDone: new Map(), approveAll: () => ({ takes: [], label: "", line: "" }), decide: async () => {}, refreshNeeds() {}, batched: (l) => l, askingItems: () => [], drawBoardLine() {}, drawHTML: (el, html) => { el.innerHTML = html; return true; }, filling: () => false, wireNeedRows() {}, wireNeedCards() {}, wireBatchCards() {}, wireAsking() {}, toSeenNeed() {}, openNeedInChat() {}, retryRun() {}, activityRuns: () => [],
     wireWaitingSwitch() {}, shownPages: (p) => p, Unread: { dots: () => '' }, CHIEF_COLOR: '', messageChief: () => '',
   });
-  const parts = { '#home-board': board, '#home-tabs': element(), '#home-panel': panel };
+  const parts = { '#home-needs': element(), '#home-board': board, '#home-panel': panel };
   root.querySelector = (sel) => parts[sel];
   vm.runInContext(`${cut('const drawnKey = ', "// The Chief's row (Esc)")}
     ${cut('// The Chief\'s chat, ready to write in.', '// Needs you on a phone')}

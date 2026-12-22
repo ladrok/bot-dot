@@ -48,6 +48,9 @@ data class ChartPlot(
     /** There are bars on both sides of zero: it has a line of its own, unbroken, across the plot. */
     val zero: Boolean get() = bars && lo < 0 && hi > 0
 
+    /** The points of a line with no other in their stretch: each a dot ([BoardChart.DOT]), since a line of one point has no length. */
+    val dots: List<ChartMark> get() = if (bars) emptyList() else marks.groupBy { it.line to it.run }.values.filter { it.size == 1 }.map { it.single() }
+
     /** The numbers of the axis at the top and at the bottom, with the unit. */
     val axisHi: String get() = BoardKit.num(hi) + suffix
     val axisLo: String get() = BoardKit.num(lo) + suffix
@@ -69,6 +72,9 @@ data class ChartPlot(
 }
 
 object BoardChart {
+    /** A value alone between two gaps is a round dot this wide (dp, points), three times its line: the web page's KIT_DOT. */
+    const val DOT = 6.0
+
     /**
      * [b]'s series as drawn: from `series`, or (one line, or an older server) from `points`, in the chart's own colour
      * (the block's `color` is already the chart's, so the line has none of its own).

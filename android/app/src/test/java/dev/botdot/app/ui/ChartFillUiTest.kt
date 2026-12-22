@@ -82,6 +82,10 @@ class ChartFillUiTest {
         val chart = draw(Block(type = "chart", style = "area", series = listOf(ChartSeries(listOf(0.0, null, 1.0, null, 2.0)))))
         assertColor("the point", red, chart.at(0.5f, 0.5f))
         assertColor("under it", LightPaper.bg, chart.at(0.5f, 0.75f))
+        // 6 dp wide (#2573), on 200 by 72 dp at two pixels each.
+        assertColor("2 dp beside its middle", red, Color(chart.getPixel(200 + 4, 72)))
+        assertColor("2 dp under its middle", red, Color(chart.getPixel(200, 72 + 4)))
+        assertColor("4 dp under its middle", LightPaper.bg, Color(chart.getPixel(200, 72 + 8)))
     }
 
     @Test fun aMissingPointBreaksTheArea() {

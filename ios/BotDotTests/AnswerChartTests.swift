@@ -104,6 +104,10 @@ final class AnswerChartTests: XCTestCase {
 
             let alone = try plot(chart("alone"), scheme)
             assertColor(alone.at(0.5, 0.3), red, "\(scheme): a value alone between two gaps")
+            // 6 points wide (#2573), on a plot of 200 by 72.
+            assertColor(alone.at(0.5, 0.3 + 2.0 / 72), red, "\(scheme): 2 points under its middle")
+            assertColor(alone.at(0.5 + 2.0 / 200, 0.3), red, "\(scheme): 2 points beside it")
+            assertColor(alone.at(0.5, 0.3 + 4.5 / 72), paper, "\(scheme): 4.5 points under it")
             assertColor(alone.at(0.5, 0.75), paper, "\(scheme): under it")
 
             let several = try plot(#"{"type":"chart","series":[{"points":[4,4]},{"points":[2,2]},{"points":[0,0]}],"source":"s"}"#, scheme)

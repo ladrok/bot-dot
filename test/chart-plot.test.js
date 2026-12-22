@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { esc, words } = require('./web-page');
-const { cases } = require('./fixtures/chart-cases.json');
+const { cases, dot } = require('./fixtures/chart-cases.json');
 
 const ctx = vm.createContext({ ...words, esc });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'blocks.js'), 'utf8'), ctx);
@@ -22,6 +22,9 @@ test('web: every chart has the plot the phones have', () => {
     assert.deepEqual(plain(plot.marks.map((m) => [m.line, m.run, m.at, m.from, m.to])), want.marks, name);
     assert.deepEqual(['bottom', 'top'].map((at) => html.match(new RegExp(`class="kit-y ${at}">([^<]*)<`))[1]), want.axis, `${name}: the axis`);
     assert.equal(html.includes('class="zero"'), want.zero, `${name}: the line at zero`);
+    const dots = plot.bars ? [] : plot.marks.filter((m) => plot.marks.filter((o) => o.line === m.line && o.run === m.run).length === 1);
+    assert.deepEqual(plain(dots.map((m) => [m.line, m.at])), want.dots || [], `${name}: the dots`);
+    assert.equal(html.split(`;stroke-width:${dot}"`).length - 1, dots.length, `${name}: each dot ${dot} wide`);
   }
 });
 

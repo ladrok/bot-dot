@@ -16,7 +16,9 @@ import kotlin.test.assertNull
 /** A chart's scale, stacking and marks (#2572), by the table the web page's kitPlot is checked against (test/chart-plot.test.js). */
 class ChartCasesTest {
     @Test fun everyCaseHasTheWebPagesPlot() {
-        val cases = Json.parseToJsonElement(fixture("chartCases")).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
+        val table = Json.parseToJsonElement(fixture("chartCases")).jsonObject
+        assertEquals(table.getValue("dot").jsonPrimitive.double, BoardChart.DOT)
+        val cases = table.getValue("cases").jsonArray.map { it.jsonObject }
         for (c in cases) {
             val name = c.getValue("name").jsonPrimitive.content
             val block = Api.JSON.decodeFromJsonElement(Block.serializer(), c.getValue("block"))
@@ -31,6 +33,7 @@ class ChartCasesTest {
             assertEquals(want.getValue("axis").jsonArray.map { it.jsonPrimitive.content }, listOf(plot.axisLo, plot.axisHi), "$name: the axis")
             assertEquals(want.getValue("zero").jsonPrimitive.boolean, plot.zero, "$name: the line at zero")
             assertEquals(numbers(want.getValue("marks").jsonArray), plot.marks.map { listOf(it.line.toDouble(), it.run.toDouble(), it.at.toDouble(), it.from, it.to) }, "$name: the marks")
+            assertEquals(numbers(want["dots"]?.jsonArray ?: JsonArray(emptyList())), plot.dots.map { listOf(it.line.toDouble(), it.at.toDouble()) }, "$name: the dots")
         }
     }
 

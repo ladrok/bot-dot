@@ -1,4 +1,4 @@
-// Optional browser check of the charts, on the Board's kit and in an answer view (#2560, #2561, #2572):
+// Optional browser check of the charts, on the Board's kit and in an answer view (#2560, #2561, #2572, #2573):
 //   NODE_PATH=<directory containing playwright> node test/browser/chart-gaps.cjs [shots dir]
 // A value with a missing value on each side is a round dot in its line's colour, with no area under it; a gap breaks the
 // line and its area; an area reaches the lowest value, not zero; a stacked bar's value below zero is under its line at

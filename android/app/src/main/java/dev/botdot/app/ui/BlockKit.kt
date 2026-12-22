@@ -236,9 +236,10 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
                     }
                     val line = Path()
                     line.moveTo(points.first().x, points.first().y)
-                    points.forEach { line.lineTo(it.x, it.y) } // the first point too: a stretch of one is a round dot
+                    points.drop(1).forEach { line.lineTo(it.x, it.y) }
                     drawPath(line, c, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
+                plot.dots.forEach { m -> drawCircle(colors[m.line], BoardChart.DOT.dp.toPx() / 2, Offset(plot.at(m.at).toFloat() * size.width, y(m.to))) }
                 picked?.let { i ->
                     val x = plot.at(i).toFloat() * size.width
                     drawLine(cursor, Offset(x, 0f), Offset(x, h), 1.dp.toPx())

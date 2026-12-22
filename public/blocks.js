@@ -65,6 +65,9 @@ function kitSeries(b, c, tint) {
   return list.map((s, i) => ({ label: s.label || '', color: s.color ? tint(s.color) : i === 0 ? c : KIT_SERIES[(i - 1) % KIT_SERIES.length], points: s.points || [] }));
 }
 
+// A value alone between two gaps is a round dot this wide, three times its line, on the phones too (BoardChart.DOT).
+const KIT_DOT = 6;
+
 // A chart's plot: its series' values on one scale, as the phones work it out (BoardChart.plot in android/shared;
 // test/fixtures/chart-cases.json holds the cases both are checked against). lo and hi: the scale. marks: a line's points,
 // each in the `run`th unbroken stretch of its line, or the bars, from their foot to their end: bars side by side stand on
@@ -135,7 +138,7 @@ function kitChart(b, c, tint = (x) => x, { axes = true } = {}) {
       const line = run.map((m) => `${x(m)},${y(m.to).toFixed(2)}`).join(' ');
       if (b.style === 'area' || series.length === 1) marks += `<polygon class="fill" points="${x(run[0])},${H} ${line} ${x(run[run.length - 1])},${H}" style="fill:${s.color}"/>`;
       // A stretch of one point is written twice: SVG draws nothing for a line of one point, and a round dot for one with no length (#2561).
-      marks += `<polyline points="${run.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}" vector-effect="non-scaling-stroke"/>`;
+      marks += `<polyline points="${run.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}${run.length === 1 ? `;stroke-width:${KIT_DOT}` : ''}" vector-effect="non-scaling-stroke"/>`;
     }
   }
   const grid = [0, 0.5, 1].map((f) => `<line x1="0" x2="100" y1="${(f * H).toFixed(2)}" y2="${(f * H).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('') + (plot.zero ? `<line class="zero" x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : '');

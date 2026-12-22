@@ -25,6 +25,7 @@ class ChartCasesTest {
             val plot = BoardChart.plot(block) { "t$it" }
             if (c.getValue("plot") is JsonNull) {
                 assertNull(plot, name)
+                assertEquals(c.getValue("none").jsonPrimitive.content, BoardChart.none(block), name)
                 continue
             }
             val want = c.getValue("plot").jsonObject

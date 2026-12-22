@@ -31,6 +31,7 @@ final class AnswerChartTests: XCTestCase {
         ("bars-below", #"{"type":"chart","style":"bar","labels":["Mon","Wed"],"series":[{"points":[-2,-4,-1]}],"source":"CRM"}"#),
         ("hbar", #"{"type":"chart","style":"hbar","title":"Stores","unit":"k","labels":["Kraków","Warszawa","Gdynia"],"series":[{"points":[2,4,null]}],"source":"CRM"}"#),
         ("histogram", #"{"type":"histogram","title":"Calls","unit":"min","values":[1,2,2,3,5,8],"bins":3,"source":"Log"}"#),
+        ("missing", #"{"type":"chart","title":"Visits","series":[{"label":"EU","points":[null,null]},{"label":"US","points":[null,null]}],"source":"Log"}"#),
     ]
 
     private func chart(_ name: String) throws -> String { try XCTUnwrap(charts.first { $0.0 == name }).1 }

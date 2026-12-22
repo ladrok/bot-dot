@@ -82,8 +82,11 @@ object BoardChart {
     fun lines(b: Block): List<ChartLine> = if (b.series.isNotEmpty()) b.series.mapIndexed { i, s -> ChartLine(s.label.orEmpty(), s.color, if (i == 0) -1 else (i - 1) % 4, s.points) }
         else listOf(ChartLine("", null, -1, b.points))
 
+    /** What stands where [b] has nothing to draw: a sentence when it has no value, a faint dot when it has one that makes no line. */
+    fun none(b: Block): String = if (lines(b).any { l -> l.points.any { it != null } }) "·" else tr("Nothing to show")
+
     /**
-     * [b]'s plot; null when there is nothing to draw ("·"): bars across, fewer than two points (one bar is drawn), no value.
+     * [b]'s plot; null when there is nothing to draw ([none] says what stands there): bars across, fewer than two points (one bar is drawn), no value.
      * Bars side by side stand on zero; stacked, the values over zero pile up from it and those below zero down from it, so
      * the scale of bars always holds zero. The web page's kitPlot says the same (test/fixtures/chart-cases.json).
      */

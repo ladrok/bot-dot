@@ -14,10 +14,10 @@ const draw = (block) => ctx.kitChart(block, '#111');
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 test('web: every chart has the plot the phones have', () => {
-  for (const { name, block, plot: want } of cases) {
+  for (const { name, block, plot: want, none } of cases) {
     const plot = ctx.kitPlot(block.style, ctx.kitSeries(block, '#111', (c) => c));
     const html = draw(block);
-    if (!want) { assert.equal(plot, null, name); assert.match(html, /class="faint">·</, name); continue; }
+    if (!want) { assert.equal(plot, null, name); assert.ok(html.includes(`class="faint">${none}<`), name); continue; }
     assert.deepEqual([plot.lo, plot.hi, plot.zero], [want.lo, want.hi, want.zero], name);
     assert.deepEqual(plain(plot.marks.map((m) => [m.line, m.run, m.at, m.from, m.to])), want.marks, name);
     assert.deepEqual(['bottom', 'top'].map((at) => html.match(new RegExp(`class="kit-y ${at}">([^<]*)<`))[1]), want.axis, `${name}: the axis`);
@@ -39,4 +39,11 @@ test('web: every bar is drawn inside the plot, from its foot to its end', () => 
       assert.ok(Math.abs(top - y(Math.max(from, to))) < 0.01 && Math.abs(top + height - y(Math.min(from, to))) < 0.02, `${name}: bar ${i}`);
     });
   }
+});
+
+// #2574: as on the phones, the title and the legend over one faint sentence, with no empty grid.
+test('web: a chart with only missing values is its title, its legend and "Nothing to show"', () => {
+  const html = draw({ text: 'Visits', labels: ['Mon', 'Tue'], series: [{ label: 'EU', points: [null, null] }, { label: 'US', points: [null, null] }] });
+  assert.match(html, /<span class="kit-chart-title">Visits<\/span><span class="kit-legend">.*EU.*US.*<div class="faint">Nothing to show<\/div>/);
+  assert.doesNotMatch(html, /<svg|kit-y|kit-x|data-chart/);
 });

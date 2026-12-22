@@ -579,6 +579,7 @@
   "Nothing here yet. Mention a bot with @ and it answers; it only talks, it uses no tools.": "まだ何もありません。@でボットにメンションすると返事をします。ここでは会話だけで、ツールは使いません。",
   "Message the room…": "ルームにメッセージ…",
   "Nothing to send": "送信するものがありません",
+  "Nothing to show": "表示するものがありません",
   "Not used yet": "まだ使われていません",
   "and": "と",
   "No bot uses it yet. Turn it on in a bot's settings.": "まだどのボットも使っていません。ボットの設定でオンにしてください。",

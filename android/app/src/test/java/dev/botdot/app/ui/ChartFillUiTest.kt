@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.data.Block
 import dev.botdot.app.data.ChartSeries
@@ -132,5 +133,11 @@ class ChartFillUiTest {
         assertColor("the first", red, chart.at(0.25f, 0.25f))
         assertColor("under it", LightPaper.bg, chart.at(0.25f, 0.75f))
         assertColor("the second", red, chart.at(0.75f, 0.75f))
+    }
+
+    // #2574: as the web page and the iPhone.
+    @Test fun aChartWithNoValueSaysSo() {
+        draw(Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(null, null)), ChartSeries(listOf(null)))))
+        rule.onNodeWithText("Nothing to show").assertExists()
     }
 }

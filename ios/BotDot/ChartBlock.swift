@@ -52,7 +52,7 @@ struct ChartBlock: View {
                 }
             }
             if b.style == "hbar" {
-                if b.bars.isEmpty { Text("·").foregroundStyle(.tertiary) }
+                if b.bars.isEmpty { Text(BoardChart.shared.none(b: b)).font(.caption).foregroundStyle(.tertiary) }
                 // In columns, as Android's weights: every track starts and ends where the others do.
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     ForEach(Array(b.bars.enumerated()), id: \.offset) { _, bar in
@@ -93,7 +93,7 @@ struct ChartBlock: View {
                     .padding(.leading, pad)
                 }
             } else {
-                Text("·").foregroundStyle(.tertiary)
+                Text(BoardChart.shared.none(b: b)).font(.caption).foregroundStyle(.tertiary)
             }
         }
         .onChange(of: b) { picked = nil } // new values: the tooltip closes, as Android's remember(b)

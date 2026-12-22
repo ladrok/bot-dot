@@ -1,5 +1,5 @@
 {
- "_": "The plots of the block kit's charts, one table for the web page (kitPlot in public/blocks.js, test/chart-plot.test.js) and the phones (BoardChart.plot, ChartCasesTest.kt). plot: null for nothing to draw; axis: the numbers at the bottom and the top; zero: a line of its own at zero; marks: [series, stretch, point, from, to]; dots: [series, point] of the values alone between two gaps, each dot px (dp, points) wide.",
+ "_": "The plots of the block kit's charts, one table for the web page (kitPlot in public/blocks.js, test/chart-plot.test.js) and the phones (BoardChart.plot, ChartCasesTest.kt). plot: null for nothing to draw, none: what stands there; axis: the numbers at the bottom and the top; zero: a line of its own at zero; marks: [series, stretch, point, from, to]; dots: [series, point] of the values alone between two gaps, each dot px (dp, points) wide.",
  "dot": 6,
  "cases": [
   { "name": "stacked: a value below zero goes down from zero (#2572)",
@@ -55,9 +55,15 @@
     "plot": {"lo": -0.125, "hi": 100000000000000000, "axis": ["-0.12", "100000000000000000"], "zero": true, "marks": [[0, 0, 0, 0, 100000000000000000], [0, 0, 1, 0, -0.125]]} },
   { "name": "one point: no line",
     "block": {"type": "chart", "points": [5]},
-    "plot": null },
+    "plot": null, "none": "·" },
+  { "name": "line: only missing values draw nothing (#2574)",
+    "block": {"type": "chart", "text": "Visits", "points": [], "series": [{"label": "EU", "points": [null, null, null]}, {"label": "US", "points": [null, null, null]}]},
+    "plot": null, "none": "Nothing to show" },
+  { "name": "stacked: only missing values draw nothing",
+    "block": {"type": "chart", "style": "stacked", "points": [], "series": [{"points": [null, null]}, {"points": [null]}]},
+    "plot": null, "none": "Nothing to show" },
   { "name": "no point",
     "block": {"type": "chart", "style": "bar"},
-    "plot": null }
+    "plot": null, "none": "Nothing to show" }
  ]
 }

@@ -178,7 +178,7 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
             }
         }
         if (b.style == "hbar") {
-            if (b.bars.isEmpty()) Text("·", color = p.faint)
+            if (b.bars.isEmpty()) Text(BoardChart.none(b), color = p.faint, fontSize = Type.s12)
             b.bars.forEach { bar ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(bar.label, color = p.text, fontSize = Type.s14, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.35f))
@@ -190,7 +190,7 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
             }
             return@Column
         }
-        if (plot == null) { Text("·", color = p.faint); return@Column }
+        if (plot == null) { Text(BoardChart.none(b), color = p.faint, fontSize = Type.s12); return@Column }
         val lines = plot.lines
         val n = plot.count
         val bars = plot.bars

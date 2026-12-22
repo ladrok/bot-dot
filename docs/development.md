@@ -120,6 +120,7 @@ Run both installer commands when changing what an install runs. The [Tests workf
 | Sign-in, accounts and Admin | `front-door.js`, `lib/front-door/` |
 | Server and [API](api.md) | `server.js`, `lib/routes/`, `lib/events.js` |
 | Chief of Staff and bots | `lib/chief.js`, `lib/bots.js`, `lib/mcp-server.js`, `lib/self-mcp.js` |
+| Cards in Needs you | `lib/asks.js`, `lib/cards/` |
 | Schedules, memory and skills | `lib/jobs.js`, `lib/cron.js`, `lib/memory.js`, `lib/skills.js` |
 | Apps and secrets | `lib/connectors.js`, `lib/vault.js`, `lib/bitwarden.js` |
 | Computer and live screen | `lib/computers.js`, `lib/computer-mcp.js`, `screen/`, `deploy/desktop/` |

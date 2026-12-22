@@ -11,46 +11,32 @@ const vm = require('vm');
 const fs = require('fs');
 const path = require('path');
 const { app, read, cut, element, finders, answer, esc, words, fitHeight } = require('./web-page');
+const { loadMessageBox, messageForm, uploads } = require('./message-box-page');
 
 const unreached = () => Object.assign(new Error("Can't reach botdot."), { unreached: true });
 const refused = (said) => Object.assign(new Error(said), { status: 429, refused: true });
 // The names of files, as an array of this side (the page's code runs in a context of its own).
 const names = (files) => Array.from(files, (f) => f.name);
 
-// A chat's message box as composerHTML draws it, wired by the page's own wireComposer.
-function box(onSend, { secret = false } = {}) {
-  const ta = element({}, { scrollHeight: 22 });
-  const btn = element();
-  const note = element({}, { classes: ['hidden'] });
-  const list = element({}, { classes: ['hidden'] });
-  const form = element({ '.send-btn': btn, '.send-note': note, '.attach-list': list, '.attach-btn': element() }, { text: ta, files: element() });
+// A chat's message box as composerHTML draws it, on the page's own message box. onSend(text, files, key).
+function box(onSend, { secret = false, chat = 'chief' } = {}) {
   const said = { toasts: [], confirms: [] };
-  const ctx = vm.createContext({ ...words, fitHeight, Quote: require('../public/quote'),
-    ...finders(), Math, String, Promise, Map, WeakSet, crypto: globalThis.crypto,
+  const ctx = loadMessageBox(vm.createContext({
     toast: (...a) => said.toasts.push(a),
     askFirst: async (q) => { said.confirms.push(q); return true; },
     looksLikeSecret: () => secret,
-    matchMedia: () => ({ matches: false }),
-    fileChipHTML: (f) => `[${f.name}]`,
-    fetch: () => assert.fail('nothing is uploaded here'),
-  });
-  vm.runInContext(`${cut('const messageKey = ', '// Copy a whole message')}
-    ${cut('function wireAttachments(form, uploadTo)', '// "@" suggestions above the message box')}
-    ${cut('function sendNoteText(err)', 'function setSendBusy(form, busy, onStop)')}
-    this.wireComposer = wireComposer; this.sendNoteText = sendNoteText; this.sendFrom = sendFrom; this.withFailed = withFailed; this.withKey = withKey; this.messageKey = messageKey;`, ctx);
-  ctx.wireComposer(form, onSend, () => 'chief');
-  const submit = () => form.onsubmit({ preventDefault() {} });
-  const type = (text) => { ta.value = text; ta.oninput(); };
-  const attach = (...names) => names.forEach((name) => form._files.push({ key: name, name, file: `uploads/${name}`, size: 10, readable: true, status: 'ready' }));
-  const line = () => (note.classList.contains('hidden') ? null : note.textContent);
-  return { ctx, form, ta, btn, list, said, submit, type, attach, line, files: () => names(form._files) };
+    fetch: uploads({ refuse: ['scan.pdf'] }),
+  }));
+  // Another box of a chat: the view built again, or another chat's. It is the owner's last.
+  const wire = (send, of = chat) => { const b = messageForm(); ctx.MessageBox.wire(b.form, of, ({ text, files, key }) => send(text, files, key)); return b; };
+  return { ctx, said, wire, ...wire(onSend) };
 }
 
 test('web: a message that goes leaves the box empty, with no line', async () => {
   const sent = [];
   const b = box(async (text, files) => { sent.push([text, names(files)]); });
   b.type('  File the invoices  ');
-  b.attach('invoices.pdf');
+  await b.attach('invoices.pdf');
   await b.submit();
   assert.deepEqual(sent, [['File the invoices', ['invoices.pdf']]]);
   assert.equal(b.ta.value, '');
@@ -63,17 +49,17 @@ test('web: a file whose upload failed stays in the box after Send, and the messa
   const sent = [];
   const b = box(async (text, files) => { sent.push([text, names(files)]); });
   b.type('Here are both');
-  b.attach('photo.jpg');
-  b.form._files.push({ key: 'scan', name: 'scan.pdf', size: 10, status: 'failed' });
+  await b.attach('photo.jpg');
+  await b.attach('scan.pdf'); // refused
   await b.submit();
   assert.deepEqual(sent, [['Here are both', ['photo.jpg']]]);
   assert.deepEqual(b.files(), ['scan.pdf'], 'the failed chip is still there');
-  assert.match(b.list.innerHTML, /\[scan\.pdf\]/);
+  assert.deepEqual(b.chips(), [['scan.pdf', 'failed']]);
   // A send that then fails puts the sent file back in front of it.
   const back = box(async () => { throw unreached(); });
   back.type('Again');
-  back.attach('photo.jpg');
-  back.form._files.push({ key: 'scan', name: 'scan.pdf', size: 10, status: 'failed' });
+  await back.attach('photo.jpg');
+  await back.attach('scan.pdf'); // refused
   await back.submit();
   assert.deepEqual(back.files(), ['photo.jpg', 'scan.pdf']);
 });
@@ -81,12 +67,11 @@ test('web: a file whose upload failed stays in the box after Send, and the messa
 test('web: a send that got no answer puts the text and the files back, ready to send, and says why above the box', async () => {
   const b = box(async () => { throw unreached(); });
   b.type('File the invoices');
-  b.attach('invoices.pdf', 'notes.txt');
+  await b.attach('invoices.pdf', 'notes.txt');
   await b.submit();
   assert.equal(b.ta.value, 'File the invoices');
   assert.deepEqual(b.files(), ['invoices.pdf', 'notes.txt']);
-  assert.ok(b.form._files.every((f) => f.status === 'ready'), 'ready to send again, not uploaded again');
-  assert.match(b.list.innerHTML, /\[invoices\.pdf\]\[notes\.txt\]/, 'and drawn in the attachment list');
+  assert.deepEqual(b.chips(), [['invoices.pdf', 'ready'], ['notes.txt', 'ready']], 'ready to send again, not uploaded again');
   assert.ok(!b.list.classList.contains('hidden'));
   assert.equal(b.line(), "Not sent: can't reach botdot. Your message is still here.");
   assert.deepEqual(b.said.toasts, [], 'no toast for it');
@@ -102,34 +87,43 @@ test('web: a refusal says the server\'s sentence', async () => {
   assert.deepEqual(b.said.toasts, []);
 });
 
-test('web: the line\'s wordings', () => {
-  const { ctx } = box(async () => {});
-  assert.equal(ctx.sendNoteText(unreached()), "Not sent: can't reach botdot. Your message is still here.");
-  assert.equal(ctx.sendNoteText(refused('The Chief already has 10 of your messages waiting here. Take one back, or wait.')), 'Not sent: The Chief already has 10 of your messages waiting here. Take one back, or wait. Your message is still here.');
-  assert.equal(ctx.sendNoteText(refused('This bot is paused')), 'Not sent: This bot is paused. Your message is still here.', 'a sentence without its full stop gets one');
-  assert.equal(ctx.sendNoteText(refused('Is Docker running?')), 'Not sent: Is Docker running? Your message is still here.');
+test('web: the line\'s wordings', async () => {
+  const b = box(async () => {});
+  const says = async (err) => { await b.ctx.MessageBox.sendFrom(b.form, async () => { throw err; }); return b.line(); };
+  assert.equal(await says(unreached()), "Not sent: can't reach botdot. Your message is still here.");
+  assert.equal(await says(refused('The Chief already has 10 of your messages waiting here. Take one back, or wait.')), 'Not sent: The Chief already has 10 of your messages waiting here. Take one back, or wait. Your message is still here.');
+  assert.equal(await says(refused('This bot is paused')), 'Not sent: This bot is paused. Your message is still here.', 'a sentence without its full stop gets one');
+  assert.equal(await says(refused('Is Docker running?')), 'Not sent: Is Docker running? Your message is still here.');
   // An answer nobody can read the outcome from (a gateway that gave up waiting, a crash): the message may have arrived.
-  assert.equal(ctx.sendNoteText(Object.assign(new Error("botdot couldn't do that (504)."), { status: 504, unsure: true })), 'It may have been sent: check the chat. Your message is still here.');
-  assert.equal(ctx.sendNoteText(new Error('')), "Not sent: can't reach botdot. Your message is still here.");
+  assert.equal(await says(Object.assign(new Error("botdot couldn't do that (504)."), { status: 504, unsure: true })), 'It may have been sent: check the chat. Your message is still here.');
+  assert.equal(await says(new Error('')), "Not sent: can't reach botdot. Your message is still here.");
 });
 
 test('web: what was typed while the failed request was under way stays: the failed text goes in front of it', async () => {
   let fail;
   const b = box(() => new Promise((_, reject) => { fail = reject; }));
   b.type('First message');
-  b.attach('first.pdf');
+  await b.attach('first.pdf');
   const sending = b.submit();
   assert.equal(b.ta.value, '', 'the box is free for the next message at once');
   b.type('Second, typed meanwhile');
-  b.attach('second.pdf');
+  await b.attach('second.pdf');
   fail(unreached());
   await sending;
   assert.equal(b.ta.value, 'First message\nSecond, typed meanwhile');
   assert.deepEqual(b.files(), ['first.pdf', 'second.pdf']);
-  const { ctx } = b;
-  assert.equal(ctx.withFailed('a', ''), 'a');
-  assert.equal(ctx.withFailed('a', '  \n'), 'a', 'only spaces were typed: nothing to keep');
-  assert.equal(ctx.withFailed('', 'typed'), 'typed', 'a message of files only');
+  // Only spaces were typed meanwhile: nothing to keep. A message of files only: what was typed is the text.
+  for (const [text, since, back] of [['a', '', 'a'], ['a', '  \n', 'a'], ['', 'typed', 'typed']]) {
+    let no;
+    const c = box(() => new Promise((_, reject) => { no = reject; }));
+    c.type(text);
+    await c.attach('a.pdf');
+    const going = c.submit();
+    c.type(since);
+    no(unreached());
+    await going;
+    assert.equal(c.ta.value, back);
+  }
 });
 
 test('web: the line stays until the owner edits or sends', async () => {
@@ -154,7 +148,7 @@ test('web: sending again delivers the message once, with its files', async () =>
   const sent = [];
   const b = box(async (text, files) => { if (!ok) throw unreached(); sent.push([text, names(files)]); });
   b.type('File the invoices');
-  b.attach('invoices.pdf');
+  await b.attach('invoices.pdf');
   await b.submit();
   ok = true;
   await b.submit();
@@ -186,33 +180,26 @@ test('web: a bot\'s chat left while its send was under way: the failed message i
   let fail;
   const b = box(() => new Promise((_, reject) => { fail = reject; }));
   b.type('Fix the footer');
-  b.attach('footer.png');
+  await b.attach('footer.png');
   const sending = b.submit();
   b.form.isConnected = false; // the owner opened another bot: this box was built again for it
   fail(unreached());
   await sending;
   assert.deepEqual(b.said.toasts, [["Not sent: can't reach botdot. Your message is still here.", true]]);
   // The box of the same chat, built again when the owner comes back.
-  const ta = element({}, { scrollHeight: 22 });
-  const note = element({}, { classes: ['hidden'] });
-  const again = element({ '.send-btn': element(), '.send-note': note, '.attach-list': element(), '.attach-btn': element() }, { text: ta, files: element() });
-  b.ctx.wireComposer(again, async () => {}, () => 'chief');
-  assert.equal(ta.value, 'Fix the footer');
-  assert.deepEqual(names(again._files), ['footer.png']);
-  assert.equal(note.textContent, "Not sent: can't reach botdot. Your message is still here.");
+  const again = b.wire(async () => {});
+  assert.equal(again.ta.value, 'Fix the footer');
+  assert.deepEqual(again.files(), ['footer.png']);
+  assert.equal(again.line(), "Not sent: can't reach botdot. Your message is still here.");
   // Once: the next box of that chat starts empty.
-  const third = element({ '.send-btn': element(), '.send-note': element(), '.attach-list': element(), '.attach-btn': element() }, { text: element({}, { scrollHeight: 22 }), files: element() });
-  b.ctx.wireComposer(third, async () => {}, () => 'chief');
-  assert.equal(third.text.value, '');
+  assert.equal(b.wire(async () => {}).ta.value, '');
   // Another chat's box does not get it.
   const b2 = box(() => Promise.reject(unreached()));
   b2.type('x');
   const s2 = b2.submit();
   b2.form.isConnected = false;
   await s2;
-  const other = element({ '.send-btn': element(), '.send-note': element(), '.attach-list': element(), '.attach-btn': element() }, { text: element({}, { scrollHeight: 22 }), files: element() });
-  b2.ctx.wireComposer(other, async () => {}, () => 'bot:other');
-  assert.equal(other.text.value, '');
+  assert.equal(b2.wire(async () => {}, 'bot:other').ta.value, '');
 });
 
 test('web: a starter or plan approval tapped twice sends once, and the second tap draws no line', async () => {
@@ -220,13 +207,13 @@ test('web: a starter or plan approval tapped twice sends once, and the second ta
   let sends = 0;
   const b = box(async () => {});
   const send = () => { sends++; return new Promise((resolve) => { done = resolve; }); };
-  const first = b.ctx.sendFrom(b.form, send);
-  assert.equal(await b.ctx.sendFrom(b.form, send), false);
+  const first = b.ctx.MessageBox.sendFrom(b.form, send);
+  assert.equal(await b.ctx.MessageBox.sendFrom(b.form, send), false);
   assert.equal(b.line(), null);
   done();
   assert.equal(await first, true);
   assert.equal(sends, 1);
-  assert.equal(await b.ctx.sendFrom(b.form, async () => {}), true, 'free again');
+  assert.equal(await b.ctx.MessageBox.sendFrom(b.form, async () => {}), true, 'free again');
 });
 
 test('web: the password question still comes before a send, also when sending again', async () => {
@@ -364,23 +351,23 @@ test('web: questionsHTML draws a question\'s choices under its box, and none for
 
 test('web: a send from outside the box shows the same line above that chat\'s box, and tells whether it went', async () => {
   const b = box(async () => {});
-  assert.equal(await b.ctx.sendFrom(b.form, async () => { throw refused('The Chief already has 10 of your messages waiting here. Take one back, or wait.'); }), false);
+  assert.equal(await b.ctx.MessageBox.sendFrom(b.form, async () => { throw refused('The Chief already has 10 of your messages waiting here. Take one back, or wait.'); }), false);
   assert.equal(b.line(), 'Not sent: The Chief already has 10 of your messages waiting here. Take one back, or wait. Your message is still here.');
-  assert.equal(await b.ctx.sendFrom(b.form, async () => {}), true);
+  assert.equal(await b.ctx.MessageBox.sendFrom(b.form, async () => {}), true);
   assert.equal(b.line(), null);
   assert.deepEqual(b.said.toasts, []);
 });
 
 test('web: every quick answer, question card and plan approval sends that way, in the Chief\'s chat and in a bot\'s', () => {
   // Each with the key of what was tapped (QW-008).
-  assert.equal((app.match(/wireChoices\(thread, \(t, key\) => sendFrom\((form|\$\('#view-chief form.composer'\)), \(\) => sendToChief\(t, \[\], key\)\)\);/g) || []).length, 2, 'the chat as opened, and the reply as it arrives');
-  assert.match(app, /wireChoices\(thread, \(t, key, of\) => sendFrom\(\$\('form.composer', root\), \(\) => runBot\(bot\.id, t, \[\], key, null, of\)\)\);/, 'naming the reply it answers (#1380)');
+  assert.equal((app.match(/wireChoices\(thread, \(t, key\) => MessageBox\.sendFrom\((form|\$\('#view-chief form.composer'\)), \(\) => sendToChief\(t, \[\], key\)\)\);/g) || []).length, 2, 'the chat as opened, and the reply as it arrives');
+  assert.match(app, /wireChoices\(thread, \(t, key, of\) => MessageBox\.sendFrom\(\$\('form.composer', root\), \(\) => runBot\(bot\.id, t, \[\], key, null, of\)\)\);/, 'naming the reply it answers (#1380)');
   assert.doesNotMatch(app, /CHIEF_SUGGESTIONS|class="suggestion"/, 'a new Chief chat has no example requests (#635)');
-  assert.match(app, /build\.onclick = withKey\(async \(key\) => \{ if \(await sendFrom\(form, \(\) => sendToChief\(PLAN_APPROVAL, \[\], key\)\)\) build\.closest\('\.suggestion-actions'\)\?\.remove\(\); \}\);/);
-  assert.match(app, /wireComposer\(form, \(text, files, key, card\) => runBotAbout\(bot\.id, text, files, key, replyingTo\.get\(bot\.id\)\?\.runId, null, card\),/);
+  assert.match(app, /build\.onclick = withKey\(async \(key\) => \{ if \(await MessageBox\.sendFrom\(form, \(\) => sendToChief\(PLAN_APPROVAL, \[\], key\)\)\) build\.closest\('\.suggestion-actions'\)\?\.remove\(\); \}\);/);
+  assert.match(app, /MessageBox\.wire\(form, `bot:\$\{bot\.id\}`, \(\{ text, files, key, card \}\) => runBotAbout\(bot\.id, text, files, key, replyingTo\.get\(bot\.id\)\?\.runId, null, card\)\);/);
   const calls = [...app.matchAll(/(?<!function )\b(sendToChief|runBot)\(/g)].map((m) => app.slice(app.lastIndexOf('\n', m.index) + 1, app.indexOf('\n', m.index)));
-  for (const line of calls) assert.match(line, /sendFrom\(|wireComposer\(/, `a send that can fail is caught: ${line.trim()}`);
-  assert.match(app, /wireComposer\(\$\('form.composer', root\), \(text, attachments, key, card\) => sendToChiefAbout\(text, attachments, key, card\), \(\) => 'chief', CHIEF_BOT\.id, \(\) => globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)\);/);
+  for (const line of calls) assert.match(line, /sendFrom\(|MessageBox\.wire\(/, `a send that can fail is caught: ${line.trim()}`);
+  assert.match(app, /MessageBox\.wire\(\$\('form.composer', root\), 'chief', \(\{ text, files, key, card \}\) => sendToChiefAbout\(text, files, key, card\)\);/);
 });
 
 // The two senders, with botdot's answers given per request.
@@ -410,6 +397,7 @@ function senders(reply) {
     ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id, at)')}
     ${cut('async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null)', '// A bot\'s running run as it happens')}
     this.sendToChief = sendToChief; this.runBot = runBot;`, ctx);
+  loadMessageBox(ctx);
   return { ctx, thread, calls, bodies, said };
 }
 
@@ -450,8 +438,10 @@ test('web: a gateway failing before any message was sent is "Not sent", not "may
   const s = senders(async () => { throw Object.assign(new Error("botdot couldn't do that (504)."), { status: 504, unsure: true }); });
   const e = await s.ctx.sendToChief('hi').then(() => null, (err) => err);
   assert.equal(e.unsure, false);
-  const { ctx } = box(async () => {});
-  assert.equal(ctx.sendNoteText(e), "Not sent: botdot couldn't do that (504). Your message is still here.");
+  const b = box(async () => { throw e; });
+  b.type('Hello');
+  await b.submit();
+  assert.equal(b.line(), "Not sent: botdot couldn't do that (504). Your message is still here.");
 });
 
 test('web: no chat could be made: it rejects before any message is sent', async () => {
@@ -478,7 +468,7 @@ test('web: the box wired to the real senders keeps a failed message, in the Chie
   for (const send of [s.ctx.sendToChief, (text, files) => s.ctx.runBot('coder', text, files)]) {
     const b = box(send);
     b.type('File the invoices');
-    b.attach('invoices.pdf');
+    await b.attach('invoices.pdf');
     await b.submit();
     assert.equal(b.ta.value, 'File the invoices');
     assert.deepEqual(b.files(), ['invoices.pdf']);
@@ -502,7 +492,7 @@ test('web: a send answered by a gateway that botdot is not there (502, 503) read
     for (const body of [undefined, {}]) {
       const b = box(reaching({ now: answer(status, body) }).send);
       b.type('File the invoices');
-      b.attach('invoices.pdf');
+      await b.attach('invoices.pdf');
       await b.submit();
       assert.equal(b.line(), "Not sent: can't reach botdot. Your message is still here.", String(status));
       assert.equal(b.ta.value, 'File the invoices');
@@ -516,7 +506,7 @@ test('web: a send answered with 504 or another 5xx without botdot\'s sentence st
   for (const [status, body] of [[504, undefined], [504, {}], [500, undefined], [500, {}], [501, {}]]) {
     const b = box(reaching({ now: answer(status, body) }).send);
     b.type('File the invoices');
-    b.attach('invoices.pdf');
+    await b.attach('invoices.pdf');
     await b.submit();
     assert.equal(b.line(), 'It may have been sent: check the chat. Your message is still here.', String(status));
     assert.equal(b.ta.value, 'File the invoices');
@@ -597,7 +587,7 @@ test('web: every typed message carries a key, a new one for each message', async
 test('web: a message put back after a failed send keeps its key until it went', async () => {
   const { b, sent, state, keys } = keyed();
   b.type('File the invoices');
-  b.attach('invoices.pdf');
+  await b.attach('invoices.pdf');
   await b.submit();
   await b.submit(); // again, as it is: still down
   state.down = false;
@@ -627,15 +617,15 @@ test('web: a changed text is a new message with a new key, also when it is chang
 
 test('web: other files make a new message; what was typed while it was sent, too', async () => {
   const { b, keys } = keyed();
-  b.attach('a.pdf');
+  await b.attach('a.pdf');
   await b.submit(); // files only
-  b.form._files = []; // the owner took the file off
-  b.attach('b.pdf');
+  b.takeOff('a.pdf');
+  await b.attach('b.pdf');
   await b.submit();
   assert.notEqual(keys()[1], keys()[0], 'another file under the same (empty) text is not the message botdot may have');
   await b.submit();
   assert.equal(keys()[2], keys()[1]);
-  b.attach('c.pdf');
+  await b.attach('c.pdf');
   await b.submit();
   assert.notEqual(keys()[3], keys()[2], 'one more file');
 
@@ -662,13 +652,7 @@ test('web: a message that failed after its chat was left comes back with its key
   b.form.isConnected = false;
   fail(unreached());
   await sending;
-  const rebuilt = (onSend) => {
-    const ta = element({}, { scrollHeight: 22 });
-    const form = element({ '.send-btn': element(), '.send-note': element(), '.attach-list': element(), '.attach-btn': element() }, { text: ta, files: element() });
-    b.ctx.wireComposer(form, onSend, () => 'chief');
-    return { form, ta, submit: () => form.onsubmit({ preventDefault() {} }) };
-  };
-  const again = rebuilt(record);
+  const again = b.wire(record);
   assert.equal(again.ta.value, 'Fix the footer');
   const second = again.submit();
   assert.deepEqual(sent.map((x) => x.text), ['Fix the footer', 'Fix the footer']);
@@ -682,7 +666,7 @@ test('web: a message that failed after its chat was left comes back with its key
   const third = again.submit();
   fail(unreached());
   await third;
-  const both = rebuilt(record);
+  const both = b.wire(record);
   assert.equal(both.ta.value, 'And the header\nFix the footer');
   both.submit();
   assert.deepEqual(sent.map((x) => x.text), ['Fix the footer', 'Fix the footer', 'And the header', 'And the header\nFix the footer']);
@@ -779,7 +763,7 @@ test('web: one message goes at a time: a quick answer tapped while a typed messa
   b.type('A typed message');
   const typed = b.submit();
   // The quick answers of that chat send through the same form.
-  const a = answers((t) => b.ctx.sendFrom(b.form, async () => { sent.push(t); }));
+  const a = answers((t) => b.ctx.MessageBox.sendFrom(b.form, async () => { sent.push(t); }));
   await a.buttons[0].onclick();
   assert.deepEqual(sent, ['A typed message'], 'the tap sent nothing');
   assert.equal(a.row.removed, false, 'and the answers are still there');
@@ -793,7 +777,7 @@ test('web: one message goes at a time: a quick answer tapped while a typed messa
 
   // The other way round: an answer on its way, and Send in the box.
   let went;
-  const tap = b.ctx.sendFrom(b.form, () => new Promise((resolve) => { went = resolve; }));
+  const tap = b.ctx.MessageBox.sendFrom(b.form, () => new Promise((resolve) => { went = resolve; }));
   b.type('Typed meanwhile');
   await b.submit();
   assert.deepEqual(sent, ['A typed message', 'Yes']);
@@ -889,45 +873,39 @@ test('web: a card of questions drawn without its reply keeps no draft, and every
 });
 
 test('a late failure in a shared room is restored only in that room', async () => {
-  const { ctx } = box(async () => {});
-  ctx.wireMentions = () => null;
-  ctx.boxMarks = () => [];
-  const room = (id, send) => {
-    const form = element({ '.send-btn': element(), '.send-note': element() }, { text: element({}, { scrollHeight: 22 }) });
-    ctx.wireComposer(form, send, null, 'room:' + id);
-    return form;
-  };
   let fail, original, retried;
-  const a = room('a', (_, files, key) => new Promise((resolve, reject) => { original = key; fail = reject; }));
-  a.text.value = 'For A alone';
-  const sending = a.onsubmit({ preventDefault() {} });
-  a.isConnected = false;
-  room('b');
+  const b = box((_, files, key) => new Promise((resolve, reject) => { original = key; fail = reject; }), { chat: 'room:a' });
+  assert.equal(b.clip.removed, true, 'a shared room takes no files');
+  b.type('For A alone');
+  const sending = b.submit();
+  b.form.isConnected = false;
+  b.wire(async () => {}, 'room:b');
   fail(unreached());
   await sending;
-  assert.equal(room('c').text.value, '');
-  const back = room('a', async (_, files, key) => { retried = key; });
-  assert.equal(back.text.value, 'For A alone');
-  await back.onsubmit({ preventDefault() {} });
+  assert.equal(b.wire(async () => {}, 'room:c').ta.value, '');
+  const back = b.wire(async (_, files, key) => { retried = key; });
+  assert.equal(back.ta.value, 'For A alone');
+  await back.submit();
   assert.ok(original);
   assert.equal(retried, original);
-  assert.equal(room('a').text.value, '');
+  assert.equal(b.wire(async () => {}).ta.value, '');
 });
 
 test('a passage stays out of the editable text, survives a chat switch and a failed send, and retries once', async () => {
   const calls = [];
   const b = box(async (text, files, key) => { calls.push({ text, key }); if (calls.length === 1) throw unreached(); });
-  b.form._switchChat('one');
+  const { MessageBox } = b.ctx;
+  MessageBox.openChat(b.form, 'one');
   b.type('Why?');
-  b.form._quote('Ops', '107 staging');
-  b.form._switchChat('two');
-  assert.equal(b.form._draft().refs.length, 0);
-  b.form._switchChat('one');
+  MessageBox.quote(b.form, 'Ops', '107 staging');
+  MessageBox.openChat(b.form, 'two');
+  assert.deepEqual(b.quotes(), []);
+  MessageBox.openChat(b.form, 'one');
   await b.submit();
   assert.equal(b.ta.value, 'Why?');
-  assert.equal(b.form._draft().refs[0].text, '107 staging');
+  assert.deepEqual(b.quotes(), ['107 staging']);
   await b.submit();
   assert.equal(calls[0].text, 'Why?\n\n> ↩ Ops\n> 107 staging');
   assert.deepEqual(calls[0], calls[1]);
-  assert.equal(b.form._draft().refs.length, 0);
+  assert.deepEqual(b.quotes(), []);
 });

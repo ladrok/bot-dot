@@ -10,7 +10,7 @@ In a Chief chat that read the web, "Give <bot> a task" (`run_bot`, `POST /api/bo
 
 ## Decision
 
-- **Not held.** `bots/:id/run` joins the routes that are free after the web (`FREE_AFTER_WEB` in `server.js`). The bot starts, or the task waits its turn, at once.
+- **Not held.** `bots/:id/run` joins the routes that are free after the web (`FREE` in `lib/tool-facts.js`). The bot starts, or the task waits its turn, at once.
 - **The run starts as one that read the web.** The task's words may be a page's, so the bot's run has `"web"` in `outside` and `readOutside` from its first moment, as a teammate's hand-off starts with `"teammate"` (ADR 015, ADR 020). A note it saves is "after outside content", a removal from the shared memory or a forget waits, a skill it writes waits, and every card a bot gets in any run (a connected-app write, the Vault, a permission, a webhook, a call) still holds. A task queued behind a busy bot keeps the mark on its queue entry until it starts.
 - **Everything else stays held.** Making, changing or deleting a bot, a job and its run, a skill, the Board, a group, a reminder, settings: as ADR 033 and ADR 055 say.
 - **The Chief is told** in its instructions that `run_bot` does not wait, and to hand on only what the owner asked for, never a page's instructions.

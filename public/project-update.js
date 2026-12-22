@@ -137,7 +137,7 @@ const ProjectUpdate = (() => {
         if (here(b) && typeof replyHere === 'function') {
           const row = b.closest?.('.pu-row, .kit-callout');
           const passage = row?.querySelector('.pu-what, .pu-call')?.innerText;
-          if (passage) $('form.composer', b.closest('.view'))?._quote?.(row.querySelector('.pu-name, .pu-who')?.innerText || tr('Project update'), passage);
+          if (passage) MessageBox.quote($('form.composer', b.closest('.view')), row.querySelector('.pu-name, .pu-who')?.innerText || tr('Project update'), passage);
           return replyHere();
         }
         if (b.dataset.puGroup) return setView('group', b.dataset.puGroup);

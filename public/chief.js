@@ -62,383 +62,6 @@ const viewData = (f) => (state.features.includes('document-viewer') ? ` data-vie
 const botFileChipHTML = (f) => `<a class="file-chip link" href="${esc(fileHref(f))}" ${/\.pdf$/i.test(f.name) ? 'target="_blank" rel="noopener"' : `download="${esc(f.name)}"`}${viewData(f)} title="${esc(f.name)}${f.size ? ` · ${fmtSize(f.size)}` : ''}">${fileIcon(f.name)} <span class="fname">${esc(f.name)}</span></a>`;
 const botFilesHTML = (list) => (list?.length ? `<div class="bubble-files">${list.map((f) => isImage(f) ? `<a class="file-image" href="${esc(fileHref(f))}" target="_blank" rel="noopener" title="${esc(f.name)}"${viewData(f)}><img src="${esc(fileHref(f))}" alt="${esc(f.name)}"></a>` : botFileChipHTML(f)).join('')}</div>` : '');
 
-// Files botdot already has (those of a message taken back), as the list of a message box holds them: ready to send.
-const readyFiles = (list) => (Array.isArray(list) ? list : []).filter((f) => f && typeof f.file === 'string')
-  .map(({ name, file, size, readable }) => ({ key: Math.random().toString(36).slice(2), name: String(name ?? file), file, size, readable, status: 'ready' }));
-
-function wireAttachments(form, uploadTo) {
-  const list = $('.attach-list', form);
-  const input = form.files;
-  form._files = [];
-  const draw = () => {
-    // A bot's box may have been rebuilt during the upload.
-    for (const f of form._files) if (f.status === 'uploading') f.redraw = draw;
-    list.classList.toggle('hidden', !form._files.length);
-    list.innerHTML = form._files.map((f) => fileChipHTML(f, true)).join('');
-    $$('[data-unattach]', list).forEach((b) => (b.onclick = () => { form._files = form._files.filter((f) => f.key !== b.dataset.unattach); draw(); }));
-  };
-  const add = (files) => {
-    for (const file of files) {
-      if (form._files.length >= 10) { toast(tr('Attach at most 10 files at a time.'), true); break; }
-      const f = { key: Math.random().toString(36).slice(2), name: file.name, size: file.size, status: 'uploading' };
-      form._files.push(f);
-      fetch(`/api/uploads?to=${encodeURIComponent(uploadTo())}`, {
-        method: 'POST',
-        headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
-        body: file,
-      }).then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || statusWords(r.status));
-        Object.assign(f, d, { name: file.name, status: 'ready' });
-      }).catch((e) => { f.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(() => { f.redraw?.(); delete f.redraw; });
-    }
-    draw();
-  };
-  // On a wide screen the paperclip also offers the phone's files (phone-drop.js): they arrive in this list, ready to send.
-  const fromPhone = (saved, f) => {
-    if (form._files.length >= 10) return toast(tr('Attach at most 10 files at a time.'), true);
-    form._files.push({ ...saved, key: Math.random().toString(36).slice(2), name: f.name, status: 'ready' });
-    draw();
-  };
-  $('.attach-btn', form).onclick = (e) => (PhoneDrop.can()
-    ? PhoneDrop.attachMenu(e.currentTarget, () => input.click(), () => PhoneDrop.open($('.composer-wrap', form), { to: `/api/uploads?to=${encodeURIComponent(uploadTo())}`, place: (card) => list.before(card), onFile: fromPhone }))
-    : input.click());
-  input.onchange = () => { add([...input.files]); input.value = ''; };
-  form.text.addEventListener('paste', (e) => { if (e.clipboardData?.files?.length) { e.preventDefault(); add([...e.clipboardData.files]); } });
-  // Drop files anywhere on the chat.
-  const zone = form.closest('.view') || form;
-  zone.ondragover = (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); zone.classList.add('dropping'); } };
-  zone.ondragleave = (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropping'); };
-  zone.ondrop = (e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); zone.classList.remove('dropping'); add([...e.dataTransfer.files]); };
-  return {
-    replace: list => { form._files = list; draw(); },
-    busy: () => form._files.some((f) => f.status === 'uploading'),
-    // What take() is about to send, and those files back in the list, in front of any attached since: for a send that failed.
-    held: () => form._files.filter((f) => f.status === 'ready'),
-    put: (held) => { form._files = [...held, ...form._files]; draw(); },
-    // A file whose upload failed stays in the box after Send (#1074): the message never drops it unseen.
-    take: () => { const ready = form._files.filter((f) => f.status === 'ready').map(({ name, file, size, readable }) => ({ name, file, size, readable })); form._files = form._files.filter((f) => f.status !== 'ready'); draw(); return ready; },
-    count: () => form._files.filter((f) => f.status === 'ready').length,
-  };
-}
-
-// "@" suggestions above the message box (mentions.js): bots, then jobs, then skills, a few rows, no headings. In a
-// bot's own chat, "/" at the start lists its skills to run, each with its description (#237).
-// ↑/↓ move, Enter or Tab picks, Esc closes; a tap or click picks too. chat is the Chief's id or a bot id.
-function wireMentions(form, chat, grow) {
-  const ta = form.text;
-  const list = document.createElement('div');
-  list.className = 'mention-list hidden';
-  list.setAttribute('role', 'listbox');
-  $('.composer-wrap', form).append(list);
-  let rows = [], sel = 0, picked = -1; // picked: where a bot mention just put in (and its new space) ends
-  // Files (#604): file-mentions.js finds them; its rows come first, and a folder opened has a header.
-  const files = FileMentions.picker(chat, () => { if (document.activeElement === ta) update(); });
-  let dir = null;
-  const label = (r) => {
-    if (r.kind === 'file') return FileMentions.rowHTML(r);
-    const bot = r.bot && mentionCtx(chat).bots.find((b) => b.id === r.bot);
-    if (r.kind === 'bot') return botLabel(bot);
-    if (r.kind === 'job') return `${botLabel(bot)} · ${esc(bot.jobs.find((j) => j.id === r.job)?.name || '')}`;
-    if (r.kind === 'page') { // #473: its bot's head and the page's title
-      const title = (mentionCtx(chat).pages || []).find((p) => p.bot === r.bot && p.slug === r.page)?.title || r.label;
-      return bot ? `${botLabel(bot)} · ${esc(title)}` : esc(title);
-    }
-    if (r.kind === 'project') { const p = (mentionCtx(chat).projects || []).find((x) => x.id === r.project); if (p) return projectChip(p, r.text); } // #700
-    if (r.kind === 'command') return `/${esc(r.label)}${r.about ? ` <span class="about">${esc(r.about)}</span>` : ''}`; // a skill to run (#237)
-    return esc(r.label);
-  };
-  const draw = () => {
-    list.classList.toggle('hidden', !rows.length && !dir);
-    list.classList.toggle('files', rows.some((r) => r.kind === 'file') || !!dir);
-    list.innerHTML = (dir ? `<div class="fm-head">${FileMentions.headerHTML(dir)}</div>` : '')
-      + rows.map((r, i) => `<button type="button" role="option" class="${r.kind === 'file' ? 'fm-row' : ''}" aria-selected="${i === sel}" data-i="${i}">${label(r)}</button>`).join('');
-  };
-  const close = () => { files.reset(); if (rows.length || dir) { rows = []; dir = null; draw(); } };
-  const update = () => {
-    const typed = ta.selectionStart === ta.selectionEnd ? ta.value.slice(0, ta.selectionStart) : null;
-    const was = rows;
-    rows = typed != null ? Mentions.suggest(typed, mentionCtx(chat)) : [];
-    if (!state.features.includes('skill-commands')) rows = rows.filter((r) => r.kind !== 'command'); // a botdot that runs no "/" (#237)
-    const found = typed != null ? files.look(typed) : { rows: [], dir: null };
-    dir = found.dir;
-    rows = dir ? found.rows : [...found.rows, ...rows].slice(0, Math.max(Mentions.MAX_ROWS, found.rows.length));
-    if (rows.length !== was.length || rows.some((r, i) => r.text !== was[i]?.text)) sel = 0;
-    draw();
-  };
-  // A file mention's own steps: a folder opens, the header goes back up or mentions the folder opened.
-  const apply = (done) => { if (!done) return; ta.value = done.text; ta.setSelectionRange(done.cursor, done.cursor); grow(); update(); };
-  const pick = (r, { asMention = false } = {}) => {
-    if (r.kind === 'file' && r.type === 'folder' && !asMention) return apply(files.enter(ta.value, ta.selectionStart, r));
-    const done = r.kind === 'file' ? files.put(ta.value, ta.selectionStart, r) : Mentions.pick(ta.value, ta.selectionStart, r);
-    if (!done) return close();
-    ta.value = done.text;
-    ta.setSelectionRange(done.cursor, done.cursor);
-    picked = done.jobsNext ? done.cursor : -1;
-    close();
-    grow();
-  };
-  list.onmousedown = (e) => e.preventDefault(); // keep the cursor (and a phone's keyboard) in the box
-  list.onclick = (e) => {
-    const f = e.target.closest('[data-fm]');
-    if (f) {
-      if (f.dataset.fm === 'back') apply(files.back(ta.value, ta.selectionStart));
-      else if (files.self()) pick(files.self(), { asMention: true });
-      ta.focus();
-      return;
-    }
-    const b = e.target.closest('[data-i]');
-    if (b) { pick(rows[+b.dataset.i]); ta.focus(); }
-  };
-  ta.addEventListener('input', () => { picked = -1; update(); });
-  ta.addEventListener('click', update);
-  ta.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) update(); });
-  ta.addEventListener('blur', close);
-  return {
-    close,
-    // A key the list handles, or false.
-    key(e) {
-      // "/" right after a picked bot: its jobs (the space the pick added goes).
-      if (e.key === '/' && picked >= 0 && ta.selectionStart === picked && ta.selectionEnd === picked) {
-        e.preventDefault();
-        ta.setRangeText('/', picked - 1, picked, 'end');
-        picked = -1;
-        update();
-        return true;
-      }
-      if ((!rows.length && !dir) || e.isComposing) return false;
-      if (!rows.length && e.key !== 'Escape') return false;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = (sel + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length; draw(); list.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }
-      else if (e.key === 'Enter' && !e.shiftKey) pick(rows[sel]);
-      else if (e.key === 'Tab') pick(rows[sel], { asMention: true }); // a folder too: mentioned, not opened
-      else if (e.key === 'Escape') { close(); e.stopPropagation(); }
-      else return false;
-      e.preventDefault();
-      return true;
-    },
-  };
-}
-
-// The line above the message box after a send that failed: why, and that nothing is lost. A request that
-// got no answer, a refusal with the server's sentence, and an answer nobody can read the outcome from.
-function sendNoteText(err) {
-  const kept = tr('Your message is still here.');
-  if (err?.unsure) return tr('It may have been sent: check the chat. {kept}', { kept });
-  if (err?.unreached || !err?.message) return tr("Not sent: can't reach botdot. {kept}", { kept });
-  const said = String(err.message).trim();
-  return tr('Not sent: {reason} {kept}', { reason: `${said}${/[.!?…]$/.test(said) ? '' : '.'}`, kept });
-}
-// The line above the message box: one sentence of the page's, or none.
-function showBoxNote(form, text) {
-  const note = form?.querySelector('.send-note');
-  if (!note) return;
-  note.textContent = text || '';
-  note.classList.toggle('hidden', !text);
-}
-// err: why the send failed; nothing takes the line away.
-function showSendNote(form, err) {
-  showBoxNote(form, err ? sendNoteText(err) : '');
-}
-// The chats with a send under way, by their form: one message goes at a time, from the message box or from
-// outside it. A second Send or tap meanwhile sends nothing, and loses nothing.
-const sendingIn = new WeakSet();
-// A send from outside the message box (a quick answer, a question card, a starter): whether it went. When
-// it did not, the line above the box of that chat says why, and what was tapped stays.
-async function sendFrom(form, send) {
-  if (sendingIn.has(form)) return false;
-  sendingIn.add(form);
-  showSendNote(form, null);
-  try { await send(); return true; } catch (e) { showSendNote(form, e); return false; } finally { sendingIn.delete(form); }
-}
-// One key for every send of what a button sends, for as long as the button is drawn (a starter, the plan's Approve).
-const withKey = (send) => { const key = messageKey(); return () => send(key); };
-// A failed message back in the box, in front of what was typed since.
-const withFailed = (failed, typedSince) => (failed && typedSince.trim() ? `${failed}\n${typedSince}` : failed || typedSince);
-
-// A message whose send failed after its chat was left (a bot's message box is built again for each bot): kept
-// by chat, 'chief' or 'bot:<id>', and put into that chat's box when it is built again.
-const MAX_BOX_TEXT = 200; // px: the message box stops growing here and scrolls (style.css: .composer textarea max-height)
-const failedSends = new Map(); // chat → { text, held, err, sent }
-
-// onSend(text, attachments, key) sends: a promise that rejects when the message did not go. The box empties at
-// once, so the next message can be typed, and gets the text and the files back when the send failed. The
-// message keeps its key (messageKey) until it went or is changed: sent again as it is, botdot takes it once.
-function wireComposer(form, onSend, uploadTo, chat, reference = () => null) {
-  const ta = form.text;
-  const btn = form.querySelector('.send-btn');
-  const files = uploadTo ? wireAttachments(form, uploadTo) : null;
-  if (!uploadTo) $('.attach-btn', form)?.remove();
-  // The chip of what the message invokes (markOf) is drawn behind its text, in a copy of the box's first characters.
-  const under = $('.ta-mark', form);
-  const paint = () => {
-    // A file mention (#604) and "@all" (#2027) are tinted behind their text the same way.
-    const marks = chat ? boxMarks(ta.value, chat) : [];
-    let at = 0, html = '';
-    for (const x of marks) { html += `${esc(ta.value.slice(at, x.start))}${markHTML(x)}`; at = x.end; }
-    if (under) under.innerHTML = html;
-    if (under) under.style.transform = `translateY(${-ta.scrollTop}px)`;
-    // A scrollbar that takes room from the text takes it from the copy too, so the chip stays under its words.
-    if (under) under.style.right = `${(ta.offsetWidth - ta.clientWidth) || 0}px`;
-  };
-  ta.addEventListener('scroll', paint);
-  // The box is as tall as its text up to MAX_BOX_TEXT, and scrolls beyond. A box of one line is a pill; of more, a
-  // rounded rectangle (`tall`): the curve of a pill would cut into several lines. Every change of the text goes
-  // through here: typing, a send, a failed send's text coming back, a quote, a suggestion.
-  const box = $('.composer-box', form);
-  const grow = () => {
-    const m = fitHeight(ta, MAX_BOX_TEXT);
-    box?.classList.toggle('tall', m.text > m.row + 1); // row: rows="1" with no height of its own, one line and its padding
-    paint();
-  };
-  const mentions = chat ? wireMentions(form, chat, grow) : null;
-  // The message that failed last, as it was sent: { text, files, context, key }. An edit to any of them makes a new one.
-  let failed = null;
-  const same = (a, b) => a.length === b.length && a.every((f, i) => f === b[i]);
-  ta.oninput = () => { grow(); showSendNote(form, null); failed = null; }; // edited: the line goes, and its key
-  const list = $('.quote-list', form);
-  let refs = [];
-  const expanded = new WeakSet();
-  const drawRefs = () => {
-    if (!list) return;
-    list.innerHTML = refs.map(q => '<div class="ref-row">' + Quote.preview(q.source, q.text, tr('Remove {name} from this message', { name: q.source })) + '</div>').join('');
-    $$('.ref-body', list).forEach((button, i) => {
-      const ref = refs[i];
-      if (expanded.has(ref)) button.setAttribute('aria-expanded', 'true');
-      button.onclick = () => { if (expanded.has(ref)) expanded.delete(ref); else expanded.add(ref); };
-    });
-    $$('.ref-remove', list).forEach((button, i) => (button.onclick = () => {
-      refs.splice(i, 1);
-      drawRefs();
-      ta.oninput();
-      ta.focus();
-    }));
-  };
-  form._quote = (source, selection) => {
-    const ref = Quote.passage(source, selection);
-    if (!ref) return;
-    refs.push(ref);
-    drawRefs();
-    if (list) list.parentElement.scrollTop = list.parentElement.scrollHeight;
-    ta.oninput();
-  };
-  const giveBack = ({ text, held, err, sent }) => {
-    if (typeof Quote !== 'undefined') {
-      const prior = Quote.split(text);
-      refs = prior.refs.concat(refs);
-      text = prior.text;
-      drawRefs();
-    }
-    ta.value = withFailed(text, ta.value);
-    grow();
-    files?.put(held);
-    showSendNote(form, err);
-    failed = sent || null;
-  };
-  // Keep the actual file objects: an upload can finish while its chat is away.
-  let key = uploadTo?.() ?? chat; // shared rooms have a chat but no file uploads
-  form._draft = () => ({ text: ta.value, refs: refs.slice(), files: form._files || [], failed, note: form.querySelector('.send-note')?.textContent });
-  form._restore = draft => {
-    refs = refs.concat(draft?.refs || []);
-    drawRefs();
-    ta.value = withFailed(ta.value, draft?.text || '');
-    files?.put(draft?.files || []);
-    if (!failed) { failed = draft?.failed || null; showBoxNote(form, draft?.note); }
-    grow();
-  };
-  if (key === 'chief') {
-    const drafts = new Map();
-    key = 'chief:';
-    // Keep an unfinished first answer across a reload of this tab. The question's own random
-    // answer key binds it to the message, even if another account opens in this tab.
-    let firstAnswer = null;
-    const slot = 'botdot.firstAnswer';
-    globalThis.addEventListener?.('pagehide', () => {
-      if (!firstAnswer) return;
-      try {
-        sessionStorage.removeItem(slot);
-        if (state.questionChat?.id !== firstAnswer.id) return;
-        const draft = key === firstAnswer.key ? form._draft() : drafts.get(firstAnswer.key);
-        const files = draft?.files.filter((f) => f.status === 'ready') || [];
-        if (draft?.text || draft?.refs.length || files.length) sessionStorage.setItem(slot, JSON.stringify({ answer: firstAnswer.answer, text: draft.text, refs: draft.refs, files }));
-      } catch { /* storage unavailable */ }
-    });
-    form._switchChat = (id, answer) => {
-      const next = 'chief:' + (id || '');
-      if (answer && !firstAnswer) {
-        firstAnswer = { id, key: next, answer };
-        try {
-          const saved = JSON.parse(sessionStorage.getItem(slot));
-          sessionStorage.removeItem(slot);
-          if (saved?.answer === answer && typeof saved.text === 'string') drafts.set(next, { text: saved.text, refs: Array.isArray(saved.refs) ? saved.refs.map(q => Quote.passage(q?.source, q?.text)).filter(Boolean) : [], files: readyFiles(saved.files) });
-        } catch { /* storage unavailable */ }
-      }
-      if (key === next) return;
-      const old = form._draft();
-      if (old.text || old.refs.length || old.files.length || old.note) drafts.set(key, old);
-      key = next;
-      refs = [];
-      mentions?.close();
-      ta.value = '';
-      files?.replace([]);
-      failed = null;
-      form._restore(drafts.get(key));
-      drafts.delete(key);
-      if (failedSends.has(key)) { giveBack(failedSends.get(key)); failedSends.delete(key); }
-    };
-    form._createdChat = id => { key = 'chief:' + id; };
-  }
-  if (failedSends.has(key)) { giveBack(failedSends.get(key)); failedSends.delete(key); }
-  // A waiting message the owner took back (takeBack): its text in front of what was typed since, its files
-  // ready to send. It is a new message: it has no key yet.
-  form._takeBack = (text, attachments) => giveBack({ text, held: readyFiles(attachments), err: null, sent: null });
-  // The chip of a tile of the board the owner pointed at (board-edit.js) stands in the box of the project's chat only.
-  Promise.resolve().then(() => globalThis.BoardEdit?.sync());
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => globalThis.BoardEdit?.sync());
-  ta.onkeydown = (e) => {
-    if (mentions?.key(e)) return;
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); form.requestSubmit(); }
-  };
-  const outgoing = () => refs.length ? Quote.message(ta.value.trim(), refs) : ta.value.trim();
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (form.inert || btn.classList.contains('stop') || sendingIn.has(form)) return; // one message at a time: a second Send waits for the first
-    const text = outgoing();
-    if (files?.busy()) return toast(tr('Wait a moment: the files are still uploading.'));
-    if (!ta.value.trim() && !files?.count()) return;
-    const destination = key;
-    if (looksLikeSecret(text) && !(await askFirst(tr('This looks like it contains a password.\n\nMessages are sent to the AI and saved on disk. Let the bot ask for it instead: it opens a secure box that goes straight into your Passwords.\n\nSend anyway?'), tr('Send')))) return;
-    if (destination !== key || text !== outgoing()) return;
-    const held = files ? files.held() : [];
-    const ref = reference();
-    const context = JSON.stringify([ref?.project, ref?.card, ref?.label, form.dataset?.reply]);
-    const sent = failed && failed.text === text && same(failed.files, held) && failed.context === context ? failed : { text, files: held, context, key: messageKey() };
-    failed = null;
-    refs = [];
-    drawRefs();
-    ta.value = '';
-    grow();
-    mentions?.close();
-    showSendNote(form, null);
-    sendingIn.add(form);
-    btn.disabled = true;
-    try {
-      await onSend(text, files ? files.take() : [], sent.key, ref);
-    } catch (err) {
-      const origin = err?.chatKey || destination;
-      if (form.isConnected === false || origin !== key) {
-        // This box is gone: the owner opened another bot meanwhile. Said now, and back in the box with that chat.
-        // Two messages that wait there together are one new message.
-        const waiting = failedSends.get(origin);
-        failedSends.set(origin, { text: withFailed(text, waiting?.text || ''), held: [...held, ...(waiting?.held || [])], err, sent: waiting ? null : sent });
-        toast(sendNoteText(err), true);
-      } else giveBack({ text, held, err, sent });
-    } finally {
-      sendingIn.delete(form);
-      btn.disabled = false;
-    }
-  };
-}
-
 // Quote (#97, quote.js): text selected in one message of a chat (the Chief's, a bot's, a group's) shows a Quote button
 // by it. Add the passage to that chat's references without moving or editing the owner's words.
 // Nothing for a selection in the message box, over two messages, or of spaces only. Above the selection with a mouse
@@ -518,7 +141,7 @@ function initQuote() {
     getSelection().removeAllRanges();
     const ta = was?.form.text;
     if (!ta || !was.form.isConnected || was.range.startContainer?.isConnected === false) return;
-    was.form._quote(was.source, was.text);
+    MessageBox.quote(was.form, was.source, was.text);
     ta.focus();
   };
 }
@@ -558,7 +181,7 @@ function renderChief() {
       <div class="chief-watches" id="chief-watch-chips"></div>
       ${composerHTML(messageChief())}
       <div class="job-chips" id="chief-job-chips"></div>`;
-    wireComposer($('form.composer', root), (text, attachments, key, card) => sendToChiefAbout(text, attachments, key, card), () => 'chief', CHIEF_BOT.id, () => globalThis.BoardEdit?.cardFor('chief', state.chatId));
+    MessageBox.wire($('form.composer', root), 'chief', ({ text, files, key, card }) => sendToChiefAbout(text, files, key, card));
     holdChatEnd($('#chat-thread', root), () => chiefFigure());
     $('#chat-thread', root).addEventListener('scroll', (e) => { if (e.target.scrollTop < 400) loadOlder(e.target); }, { passive: true });
     $('#chief-new').onclick = () => { state.chatNew = true; showChat(null); };
@@ -971,7 +594,7 @@ async function showChat(id) {
   delete thread._opening;
   if (form) form.inert = false;
   state.chatReload = false;
-  form?._switchChat?.(id, id && state.questionChat?.id === id ? chat?.messages.at(-1)?.answerKey : null);
+  MessageBox.openChat(form, id, id && state.questionChat?.id === id ? chat?.messages.at(-1)?.answerKey : null);
   state.chatId = id;
   if (id) state.chatNew = false;
   if (state.view === 'chief') writeHash();
@@ -1040,12 +663,12 @@ function drawChatRows(thread, id, chat) {
   thread._mine = chat.messages.filter((m) => m.role === 'user'); // what the owner wrote in it, as botdot has it (see ownWords)
   thread._from = from; // the place of its first row in the whole chat (see chiefArrives)
   wireActions(thread);
-  wireChoices(thread, (t, key) => sendFrom(form, () => sendToChief(t, [], key)));
+  wireChoices(thread, (t, key) => MessageBox.sendFrom(form, () => sendToChief(t, [], key)));
   $$('[data-expand]', thread).forEach((el) => (el.onclick = (e) => { if (!e.target.closest('a') && getSelection().isCollapsed) el.firstElementChild.classList.toggle('clamp'); })); // a click that ends a selection (to quote it) folds nothing
   $$('[data-about-team]', thread).forEach((b) => (b.onclick = () => openTeamChat(b.dataset.aboutTeam)));
   $$('[data-about-project]', thread).forEach((b) => (b.onclick = () => { if (b.dataset.aboutProject) Company.enter(b.dataset.aboutProject); }));
   const build = $('[data-sug-build]', thread);
-  if (build) build.onclick = withKey(async (key) => { if (await sendFrom(form, () => sendToChief(PLAN_APPROVAL, [], key))) build.closest('.suggestion-actions')?.remove(); });
+  if (build) build.onclick = withKey(async (key) => { if (await MessageBox.sendFrom(form, () => sendToChief(PLAN_APPROVAL, [], key))) build.closest('.suggestion-actions')?.remove(); });
   const dismiss = $('[data-sug-dismiss]', thread);
   if (dismiss) dismiss.onclick = () => api(`/chief/chats/${id}/dismiss`, { method: 'POST' }).then(() => showChat(id)).catch((e) => toast(e.message, true));
 }
@@ -1085,7 +708,7 @@ async function stopChief(id = state.chatId) {
 }
 
 // Rejects when the message did not go, with nothing added to the chat: the caller keeps what was typed or
-// tapped and says why (wireComposer, sendFrom). key: the message's (messageKey), the same when it is sent again.
+// tapped and says why (message-box.js). key: the message's (messageKey), the same when it is sent again.
 // From Send until botdot answers the message stands in the chat as the page's own bubble (sentAtOnce), with
 // "Working" under it; the answer puts botdot's version in its place, and a send that failed takes it away.
 async function sendToChief(text, attachments = [], key = messageKey()) { return sendToChiefAbout(text, attachments, key, null); }
@@ -1108,7 +731,7 @@ async function sendToChiefAbout(text, attachments, key, card, voice = false, uns
       if (!state.chatId) {
         state.chatId = id;
         state.chatNew = false;
-        $('#view-chief form.composer')?._createdChat?.(id);
+        MessageBox.chatMade($('#view-chief form.composer'), id);
       }
       sentMoved(at, at = `chief:${id}`);
     }
@@ -1236,7 +859,7 @@ function followChief(id, at) {
         if (row && row.isConnected !== false) { row.outerHTML = chiefBubble(ev.message, true); placeStatusLines(); } // the reply arrives (chiefArrives)
         else { thread.insertAdjacentHTML('beforeend', chiefBubble(ev.message, true)); updateChatNeeds(thread, 'chief'); placeStatusLines(); }
         wireActions(thread);
-        wireChoices(thread, (t, key) => sendFrom($('#view-chief form.composer'), () => sendToChief(t, [], key)));
+        wireChoices(thread, (t, key) => MessageBox.sendFrom($('#view-chief form.composer'), () => sendToChief(t, [], key)));
       }
       if (near) thread.scrollTop = thread.scrollHeight;
       setSendBusy($('#view-chief form.composer'), false);

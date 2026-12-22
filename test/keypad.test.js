@@ -427,9 +427,11 @@ test('Android\'s Home says the same for a team\'s key, from the shared rule', ()
   const fs = require('node:fs');
   const path = require('node:path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const home = read('android/app/src/main/java/dev/botdot/app/ui/HomeScreen.kt');
-  assert.match(home, /Spaces\.teamKeysWaiting\(projects, waiting, groups,/);
-  assert.match(home, /asks = line\.asks \|\| k\.group\.id in teamKeysWaiting/);
+  // Both phones draw the shared HomeState (ADR 376).
+  const home = read('android/shared/src/commonMain/kotlin/dev/botdot/app/data/HomeState.kt');
+  assert.match(home, /Spaces\.teamKeysWaiting\(projects, waiting, groups\.orEmpty\(\),/);
+  assert.match(home, /asks = it\.asks \|\| key\.group\.id in teamKeysWaiting/);
+  assert.match(read('android/app/src/main/java/dev/botdot/app/ui/HomeScreen.kt'), /status = home\.status\(k\)/);
   assert.match(read('android/shared/src/commonMain/kotlin/dev/botdot/app/data/Spaces.kt'), /fun teamKeysWaiting\(/);
 });
 

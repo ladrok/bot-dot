@@ -373,3 +373,19 @@ test('a bot\'s side question and a memory run are single calls: they are not run
   release();
   assert.equal((await srv.finished(base.data.id)).status, 'success');
 });
+
+test('a bot on Google is not replayed: its card comes with no score, and no other engine is tried in its place', { timeout: 120_000 }, async (t) => {
+  const a = await account(t, { others: false, env: { BOT_DOT_REPLAYS_PER_HOUR: '60', BOT_DOT_REPLAY_GAP_MS: '0' } });
+  if (!a) return;
+  const { srv, gw } = a;
+  const bot = await a.make('Mailer', MODEL);
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Prepare the notice.' } });
+  assert.equal((await srv.finished(sent.data.id)).status, 'success');
+  const note = (await srv.api('/memory/notes', { method: 'POST', body: { owner: '_shared', text: 'Keep notices short.' } })).data.note.id;
+  srv.reply(JSON.stringify({ proposals: [{ kind: 'skill', name: 'short-notices', description: 'Write notices', instructions: 'Keep them short.', bots: [bot.name], replaces: [note], reason: 'A how-to.' }] }));
+  assert.equal((await srv.asChief('/memory/review/chief', { method: 'POST' })).status, 200);
+  const card = await waitFor(async () => (await srv.api('/asks')).data.find((ask) => ask.kind === 'skill'), { what: 'the skill card' });
+  assert.ok(!card.score, JSON.stringify(card.score));
+  assert.ok(!gw.turns().some((turn) => turn.text.includes('This run is a replay')));
+  assert.ok(!srv.runs().some((rec) => JSON.stringify(rec).includes('This run is a replay')), 'Claude was not asked in its place');
+});

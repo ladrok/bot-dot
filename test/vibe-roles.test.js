@@ -121,6 +121,54 @@ test('a shared-room Vibe turn waits for its tool card and its reply card', { tim
   assert.equal((await collect()).data.posts[0].text, 'The garden note is ready.');
 });
 
+test('a Vibe replay uses the bot’s Mistral model and dry-run tools, and Claude never runs one', { timeout: 60_000 }, async (t) => {
+  const isReplay = (body) => JSON.stringify(body.messages).includes('This run is a replay');
+  const { srv, provider } = await setup(t, (res, body) => {
+    if (!isReplay(body)) return false;
+    if (body.messages.some(message => message.role === 'tool')) textReply(res, body.model, 'I would send the notice.');
+    else streamReply(res, body.model, { tool: { name: 'mcp__workspace__read_file', input: { path: 'gone.txt' } } });
+    return true;
+  }, { BOT_DOT_REPLAYS_PER_HOUR: '60', BOT_DOT_REPLAY_GAP_MS: '0' });
+  const bot = await makeBot(srv, { name: 'Mailer', model: modelId, computer: 'none', allowedTools: ['Read', 'Write'] });
+  const sent = await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Prepare the notice.' } });
+  const own = await srv.finished(sent.data.id);
+  assert.equal(own.status, 'success', own.error);
+  const note = (await srv.api('/memory/notes', { method: 'POST', body: { owner: '_shared', text: 'Keep notices short.' } })).data.note.id;
+  srv.reply(JSON.stringify({ proposals: [{ kind: 'skill', name: 'short-notices', description: 'Write notices', instructions: 'Keep them short.', bots: ['Mailer'], replaces: [note], reason: 'A how-to.' }] }));
+  assert.equal((await srv.asChief('/memory/review/chief', { method: 'POST' })).status, 200);
+  await waitFor(async () => (await srv.api('/asks')).data.find(ask => ask.kind === 'skill'), { what: 'the skill card', timeout: 40_000 });
+  const replays = provider.requests.filter(req => req.body && isReplay(req.body));
+  assert.ok(replays.length >= 2, 'the bot as it is, and with the skill');
+  assert.ok(replays.every(req => req.body.model === model));
+  const offered = replays[0].body.tools.map(tool => tool.function.name);
+  assert.ok(offered.some(name => name.includes('api_request')), offered.join());
+  assert.ok(!offered.some(name => /write_file|request_login|remember|bash/.test(name)), offered.join());
+  assert.ok(JSON.stringify(replays[0].body.messages).includes('read_skill') && !JSON.stringify(replays[0].body.messages).includes('search and read the web'), 'it is told of the tools it has');
+  assert.deepEqual(srv.runs().filter(rec => JSON.stringify(rec).includes('This run is a replay')), [], 'no replay went to Claude');
+  assert.deepEqual((await srv.api(`/runs?botId=${bot.id}`)).data.map(run => run.id), [own.id], 'a replay is no run of the bot');
+});
+
+test('a Mistral bot answers in a shared room on a server without Claude Code', { timeout: 45_000 }, async (t) => {
+  const { srv, provider } = await setup(t, undefined, { CLAUDE_BIN: '/nonexistent/claude' });
+  const bot = await makeBot(srv, { name: 'Scout', model: modelId, computer: 'none' });
+  assert.equal((await srv.api(`/bots/${bot.id}`, { method: 'PUT', body: { rooms: { whoMayMention: 'anyone' } } })).status, 200);
+  const room = { id: 'r1', name: 'Garden club' };
+  const headers = { 'X-Botdot-Room': '1' };
+  await srv.api('/room-sync', { method: 'POST', headers, body: { rooms: [{ ...room, bots: [bot.id] }] } });
+  const turn = () => srv.api('/room-turn', { method: 'POST', headers, body: {
+    bot: bot.id, room, messages: [{ account: 'guest', name: 'Guest', bot: false, text: '@Scout what grows in May?' }],
+  } });
+  const sent = await turn();
+  assert.equal(sent.status, 200, JSON.stringify(sent.data));
+  assert.equal(sent.data.reply, answer);
+  assert.ok(provider.requests.some(req => JSON.stringify(req.body?.messages || '').includes('what grows in May?')));
+  // Its key gone, it is Mistral that is missing, not Claude.
+  assert.equal((await srv.api('/setup/mistral-api-key', { method: 'DELETE' })).status, 200);
+  const refused = await turn();
+  assert.equal(refused.status, 503);
+  assert.match(refused.data.error, /Mistral/);
+});
+
 test('a Chief look reads its connected Gmail app through Vibe and cannot send mail', { timeout: 45_000 }, async (t) => {
   const app = await fakeConnectedApp({ connected: ['gmail'] });
   t.after(() => app.close());

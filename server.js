@@ -217,13 +217,13 @@ chief.connectorsWith({
   // A turn after an app was connected from the Chief's card has that app, also before a list of Composio's shows it.
   // The owner's own remote MCP servers (ADR 266) are every Chief turn's the owner started (`owner`); a look has none,
   // and a turn botdot started has only the server its late yes was for (a grant of its own), never the others.
-  open: ({ chatId, grants, connectedFor = [], apps: only = null, readOnly = false, owner = false, onCodex = false, onVibe = false, effectRoot = null }) => {
+  open: ({ chatId, grants, connectedFor = [], apps: only = null, readOnly = false, owner = false, appServer = false, pinsAccount = false, effectRoot = null }) => {
     const composio = grants.filter((g) => !isCustomApp(g.app));
     const known = [...new Set([...(B.connectors.knownApps() ?? composio.map((g) => g.app)), ...connectedFor])];
     const apps = only ? only.filter((a) => known.includes(a)) : known;
     const granted = new Set(grants.filter((g) => isCustomApp(g.app)).map((g) => g.app));
     const servers = readOnly ? [] : B.customServers.list().filter(({ id }) => owner || granted.has(id)).map(({ id, name }) => ({ id, name }));
-    return apps.length || servers.length ? { ...connectorApprovals.openChief({ chatId, grants, onCodex, onVibe, effectRoot, ...(readOnly ? { apps, readOnly } : owner ? {} : { servers: servers.map((x) => x.id) }) }), apps, servers } : null;
+    return apps.length || servers.length ? { ...connectorApprovals.openChief({ chatId, grants, appServer, pinsAccount, effectRoot, ...(readOnly ? { apps, readOnly } : owner ? {} : { servers: servers.map((x) => x.id) }) }), apps, servers } : null;
   },
   connected: () => B.connectors.knownApps() || [],
   close: (session, ended) => connectorApprovals.closeChief(session.turnId, ended),

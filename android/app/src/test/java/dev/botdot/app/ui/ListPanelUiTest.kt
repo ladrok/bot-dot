@@ -67,7 +67,7 @@ class ListPanelUiTest {
         Bot(id = "reviewer", name = "Reviewer", color = "#1d9e75", group = "Work", order = 2),
         Bot(id = "cook", name = "Cook", color = "#e24b4a", group = "House"),
     )
-    private val pages = Keypad.pages(bots, emptyList()) // Home: Cook; Work: Coder, Reviewer
+    private val pages = Keypad.pages(bots, emptyList()) // House: Cook; Work: Coder, Reviewer
     private fun look(k: Keypad.Key) = (k as Keypad.Key.OfBot).bot.let { KeyLook(it.name, "Ready", it.color) }
 
     /**
@@ -334,7 +334,7 @@ class ListPanelUiTest {
         rule.setContent { Wide(onMove = { k, p -> moves += sent(k, p) }) }
         drag("Reviewer", onto = "Cook")
         assertEquals("a row of another page: its place there", 1, moves.size)
-        assertTrue(moves.last().startsWith("reviewer {\"group\":\"Home\""))
+        assertTrue(moves.last().startsWith("reviewer {\"group\":\"House\""))
         rule.onNodeWithText("The Home page").assertIsDisplayed() // and no chat was opened
     }
 

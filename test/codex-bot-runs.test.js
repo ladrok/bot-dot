@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip } = require('./helpers');
+const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip, trackStandIn } = require('./helpers');
 const { turnOn, call } = require('./call-helpers');
 
 const CODEX = path.join(__dirname, 'fixtures', 'fake-codex.js');
@@ -26,6 +26,7 @@ async function responses(t, answer) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     answer(res, body, requests.length);
   });
+  trackStandIn(openai);
   openai.listen(0, '127.0.0.1');
   await once(openai, 'listening');
   t.after(() => {
@@ -1228,7 +1229,6 @@ test('a Codex Chief reads and delegates a readable document from its own chat', 
 
 test('a Codex bot uses granted skills, Vault and computer tools without receiving their credentials', async (t) => {
   const docker = fakeDocker();
-  t.after(() => docker.remove());
   docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:example"');
   docker.answer('labels.txt', '2|2');
   docker.answer('exec.txt', 'The computer ran the check.');
@@ -1255,6 +1255,7 @@ test('a Codex bot uses granted skills, Vault and computer tools without receivin
     fixtureReply(res, { text: 'The tools worked.', calls });
   });
   const srv = await withOpenAI(t, CODEX, url, { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` });
+  t.after(() => docker.remove()); // after the server's own: botdot calls docker for as long as it runs
   const bot = await makeBot(srv, { name: 'Worker', model: 'codex:gpt-5.4', allowedTools: ['Read'], disabledSkills: ['kit:shopping'] });
   const workspace = path.join(srv.data, 'workspaces', bot.id);
   await srv.api(`/uploads?to=bot:${bot.id}`, { method: 'POST', raw: Buffer.from('make the workspace'), headers: { 'X-File-Name': 'init.txt' } });

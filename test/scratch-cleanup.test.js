@@ -5,7 +5,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { once } = require('events');
+const { spawn, spawnSync } = require('child_process');
+const { fakeDocker } = require('./helpers');
 const { sweepScratch, STALE_MS, SCRATCH_PREFIX } = require('./run');
 
 test("a test server's scratch folder is gone once its test file's process ends", () => {
@@ -69,6 +71,35 @@ test('nor a front door, with a stand-in botdot server behind it that nobody clos
       pid = door.pid;
       const stand = await helpers.standIn(door, 'anna');
       t.after(() => stand.close());`, 1);
+});
+
+test('nor the stand-ins of the connected apps and of the model that nobody closes', () => {
+  endsAfterFailedCleanup('helpers.js', `
+      const srv = await helpers.startServer();
+      t.after(() => srv.stop());
+      pid = srv.pid;
+      const app = await helpers.fakeConnectedApp({ connected: ['gmail'] });
+      t.after(() => app.close());
+      const model = await require(${JSON.stringify(path.join(__dirname, 'fixtures', 'mistral-api-key.js'))}).mistralProvider();
+      t.after(() => model.close());`, 2);
+});
+
+test('the docker stand-in goes away while a call of it still writes', async (t) => {
+  const docker = fakeDocker();
+  // Writes as late calls do, until the folder is gone.
+  const writer = spawn(process.execPath, ['-e', `
+    const fs = require('fs');
+    for (let i = 0; ; i++) {
+      try { fs.appendFileSync(process.argv[1] + '/late-' + i, 'x'); } catch (e) { process.exit(e.code === 'ENOENT' ? 0 : 1); }
+      if (i === 100) console.log('writing');
+    }`, path.join(docker.dir, 'out')], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => writer.kill('SIGKILL'));
+  const ended = once(writer, 'exit');
+  await once(writer.stdout, 'data');
+  docker.remove();
+  assert.deepStrictEqual(await ended, [0, null], 'the late call found no folder');
+  const left = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith(path.basename(docker.dir)));
+  assert.deepStrictEqual(left, []);
 });
 
 test('npm test sweeps the scratch folders older than six hours, and only those', () => {

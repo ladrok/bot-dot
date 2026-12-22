@@ -1,5 +1,6 @@
 const http = require('node:http');
 const { once } = require('node:events');
+const { trackStandIn } = require('../helpers');
 
 const model = 'mistral-small-fixture';
 const modelId = 'vibe:mistral:' + model;
@@ -58,6 +59,7 @@ async function mistralProvider({ onChat } = {}) {
     if (onChat?.(res, body)) return;
     return textReply(res, body.model, answer);
   });
+  trackStandIn(provider);
   provider.listen(0, '127.0.0.1');
   await once(provider, 'listening');
   return { url: `http://127.0.0.1:${provider.address().port}/v1/`, requests, invalid, denied, visible,

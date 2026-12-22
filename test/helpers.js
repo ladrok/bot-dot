@@ -554,6 +554,7 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
       res.end(JSON.stringify({ items: [] }));
     });
   });
+  trackStandIn(server);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return {
     env: { COMPOSIO_API_URL: `http://127.0.0.1:${server.address().port}` },
@@ -578,7 +579,14 @@ function fakeDocker() {
   fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh\nFAKE_DOCKER_OUT="${out}" exec "${process.execPath}" "${path.join(__dirname, 'fixtures', 'fake-docker.js')}" "$@"\n`, { mode: 0o755 });
   // Only whole lines: a call the fake is still writing (a detached updater's, say) has no newline yet.
   const calls = () => (fs.existsSync(path.join(out, 'calls.jsonl')) ? fs.readFileSync(path.join(out, 'calls.jsonl'), 'utf8').split('\n').slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
-  return { bin, calls, answer: (file, text) => (text === null ? fs.rmSync(path.join(out, file), { force: true }) : fs.writeFileSync(path.join(out, file), text)), remove: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  // A botdot that still runs, or a call it left behind, may still write here. The folder gets another name first, so that
+  // such a call finds no folder instead of writing into the one being removed, which then fails as not empty.
+  const remove = () => {
+    if (!fs.existsSync(dir)) return;
+    fs.renameSync(dir, `${dir}-removed`);
+    fs.rmSync(`${dir}-removed`, { recursive: true, force: true });
+  };
+  return { dir, bin, calls, answer: (file, text) => (text === null ? fs.rmSync(path.join(out, file), { force: true }) : fs.writeFileSync(path.join(out, file), text)), remove };
 }
 
 // One tool call's steer hook, as Claude Code runs an `http` hook (ADR 040): the call's details posted as JSON to its

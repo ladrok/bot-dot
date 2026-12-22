@@ -56,7 +56,7 @@ struct ListColumn: View {
                 if !state.keypad.isEmpty && !figures {
                     WaitingSwitch(on: state.waitingOnly, count: Int(state.waitingCount), change: ways.waiting).padding(.horizontal, 8).padding(.vertical, 4)
                 }
-                if state.nothingWaits && !figures { NothingWaits { ways.waiting(false) }.padding(.horizontal, 16) }
+                if state.nothingWaits(open: active) && !figures { NothingWaits { ways.waiting(false) }.padding(.horizontal, 16) }
                 if let first = state.homeQuestion, !figures {
                     HomeQuestionCard(chat: first, chiefName: state.chiefName, figure: figure, open: ways.chiefChat).padding(16)
                 } else if state.bots != nil && state.keypad.isEmpty && !figures {
@@ -92,8 +92,9 @@ struct ListColumn: View {
     }
 
     /// The pages as headed groups of rows, Pinned first and without a heading; a category's heading folds it (#171).
+    /// "Waiting on me" keeps the row whose chat stands beside the list: opening it read its replies.
     private var pages: some View {
-        ForEach(Array(state.sections.enumerated()), id: \.offset) { i, page in
+        ForEach(Array(state.sections(open: active).enumerated()), id: \.offset) { i, page in
             if page.kind != .pinned { heading(page) }
             if !state.isFolded(page: page) {
                 ForEach(Array(page.keys.enumerated()), id: \.element.id) { n, key in
@@ -139,7 +140,7 @@ struct ListColumn: View {
             .accessibilityLabel(page.name)
             .accessibilityHint(folds ? (folded ? tr("Show this category") : tr("Hide this category")) : "")
             .dropDestination(for: String.self) { ids, _ in
-                guard let drop = ways.drop, let i = state.sections.firstIndex(of: page) else { return false }
+                guard let drop = ways.drop, let i = state.sections(open: active).firstIndex(of: page) else { return false }
                 return dropped(ids, on: i, at: nil, drop)
             }
         }

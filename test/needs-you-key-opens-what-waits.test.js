@@ -175,6 +175,9 @@ test('Android: the same rule, and the key follows it', () => {
   const root = path.join(__dirname, '..', 'android');
   const rule = fs.readFileSync(path.join(root, 'shared/src/commonMain/kotlin/dev/botdot/app/data/Keypad.kt'), 'utf8');
   assert.match(rule, /fun waitTarget\(/);
+  // Where a tap leads is the shared HomeState's (ADR 376), and Android's Home goes there.
+  const state = fs.readFileSync(path.join(root, 'shared/src/commonMain/kotlin/dev/botdot/app/data/HomeState.kt'), 'utf8');
+  assert.match(state, /Keypad\.waitTarget\(/);
   const home = fs.readFileSync(path.join(root, 'app/src/main/java/dev/botdot/app/ui/HomeScreen.kt'), 'utf8');
-  assert.match(home, /Keypad\.waitTarget\(/);
+  assert.match(home, /home\.opens\(k\)/);
 });

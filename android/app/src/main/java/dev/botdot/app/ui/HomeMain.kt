@@ -35,6 +35,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +64,10 @@ import dev.botdot.app.data.HomeTab
 import dev.botdot.app.data.HomeTap
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.ChiefChatSummary
-import dev.botdot.app.data.homeQuestion
+import dev.botdot.app.data.HomeKept
+import dev.botdot.app.data.HomeState
+import dev.botdot.app.data.homeNow
+import dev.botdot.app.data.homeStates
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.TodayRuns
@@ -81,6 +85,11 @@ import kotlinx.coroutines.launch
  */
 class HomeEmbed(val state: LazyListState, val top: LazyListScope.() -> Unit)
 
+/** Home as the shared module decides it for both phones ([homeStates], ADR 376), with what this phone keeps; what the [BotDotApp]'s store holds is there in the first frame. */
+@Composable
+internal fun rememberHome(app: BotDotApp): State<HomeState> =
+    remember(app) { homeStates(app.store, HomeKept.of(app.settings)) }.collectAsState(initial = remember(app) { homeNow(app.store) })
+
 /** The tag of Home's page, of its tabs and of an Activity line (the tests of Home). */
 internal const val HOME_PAGE = "home-page"
 internal const val HOME_TAB = "home-tab"
@@ -95,18 +104,12 @@ internal fun waitingCount(waiting: List<dev.botdot.app.data.Waiting>): Int = wai
 internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, onGroup: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
-    val store = app.store
     val state = rememberLazyListState()
-    val saved by app.settings.homeTab.collectAsState(initial = null)
-    val tab = HomeTab.of(saved)
-    val waiting by store.waiting.collectAsState(initial = emptyList())
-    val recent by store.recent.value.collectAsState()
-    val botsNow by store.bots.value.collectAsState()
-    val bots = botsNow.orEmpty()
-    val chief by store.chief.value.collectAsState()
-    val dash by store.dashboard.value.collectAsState()
-    val groups by store.groups.value.collectAsState()
-    val first = chief?.homeQuestion(dash, botsNow, groups.orEmpty(), waitingCount(waiting))
+    val home by rememberHome(app)
+    val tab = home.homeTab
+    val waiting = home.waiting
+    val bots = home.bots.orEmpty()
+    val first = home.homeQuestion
     val snack = remember { SnackbarHostState() }
     val taps = rememberTileTaps(app) { msg -> scope.launch { snack.showSnackbar(msg) } }
     // The list's Needs you row: Today, where the cards wait.
@@ -124,7 +127,7 @@ internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -
     Box(modifier.fillMaxSize().testTag(HOME_PAGE)) {
         when (tab) {
             HomeTab.NEEDS -> NeedsYouScreen(app, onChat = onChat, onGroup = onGroup, onBack = {}, home = HomeEmbed(state, top))
-            HomeTab.ACTIVITY -> ActivityTab(bots, TodayRuns.of(recent.orEmpty()), state, top)
+            HomeTab.ACTIVITY -> ActivityTab(bots, home.today, state, top)
         }
         BotSnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }

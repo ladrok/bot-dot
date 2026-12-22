@@ -159,9 +159,8 @@ B.onLoginNames((botId) => store().forBot(botId).map((x) => ({ name: x.name, kind
 // the bot's is a card too. A change trial has no card of its own to withdraw.
 const { cardTag } = require('./lib/withdraw-cards');
 B.onWaitingOnCards((bot) => [
-  ...asks.list().filter((a) => a.botId === bot.id).flatMap((a) => (a.kind === 'bot-change' ? waitingWords(a.changes || {}, bot, B.appName)
-    : a.kind === 'permission' ? [`your OK to ${asksLib.PERMISSIONS[a.permission]?.label || a.permission}`]
-    : [asksLib.askText(a, { appName: B.appName })].filter(Boolean).map((line) => `your OK on “${line}”`)).map((line) => `${line} ${cardTag(a.id)}`)),
+  ...asks.list().filter((a) => a.botId === bot.id).flatMap((a) => (asksLib.kindOf(a)?.waiting?.(a, { bot, appName: B.appName })
+    || [asksLib.askText(a, { appName: B.appName })].filter(Boolean).map((line) => `your OK on “${line}”`)).map((line) => `${line} ${cardTag(a.id)}`)),
   ...loginRequests.pending().filter((r) => r.botId === bot.id).map((r) => `${r.kind === 'card' ? `your OK to pay with “${r.name}” on ${r.site}` : `your login for ${r.site}`} ${cardTag(r.id)}`),
   ...changeTrials.list().filter((a) => a.botId === bot.id).flatMap((a) => waitingWords(a.changes || {}, bot, B.appName)),
 ]);

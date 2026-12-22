@@ -44,15 +44,20 @@ test("the Chief in the project's own chat is told the board's tiles and what eac
 });
 
 test("a run the owner forgot is not in the board the Project Manager is told (ADR 016)", async () => {
-  fs.writeFileSync(path.join(srv.out, `result-${shortName(lead.name)}.txt`), 'PRIVATE_BOARD_LILAC is the secret domain.');
+  // The answer file is for every run of Planner that ends while it is there, so the runs of its two to-dos (before) end first
+  // and the file goes with the run that is forgotten: no other row may hold the secret (#2553).
+  await waitFor(async () => { const runs = (await srv.api(`/runs?botId=${lead.id}`)).data; return runs.length === 2 && runs.every((r) => r.status === 'success'); }, { what: 'the runs of the two to-dos to end' });
+  const answer = path.join(srv.out, `result-${shortName(lead.name)}.txt`);
+  fs.writeFileSync(answer, 'PRIVATE_BOARD_LILAC is the secret domain.');
   const run = (await srv.api(`/bots/${lead.id}/run`, { method: 'POST', body: { prompt: 'Find the domain.' } })).data;
-  await waitFor(async () => !(await srv.api(`/bots/${lead.id}`)).data.running, { what: "the bot's run ends" });
+  assert.equal((await srv.finished(run.id)).status, 'success');
+  fs.rmSync(answer);
   const seen = async (text) => {
     await srv.api(`/chief/chats/${pmChat}/messages`, { method: 'POST', body: { text } });
     return (await srv.nextRun((x) => x.stdin.includes(text), "the Chief's turn")).stdin;
   };
-  assert.match(await seen('Board before the forget?'), /PRIVATE_BOARD_LILAC/, 'the reply is a Latest replies row until it is left out');
-  assert.equal((await srv.api(`/memory/runs/${run.id || run.runId}`, { method: 'PUT', body: { excluded: true } })).status, 200);
+  assert.equal((await seen('Board before the forget?')).split('PRIVATE_BOARD_LILAC').length - 1, 1, 'the reply is one Latest replies row until it is left out');
+  assert.equal((await srv.api(`/memory/runs/${run.id}`, { method: 'PUT', body: { excluded: true } })).status, 200);
   assert.doesNotMatch(await seen('Board after the forget?'), /PRIVATE_BOARD_LILAC/);
 });
 

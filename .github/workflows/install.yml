@@ -1,6 +1,7 @@
 # botdot installed end to end in a nested Docker daemon (`make install-real`, tests/integration/install-real.js),
 # on every change to what an install runs: the installer and the signature check it shares with the updater, the
-# compose files, the Dockerfile, the docker-helper, the updater and the image workflow, and the stage itself.
+# compose files, the Dockerfile and what goes into the image (.dockerignore), the docker-helper, the updater and the
+# image workflow, and the stage itself.
 # Pull requests only: a second run on main after the merge repeats the same check, and the nightly image build
 # catches a merge that was not up to date with main.
 #
@@ -14,6 +15,7 @@ on:
       - install.sh
       - compose*.yaml
       - Dockerfile
+      - .dockerignore
       - lib/docker-helper.js
       - lib/vibe-*.js
       - deploy/vibe/requirements.txt

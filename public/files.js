@@ -115,7 +115,8 @@ const Files = (() => {
 
   const folderOnly = (c) => !!c.bot.folder;
   const isChief = (c) => !!c.bot.base && !folderOnly(c);
-  const hasComputer = (c) => c.bot.computer === 'linux' || c.bot.computer === 'own'; // the account's computer, or the owner's own PC (ADR 334)
+  const hasComputer = (c) => c.bot.computer === 'linux' || c.bot.computer === 'own' || onBoat(c); // the account's computer, the owner's own PC (ADR 334) or the Boat PC
+  const onBoat = (c) => c.bot.computer === 'boat' && (state.features || []).includes('boat-files'); // its folder there (#1747); a project's folder is not there
   const mine = (c) => (c.projects || []).filter((p) => p.bots.includes(c.bot.id));
   const sameKey = (a, b) => a.root === b.root && (a.project || null) === (b.project || null);
   const placeKey = (p) => (p.root === 'project' ? `project:${p.project}` : p.root);
@@ -189,9 +190,9 @@ const Files = (() => {
       const on = !c.results && sameKey(p, c.place) && (p.path === undefined ? true : c.path === p.path);
       return `<button type="button" class="fx-place${on && p.path === undefined ? ' on' : ''}" data-fx="place" data-root="${p.root}"${p.project ? ` data-project="${esc(p.project)}"` : ''} data-drop-place="${esc(placeKey(p))}">${placeIcon(p)}<span>${esc(placeName(p))}</span>${extra}</button>`;
     };
-    const dot = hasComputer(c) ? `<i class="fx-dot${state.computers?.[c.bot.id] === 'running' ? ' on' : ''}"></i>` : '';
+    const dot = hasComputer(c) && !onBoat(c) ? `<i class="fx-dot${state.computers?.[c.bot.id] === 'running' ? ' on' : ''}"></i>` : '';
     const kept = (c.kept || []).filter((f) => f.pinned).length;
-    const projects = !isChief(c) && hasComputer(c) && (state.features || []).includes('projects')
+    const projects = !isChief(c) && hasComputer(c) && !onBoat(c) && (state.features || []).includes('projects')
       ? `<div class="fx-head">${tr('Projects')}</div>${mine(c).map((p) => row({ root: 'project', project: p.name })).join('')}<button type="button" class="fx-place" data-fx="new-project">${I.plus}<span>${tr('New project')}</span></button>` : '';
     const pins = pinsHTML(c);
     return `<aside class="fx-side">
@@ -440,7 +441,7 @@ const Files = (() => {
     try { c.kept = (await api(filesBase(c))).files || []; } catch { c.kept = c.kept || []; }
   }
   async function loadProjects(c) {
-    if (isChief(c) || !hasComputer(c) || !(state.features || []).includes('projects')) return;
+    if (isChief(c) || !hasComputer(c) || onBoat(c) || !(state.features || []).includes('projects')) return;
     try { c.projects = (await api('/projects')).projects || []; } catch { c.projects = []; }
   }
   // The selected file's preview (#251's view of it), fetched once it is the one selected.

@@ -510,13 +510,19 @@ test("a bot's prompt with every cap hit, a tapped answer included, stays under 1
     for (const old of (await srv.api('/memory')).data.shared) await srv.api(`/memory/notes/${old.id}`, { method: 'DELETE' });
     await notes('_shared', fill);
     srv.hold();
-    await srv.asChief(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long('The Chief asks') } });
+    const task = (await srv.asChief(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long('The Chief asks') } })).data;
     const busy = await srv.nextRun(isRunOf(bot), "the Chief's task");
-    for (let i = 1; i <= 4; i++) assert.equal((await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long(`Question ${i}`) } })).data.status, 'queued');
+    const ahead = [task.id]; // the runs the tapped answer waits behind
+    for (let i = 1; i <= 4; i++) {
+      const run = (await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long(`Question ${i}`) } })).data;
+      assert.equal(run.status, 'queued');
+      ahead.push(run.id);
+    }
     const tap = (await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Send draft' } })).data;
     srv.reply(`An answer. ${bot.long('It goes on').repeat(9)}`);
     srv.unhold();
     srv.release(busy);
+    for (const id of ahead) assert.equal((await srv.finished(id)).status, 'success'); // one at a time, so each has its own wait: together they outlast one on a busy machine
     const rec = await srv.nextRun((x) => isRunOf(bot)(x) && x.stdin.startsWith('Send draft'), 'the run of the tapped answer');
     assert.equal((await srv.finished(tap.id)).answers, bot.seeded[1], 'it answers the question it was tapped under');
     const sys = rec.system;

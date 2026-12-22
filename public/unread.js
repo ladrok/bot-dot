@@ -13,7 +13,7 @@
 
 // The page's words (i18n.js, #647); without them (the tests load this file alone) English.
 const words = typeof I18n === 'object' ? I18n : null;
-const tr = (text, vars) => (words ? words.tr(text, vars) : text);
+const tr = (text, vars) => (words ? words.tr(text, vars) : text.split('|')[0]);
 const trn = (n, one, other, vars) => (words ? words.trn(n, one, other, vars) : n === 1 ? one : other);
 
 const MAX_DOTS = 3;
@@ -56,7 +56,7 @@ function asked(bots, event) {
 }
 
 // The line above the first new reply.
-const line = (color) => `<div class="new-line" style="--c:${tint(color)}">${tr('New')}</div>`;
+const line = (color) => `<div class="new-line" style="--c:${tint(color)}">${tr('New|messages')}</div>`;
 
 // One exchange of a bot's chat (what started the run, then its reply) with the line where the new part
 // begins: above the whole exchange, or below the owner's own message when that started it.

@@ -108,12 +108,15 @@ object I18n {
     /** The feed's `language` event: the language another app switched the account to, or null. */
     fun event(ev: FeedEvent): String? = if (ev.type == FEATURE) ev.data["language"].text()?.takeIf { l -> languages.any { it.code == l } } else null
 
-    fun text(key: String): String = (strings[key] as? JsonPrimitive)?.contentOrNull ?: key
+    /** A key's English: "New|messages" is "New", what follows "|" says which "New" it is (lib/i18n/README.md). */
+    private fun english(key: String): String = key.substringBefore('|')
+
+    fun text(key: String): String = (strings[key] as? JsonPrimitive)?.contentOrNull ?: english(key)
 
     /** [key]'s text with its {placeholders} filled from [vars]; a text of the dictionary elides (lib/i18n/elision.js), English does not. */
     fun tr(key: String, vars: Array<out Pair<String, Any?>>): String {
         val found = (strings[key] as? JsonPrimitive)?.contentOrNull
-        return if (found != null) fill(found, vars, elision) else fill(key, vars)
+        return if (found != null) fill(found, vars, elision) else fill(english(key), vars)
     }
 
     /** A count's text: the form of the language's category, or else "other", then "few", then "many" (as the server picks). */

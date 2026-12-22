@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { openProjectSettings } = require('../space-helpers');
 const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
 
 (async () => {
@@ -33,7 +34,7 @@ const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
     await page.locator('.cf-top h1', { hasText: 'Botdot' }).waitFor({ timeout: 20000 });
-    await page.locator('.cf-top [data-project-settings]').click();
+    await openProjectSettings(page);
     const ps = page.locator('.ps-page');
     const folderRow = ps.locator('.ps-row', { has: page.locator('[data-ps-folder]') });
     assert.equal(await folderRow.locator('.ps-path').innerText(), '/workspace/projects/Botdot');
@@ -52,7 +53,7 @@ const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
     await page.locator('[data-ps-back]').click();
     await page.locator('.ct-side [data-project="p2"], [data-project="p2"]').first().click();
     await page.locator('.cf-top h1', { hasText: 'Mealwise' }).waitFor();
-    await page.locator('.cf-top [data-project-settings]').click();
+    await openProjectSettings(page);
     await ps.locator('.ps-top h1', { hasText: 'Mealwise' }).waitFor();
     await ps.locator('[data-ps-delete]').click();
     const ask = page.locator('dialog#modal');
@@ -70,7 +71,7 @@ const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
     page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
-    await page.locator('.cf-top [data-project-settings]').click({ timeout: 20000 });
+    await openProjectSettings(page);
     await page.locator('.ps-page [data-ps-folder]').click();
     await page.locator('#files .fx-row[data-path="plan.md"]').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');

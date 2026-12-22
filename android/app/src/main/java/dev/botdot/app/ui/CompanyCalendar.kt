@@ -107,8 +107,8 @@ private fun ItemRow(x: CalendarItem, bots: List<Bot>, whenText: String, onEdit: 
     val late = ProjectCalendar.lateWords(x) { dateLabel(it) }
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(Radius.small).background(if (picked) p.sunk else p.panel.copy(alpha = 0f))
         .then(if (onEdit != null) Modifier.clickable(onClickLabel = x.title, onClick = onEdit) else Modifier), verticalAlignment = Alignment.CenterVertically) {
-        if (late != null) Text(late, color = p.warnText, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(88.dp))
-        else Text(whenText, color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, maxLines = 1, modifier = Modifier.width(72.dp))
+        if (late != null) Text(late, color = p.warnText, fontSize = Type.s12, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(88.dp))
+        else Text(whenText, color = p.faint, fontSize = Type.s12, maxLines = 1, modifier = Modifier.width(72.dp))
         WhoHead(x, bots)
         Text(titleOf(x), color = if (x.done) p.faint else p.text, fontSize = Type.s14, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = Space.s12))
         if (ProjectCalendar.repeats(x)) Icon(Icons.Filled.Repeat, null, tint = p.faint, modifier = Modifier.size(16.dp))
@@ -122,14 +122,14 @@ private fun ItemRow(x: CalendarItem, bots: List<Bot>, whenText: String, onEdit: 
  * of GET /api/company/calendar again whenever the project, its bots' jobs or the day change.
  */
 @Composable
-internal fun CalendarTile(ui: CompanyUi, c: Company, bots: List<Bot>) {
+internal fun CalendarTile(ui: CompanyUi, c: Company, bots: List<Bot>, apart: Boolean = false) {
     val p = LocalPaper.current
     // What it shows, when it is read again, and the month's days and events are the shared CalendarDesk (both phones).
     val api = ui.api ?: return
     // The open month's day and the event being changed outlive a rotation and the app's process (the desk is made anew).
     var keptDay by rememberSaveable { mutableStateOf<String?>(null) }
     var keptEdit by rememberSaveable { mutableStateOf<String?>(null) }
-    val desk = remember(api) { CalendarDesk(ui.app.store, api, ui.app.scope).also { it.restore(keptDay, keptEdit) } }
+    val desk = remember(api, apart) { CalendarDesk(ui.app.store, api, ui.app.scope, apart = apart).also { it.restore(keptDay, keptEdit) } }
     DisposableEffect(desk) { onDispose { desk.close() } }
     val s by desk.state.collectAsState()
     LaunchedEffect(s.month, s.picked, s.editing?.id) {
@@ -184,7 +184,7 @@ private fun MonthSheet(desk: CalendarDesk, s: dev.botdot.app.data.CalendarState,
             }
             Row(Modifier.fillMaxWidth()) {
                 s.week.forEach { d ->
-                    Text(LocalDate.parse(d.day).dayOfWeek.getDisplayName(TextStyle.SHORT, I18n.locale), color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = Space.s8))
+                    Text(LocalDate.parse(d.day).dayOfWeek.getDisplayName(TextStyle.SHORT, I18n.locale), color = p.faint, fontSize = Type.s12, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = Space.s8))
                 }
             }
             s.cells.chunked(7).forEach { week ->

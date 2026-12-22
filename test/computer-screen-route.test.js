@@ -99,6 +99,15 @@ test("each bot's computer tools reach its own screen, and the view shows the bot
     .sort((x, y) => x[0].screen - y[0].screen));
   assert.ok(asked.some(([op, s]) => op === 'ensure' && s?.bot === alice.id), "alice's screen was started");
 
+  // A text is typed by botdot's own copy of its helper, never by computer-server's type_text (#2532); the stand-in
+  // types nothing, so the bot is told, and what it wanted to type is on no command line.
+  asked = [];
+  const typed = await srv.api('/vault/session/computer/cmd', { method: 'POST', headers: { 'X-Vault-Token': b.token }, body: { command: 'type_text', params: { text: 'Cena: 25 €' } } });
+  assert.equal(typed.data.ok, false);
+  const typing = asked.filter(([op]) => op === 'request');
+  assert.deepEqual(typing.map(([, s, , body]) => [s.bot, body.command]), [[bob.id, 'write_bytes'], [bob.id, 'run_command'], [bob.id, 'run_command']]);
+  assert.ok(!typing.some(([, , , body]) => body.params.command?.includes('Cena')));
+
   // start_program, on the bot's own screen.
   asked = [];
   assert.equal((await srv.api('/vault/session/computer/launch', { method: 'POST', headers: { 'X-Vault-Token': b.token }, body: { command: 'xterm' } })).data.ok, true);

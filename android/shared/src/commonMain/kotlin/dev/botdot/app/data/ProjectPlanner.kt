@@ -514,10 +514,11 @@ object ProjectCalendar {
 
     /**
      * What is still to come from [now]: open items only, the late ones at the top (kept whatever day the server counted as today: its
-     * clock may differ from the phone's), then today's first, in the server's order.
+     * clock may differ from the phone's), then today's first, in the server's order. [apart]: the to-dos are left out, since a To-do
+     * card on the same board lists them (the week's dots and the month still count them).
      */
-    fun next(items: List<CalendarItem>, now: String, n: Int = NEXT): List<CalendarItem> {
-        val open = items.filter { !it.done && (isLate(it) || it.day >= now) }
+    fun next(items: List<CalendarItem>, now: String, n: Int = NEXT, apart: Boolean = false): List<CalendarItem> {
+        val open = items.filter { !it.done && !(apart && it.kind == "todo") && (isLate(it) || it.day >= now) }
         return (open.filter { isLate(it) } + open.filter { !isLate(it) }).take(n)
     }
 

@@ -214,24 +214,43 @@ struct Boxed<Content: View>: View {
     }
 }
 
-/// A card's buttons at its right edge, the no first and the yes last; a row of its own for a wide one.
+/// A card's buttons at its right edge, the no first and the yes last; a row of its own for a wide one. A card that says what each
+/// answer does (`line` on its buttons, from `answers`) has them full width in the server's order, each label over its line.
 struct NeedsButtons: View {
     let key: String
     let buttons: [NeedsButton]
     let tap: (String, NeedsButton) -> Void
 
     var body: some View {
-        let wide = buttons.filter { $0.look == .wide }
-        let row = buttons.filter { $0.look != .wide }
-        ForEach(wide, id: \.id) { b in
-            Button { tap(key, b) } label: { Text(b.label).frame(maxWidth: .infinity) }
-                .buttonStyle(.bordered).disabled(!b.enabled)
-        }
-        if !row.isEmpty {
-            ViewThatFits {
-                HStack(spacing: 8) { Spacer(minLength: 0); ForEach(row, id: \.id) { button($0) } }
-                VStack(alignment: .trailing, spacing: 8) { ForEach(row, id: \.id) { button($0) } }.frame(maxWidth: .infinity, alignment: .trailing)
+        if buttons.contains(where: { $0.line != nil }) {
+            VStack(spacing: 8) { ForEach(buttons.filter { $0.look == .primary || $0.look == .secondary }, id: \.id) { answer($0) } }
+        } else {
+            let wide = buttons.filter { $0.look == .wide }
+            let row = buttons.filter { $0.look != .wide }
+            ForEach(wide, id: \.id) { b in
+                Button { tap(key, b) } label: { Text(b.label).frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered).disabled(!b.enabled)
             }
+            if !row.isEmpty {
+                ViewThatFits {
+                    HStack(spacing: 8) { Spacer(minLength: 0); ForEach(row, id: \.id) { button($0) } }
+                    VStack(alignment: .trailing, spacing: 8) { ForEach(row, id: \.id) { button($0) } }.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func answer(_ b: NeedsButton) -> some View {
+        let content = VStack(alignment: .leading, spacing: 4) {
+            Text(b.label).font(.body.weight(.semibold))
+            if let line = b.line { Text(line).font(.subheadline).opacity(0.8).multilineTextAlignment(.leading) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if b.look == .primary {
+            Button { tap(key, b) } label: { content }.buttonStyle(.borderedProminent).disabled(!b.enabled)
+        } else {
+            Button { tap(key, b) } label: { content }.buttonStyle(.bordered).disabled(!b.enabled)
         }
     }
 

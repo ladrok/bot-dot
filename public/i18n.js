@@ -52,9 +52,12 @@ const I18n = (() => {
     });
   };
 
+  // A key's English: 'New|messages' is "New", what follows "|" says which "New" it is (lib/i18n/README.md).
+  const english = (key) => String(key).split('|')[0];
+
   function tr(text, vars) {
     const v = strings[text];
-    return typeof v === 'string' ? fill(v, vars, true) : fill(text, vars);
+    return typeof v === 'string' ? fill(v, vars, true) : fill(english(text), vars);
   }
   // A plural's forms are keyed by the language's CLDR categories; a missing one is "other", then "few" (a Polish or
   // Russian fraction takes the few form's words), then "many".

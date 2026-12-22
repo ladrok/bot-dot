@@ -481,7 +481,7 @@ fun NewLine(color: String?) {
     val c = parseColor(color, LocalPaper.current.faint)
     Row(Modifier.fillMaxWidth().padding(vertical = Space.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
         Box(Modifier.weight(1f).height(1.dp).background(c.copy(alpha = 0.45f)))
-        Text(tr("New"), color = c, fontSize = Type.s12, fontWeight = FontWeight.SemiBold)
+        Text(tr("New|messages"), color = c, fontSize = Type.s12, fontWeight = FontWeight.SemiBold)
         Box(Modifier.weight(1f).height(1.dp).background(c.copy(alpha = 0.45f)))
     }
 }

@@ -657,6 +657,7 @@
   "Creating your team": "Ekibin oluşturuluyor",
   "About": "Hakkında",
   "New": "Yeni",
+  "New|messages": "Yeni mesajlar",
   "Home": "Ana Sayfa",
   "Spaces": "Alanlar",
   "New project": "Yeni proje",
@@ -2161,6 +2162,8 @@
   "That isn't a room's invite link.": "Bu bir oda davet bağlantısı değil.",
   "Sign in with Mistral": "Mistral ile giriş yap",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe ile çalışma, yeniden giriş yapana ya da başka bir model seçene kadar bekler.",
+  "Add card": "Kart ekle",
+  "App settings": "Uygulama ayarları",
   "Ask the Chief to fix it": "Şefe düzelttir",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} “{task}” işini bitiremedi. Onu ne durdurdu ve düzeltebilir misin?",
   "Add by address": "Adresle ekle"

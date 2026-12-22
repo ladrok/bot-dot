@@ -26,4 +26,11 @@ async function openProjectBoard(page) {
   await board.waitFor();
 }
 
-module.exports = { goSpace, openProjectBoard };
+// An item of the project page's "..." menu (data-head-settings, data-head-tidy ...): the menu is opened, the item clicked.
+async function headItem(page, attr) {
+  await page.locator('[data-cf-head-more]').click();
+  await page.locator(`[${attr}]`).click();
+}
+const openProjectSettings = (page) => headItem(page, 'data-head-settings');
+
+module.exports = { goSpace, openProjectBoard, headItem, openProjectSettings };

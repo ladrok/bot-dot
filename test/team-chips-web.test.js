@@ -16,7 +16,7 @@ test('the board draws the chips under the title and keeps Team', () => {
   assert.match(chips, /state\.groups \|\| \[\]\)\.some\(\(g\) => g\.team === t\.id\)/, 'only a team whose chat exists, so no chip is dead');
   assert.match(chips, /if \(!shown\.length\) return ''/, 'no teams, no strip');
   assert.match(home, /\$\{one \? teamChipsHTML\(c\) \+ needsTileHTML\(c\)/, 'only on the board of overview-board');
-  assert.match(home, /\$\('\.cf-top', root\)\.insertAdjacentHTML\('beforeend', `<button type="button" class="btn sm" data-po-team>/, 'Team stays');
+  assert.match(home, /<button type="button" class="btn sm cf-wide" data-po-team>\$\{tr\('Team'\)\}<\/button>/, 'Team stays in the header, and in its menu below a wide window');
 });
 
 test('the strip survives the board canvas, which removes what it does not know', () => {

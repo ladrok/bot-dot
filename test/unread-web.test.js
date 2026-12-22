@@ -56,6 +56,26 @@ test('web: the line says "New", in the bot\'s colour', () => {
   assert.equal(Unread.line('#378add'), '<div class="new-line" style="--c:#378add">New</div>');
 });
 
+test('web: the line says that the messages are new in the account\'s language, not what a button that makes something says (#2303)', () => {
+  const i18n = require('../lib/i18n');
+  // The line's words in a page whose browser keeps `strings` as the dictionary of `language`.
+  const said = (language, strings) => {
+    const kept = JSON.stringify({ language, strings, languages: [{ code: language, name: language }] });
+    const ctx = vm.createContext({
+      setInterval, clearInterval, localStorage: { getItem: () => kept },
+      document: { documentElement: {}, querySelectorAll: () => [] },
+    });
+    for (const f of ['i18n.js', 'unread.js']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, f), 'utf8'), ctx);
+    return ctx.Unread.line('#378add').replace(/<[^>]*>/g, '');
+  };
+  for (const [language, text] of [['ru', 'Новые сообщения'], ['ko', '새 메시지'], ['zh-Hans', '新消息'], ['ja', '新着メッセージ']]) {
+    assert.equal(said(language, i18n.strings(language)), text);
+    assert.notEqual(i18n.strings(language).New, text, 'the buttons keep theirs');
+  }
+  assert.equal(said('en', {}), 'New');
+  assert.equal(said('ru', { New: 'Создать' }), 'New', 'a dictionary without the line\'s key: English, never "Create"');
+});
+
 test('web: the line goes above the first new reply', () => {
   const line = Unread.line('#378add');
   const scheduled = { asked: '<chip>', reply: '<reply>', mine: false };

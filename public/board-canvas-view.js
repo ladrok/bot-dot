@@ -69,7 +69,7 @@
     ['[data-cf-ov]', (el) => el.dataset.cfOv],
     ['[data-pc-card], [data-pc-asking]', (el) => `card:${el.dataset.pcCard || el.dataset.pcAsking}`],
     ['form.pc-ask', (el) => (el.dataset.pcFor ? `card:${el.dataset.pcFor}` : 'new-card')],
-    ['.pc-new, .pc-picks', () => 'new-card'],
+    ['.pc-picks', () => 'new-card'],
   ];
   // The order tiles are listed in, which is the order a tile with no place yet takes its free spot (BoardCanvas.complete):
   // that of the phones' BoardCanvas.tiles (android/shared), so a board never arranged fills in the same way on every app,

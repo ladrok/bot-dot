@@ -32,6 +32,20 @@ class I18nTest {
         assertEquals(listOf("1 bot", "3 boty", "5 botów", "12 botów", "22 boty"), listOf(1, 3, 5, 12, 22).map { trn(it, "{n} bot", "{n} bots") })
     }
 
+    @Test fun whatAKeyStandsForIsNeverShown() {
+        val key = "New|messages"
+        I18n.use("en", null)
+        assertEquals("New", tr(key))
+        I18n.use("pl", JsonObject(mapOf("New" to JsonPrimitive("Utwórz"))))
+        assertEquals("an older server's dictionary: English, not the button's text", "New", tr(key))
+        assertEquals("New", I18n.text(key))
+        I18n.use("pl", JsonObject(mapOf("New" to JsonPrimitive("Utwórz"), key to JsonPrimitive("Nowe wiadomości"))))
+        assertEquals("Nowe wiadomości", tr(key))
+        assertEquals("Utwórz", tr("New"))
+        I18n.use("en", null)
+        assertEquals("only the key is cut, not a value", "Ran a|b", tr("Ran {name}", "name" to "a|b"))
+    }
+
     @Test fun anUnknownLanguageIsEnglish() {
         I18n.use("de", polish)
         assertEquals("en", I18n.language)

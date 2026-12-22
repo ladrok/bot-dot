@@ -176,7 +176,11 @@ function fitHeight(ta, cap = 200) {
   if (width) copy.style.width = `${width}px`;
   ta.after(copy);
   const m = { text: copy.scrollHeight, border: copy.offsetHeight - copy.clientHeight, row: copy.clientHeight };
+  const drawn = copy.offsetHeight > 0;
   copy.remove();
+  // A box in a view that is not shown has no layout to measure: it is left to its own rows, not fitted to a height of 1px
+  // that it would keep, cutting its placeholder in half, once its view is shown.
+  if (!drawn) { ta.style.height = ''; ta.style.overflowY = 'hidden'; return m; }
   const h = Math.ceil(m.text + m.border) + 1;
   ta.style.height = `${Math.min(h, cap)}px`;
   ta.style.overflowY = h > cap ? 'auto' : 'hidden';
@@ -688,6 +692,7 @@ async function whileBusy(button, words, work, spin = false) {
   if (button.dataset.busy) return undefined;
   const beside = [...(button.parentElement?.querySelectorAll('button') || [button])];
   const was = button.textContent;
+  const markup = button.children?.length ? button.innerHTML : null; // a label over its line (`need-answer`) comes back as it was
   const before = beside.map((b) => b.disabled);
   button.dataset.busy = '1';
   beside.forEach((b) => { b.disabled = true; });
@@ -696,7 +701,7 @@ async function whileBusy(button, words, work, spin = false) {
   try { return await work(); } finally {
     delete button.dataset.busy;
     beside.forEach((b, i) => { b.disabled = before[i]; });
-    button.textContent = was;
+    if (markup !== null) button.innerHTML = markup; else button.textContent = was;
     if (spin) button.classList.remove('spin');
   }
 }

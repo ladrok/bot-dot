@@ -71,6 +71,20 @@ test('every string of the web page, the Android app and the server has its text 
   assert.deepEqual(problems.slice(0, 200), [], `${problems.length} problems`);
 });
 
+test('a key that says which meaning it is after "|" is the web page\'s or a phone\'s, no count, and no translation shows the "|"', () => {
+  const marked = Object.keys(AREAS).flatMap((area) => collect(area).map((k) => ({ ...k, area }))).filter((k) => k.key?.includes('|'));
+  // The line above new messages and a room's dots say one "New", the buttons that make something the other (#2303).
+  const at = (key) => [...new Set(['web', 'android'].flatMap(collect).filter((k) => k.key === key).map((k) => path.basename(k.file)))].sort();
+  assert.deepEqual(at('New|messages'), ['Components.kt', 'NewLine.swift', 'RoomsView.swift', 'unread.js']);
+  assert.deepEqual(at('New'), ['SmallParityViews.swift', 'SpaceSwitch.kt', 'company.js']);
+  for (const k of marked) {
+    const site = `${k.file}:${k.line}: ${k.key}`;
+    assert.match(k.key, /^[^|]*[^|\s]\|[^|\s][^|]*$/, site);
+    assert.ok(k.area !== 'server' && !k.plural, `${site}: only the apps' tr() reads "|"`);
+    for (const lang of OTHERS) assert.ok(!i18n.strings(lang)[k.key]?.includes('|'), `${site}: ${lang}`);
+  }
+});
+
 test('every string of a language folder for the web page and the Android app is used, and two areas never give one string two texts', () => {
   const used = new Set(['web', 'android'].flatMap((a) => collect(a).map((k) => k.key)));
   const problems = [];

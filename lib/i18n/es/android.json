@@ -1982,6 +1982,7 @@
   "Select the words to quote.": "Selecciona las palabras que quieres citar.",
   "Sign in with Mistral": "Iniciar sesión con Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "El trabajo con Mistral Vibe quedará en espera hasta que vuelvas a iniciar sesión o elijas otro modelo.",
+  "Add card": "Añadir tarjeta",
   "Ask the Chief to fix it": "Pedir al Jefe que lo arregle",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} no pudo terminar “{task}”. ¿Qué lo detuvo y puedes arreglarlo?",
   "Add by address": "Añadir por dirección"

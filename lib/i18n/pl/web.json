@@ -617,6 +617,7 @@
   "New reply": "Nowa odpowiedź",
   "Asks you": "Pyta cię",
   "New": "Nowe",
+  "New|messages": "Nowe wiadomości",
   "Today": "Dziś",
   "{n} days": {
     "one": "{n} dzień",
@@ -2209,6 +2210,8 @@
   "That isn't a room's invite link.": "To nie jest link z zaproszeniem do pokoju.",
   "Sign in with Mistral": "Zaloguj się przez Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Praca z Mistral Vibe zaczeka, aż zalogujesz się ponownie albo wybierzesz inny model.",
+  "Add card": "Dodaj kartę",
+  "App settings": "Ustawienia aplikacji",
   "Ask the Chief to fix it": "Poproś Szefa o naprawę",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
   "Add by address": "Dodaj przez adres"

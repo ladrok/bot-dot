@@ -800,6 +800,7 @@
   "Select the words to quote.": "引用する言葉を選んでください。",
   "Sign in with Mistral": "Mistral でサインイン",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Mistral Vibe での作業は、再度サインインするか別のモデルを選ぶまで待機します。",
+  "Add card": "カードを追加",
   "Ask the Chief to fix it": "チーフに直してもらう",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}は「{task}」を完了できませんでした。何が原因で止まったのか、直せますか？",
   "Add by address": "アドレスで追加"

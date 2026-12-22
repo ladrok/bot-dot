@@ -119,6 +119,9 @@ object ProjectCards {
 
     fun shows(features: Collection<String>?, c: Company): Boolean = features != null && FEATURE in features && c.running
 
+    /** Whether the page header's Add card (web: ProjectCards.canAdd) shows: cards on a running project that has fewer than [MAX]. */
+    fun canAdd(features: Collection<String>?, c: Company): Boolean = shows(features, c) && c.cards.size < MAX
+
     /** One place in the cards row: a card, its questions, the ask field (a new card's, or a card's Change), or New card. */
     sealed interface Slot {
         val wide: Boolean

@@ -589,6 +589,33 @@
     const questions = ProjectOverview.questions(c, items);
     return items.length || questions.length ? `<section class="cf-ov cf-needs" data-cf-needs><h2>${tr('Needs you')}</h2>${ProjectOverview.rows(questions)}${needsHTML(c, items)}</section>` : '';
   }
+  // The page's header (one board, ADR 245): the name, then in a wide window Add card, Team and "...", where "..." holds the
+  // project's settings and Tidy up; below it (1000 px and less) only "..." stands beside the name, with all of those, the
+  // Chief, Search and the app's settings in it, so the name keeps its width.
+  const WIDE = '(min-width: 1001px)';
+  const openTeamView = (root, c) => { teamFor = c.id; root.scrollTop = 0; Company.redraw(); };
+  function headActsHTML(c) {
+    return `<span class="cf-acts"><span class="cf-wide cf-heads">${Company.chiefHTML()}</span>${window.ProjectCards?.addHTML(c, 'cf-wide') || ''}<button type="button" class="btn sm cf-wide" data-po-team>${tr('Team')}</button><button type="button" class="icon-btn cf-more" data-cf-head-more aria-haspopup="menu" aria-label="${tr('More')}" title="${tr('More')}">${MORE}</button></span>`;
+  }
+  function headItems(root, c) {
+    const f = state.features || [];
+    const wide = matchMedia(WIDE).matches;
+    const mgr = f.includes('project-manager-bot') && c.lead ? botById(c.lead) : null;
+    const waiting = Company.chiefWaiting?.(c) || 0;
+    const chief = `${chiefTitle()}${waiting ? ` (${waiting})` : ''}`;
+    return [
+      ...(!wide && window.ProjectCards?.canAdd(c) ? [{ label: tr('Add card'), attr: 'data-head-add-card', run: () => window.ProjectCards.add() }] : []),
+      ...(f.includes('project-settings') ? [{ label: tr('Project settings'), attr: 'data-head-settings', run: () => Company.openSettings() }] : []),
+      ...(f.includes('board-tidy') && c.phase === 'running' ? [{ label: tr('Tidy up the board'), attr: 'data-head-tidy', run: () => Company.tidyBoard({}) }] : []),
+      ...(!wide && f.includes('project-chief') ? [{ label: chief, attr: 'data-head-chief', run: () => Company.openProjectChief({}) }] : []),
+      ...(!wide && mgr ? [{ label: `${tr('Project Manager')}: ${mgr.name}`, attr: 'data-head-manager', run: () => Dock.kinds.bot.open(mgr.id) }] : []),
+      ...(!wide ? [
+        { label: tr('Team'), attr: 'data-head-team', run: () => openTeamView(root, c) },
+        { label: tr('Search'), attr: 'data-head-search', run: () => $('#search-btn')?.click() },
+        { label: tr('App settings'), attr: 'data-head-app-settings', run: () => $('#more-btn')?.click() },
+      ] : []),
+    ];
+  }
   function overviewHome(root, c) {
     const items = projectNeeds(c);
     const overview = ProjectOverview.html(c); // first: it reads the snapshot the questions come from
@@ -598,7 +625,7 @@
       ${overview}</div>${Company.railOn() ? fieldHTML(c) : ''}`;
     wire(root, c);
     ProjectOverview.wire(root, c);
-    $('[data-po-team]', root).onclick = () => { teamFor = c.id; root.scrollTop = 0; Company.redraw(); };
+    $('[data-po-team]', root).onclick = () => openTeamView(root, c);
     $('[data-po-board]', root).onclick = () => { boardFor = c.id; root.scrollTop = 0; Company.redraw(); };
   }
 
@@ -671,7 +698,7 @@
     const focus = kept.some((k) => k.focus) ? null : focusKey(root);
     const listTop = $(`[data-cf-todo-list="${CSS.escape(c.id)}"]`, root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was (of the same project)
     root.innerHTML = `<div class="cf-home">
-      <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${Company.railOn() ? Company.toolsHTML() : ''}</header>
+      <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${one ? headActsHTML(c) : `${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${window.ProjectCards?.addHTML(c) || ''}${Company.railOn() ? Company.toolsHTML() : ''}`}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
       ${dispatchHTML(c)}
       ${one ? ['work', 'blockers'].filter((k) => Company.onBoard(c, k)).map((k) => ProjectOverview.tile(c, k)).join('') : ''}
@@ -683,8 +710,8 @@
       ${one && Company.onBoard(c, 'replies') ? ProjectOverview.tile(c, 'replies') : ''}
     </div>${Company.railOn() ? fieldHTML(c) : ''}`;
     if (one) {
-      $('.cf-top', root).insertAdjacentHTML('beforeend', `<button type="button" class="btn sm" data-po-team>${tr('Team')}</button>`);
-      $('[data-po-team]', root).onclick = () => { teamFor = c.id; root.scrollTop = 0; Company.redraw(); };
+      $$('[data-po-team]', root).forEach((b) => (b.onclick = () => openTeamView(root, c)));
+      $$('[data-cf-head-more]', root).forEach((b) => (b.onclick = () => Company.menuAt(b, headItems(root, c))));
       ProjectOverview.wire(root, c);
     } else if (state.features.includes('project-overview')) {
       $('.cf-top', root).insertAdjacentHTML('beforeend', `<button type="button" class="btn sm" data-po-back>${tr('Overview')}</button>`);
@@ -1156,6 +1183,13 @@
       if (!t || (t.bots || []).length < 2) return '';
       return botId === t.lead ? `<span class="cf-lead-chip">${CROWN}${tr('Lead')}</span>` : `<button type="button" class="btn sm ghost" data-cf-lead="${esc(botId)}">${tr('Make lead')}</button>`;
     },
+  };
+  // Whether the page now up draws every one of `items` in its Needs you (the banner "Waiting for your OK" then stays away).
+  Company.pageHolds = (items) => {
+    const c = state.company;
+    if (!c || !state.features.includes('overview-board') || !Company.onHome?.() || teamFor === c.id) return false;
+    const shown = new Set(projectNeeds(c).slice(0, 3).map((x) => x.key)); // the three its Needs you draws (needsHTML); the rest are behind "+N more"
+    return items.length > 0 && items.every((x) => shown.has(x.key));
   };
   // The keys of the project on screen, in reading order, while its page is up (#838): 1-9 open them, Esc the Chief.
   Company.spaceKeys = () => (Company.onProjectPage?.() ? keysOf(state.company) : null);

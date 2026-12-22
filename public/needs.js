@@ -141,6 +141,15 @@ const needsBots = (items) => new Set(items.flatMap((x) => (x.kind === 'batch' ? 
 // the web", unless its yes is given on its card only. Anything else opens its card.
 const answersInline = (x) => x.kind === 'ask' && x.a.kind === 'permission' && x.a.yesOn !== 'card';
 
+// Whether the banner stays away: nothing waits, the Needs you page is up, or a project's page shows the same asks in its own
+// Needs you (a second banner says nothing more).
+const bannerHidden = (items) => !items.length || state.view === 'needs' || !!(typeof Company !== 'undefined' && Company.pageHolds?.(items));
+// The banner's place only, for a page that changes what is on screen with no change of what waits (a project's Team view, another project).
+function syncNeedsBanner() {
+  const banner = $('#needs-banner');
+  if (banner) banner.classList.toggle('hidden', bannerHidden(batched(needsItems())));
+}
+
 // The banner: one small head per thing, in its bot's colour and hat, nothing to count. Review opens the one thing, or the page for several.
 function showNeeds() {
   tellTab();
@@ -148,7 +157,7 @@ function showNeeds() {
   if (!banner) return;
   const items = batched(needsItems());
   const review = () => (items.length === 1 ? openNeedInChat(items[0]) : setView('needs'));
-  banner.classList.toggle('hidden', !items.length || state.view === 'needs');
+  banner.classList.toggle('hidden', bannerHidden(items));
   if (items.length) {
     banner.innerHTML = `${needsFigures(items)}<span>${tr('Waiting for your OK')}</span><button class="btn sm primary" id="needs-open">${tr('Review')}</button>`;
     $('#needs-open').onclick = review;
@@ -233,6 +242,21 @@ function openNeed(x, card = null) {
 const needsDone = new Map(); // key -> the card's HTML
 const needsOpen = new Set(); // cards clicked open (the rest show a few lines each)
 
+// The answers a card says the effect of (`answers` of the ask, docs/api.md "A rule a bot asks to lift"): { yes?, always?, no } of
+// { label, line }, the server's own words. null for a server that sends none (or none that read), which draws the card as before.
+function readAnswers(a) {
+  const one = (v) => (v && typeof v === 'object' && said(v.label) ? { label: said(v.label), line: said(v.line) } : null);
+  const raw = a?.answers && typeof a.answers === 'object' ? a.answers : null;
+  const ax = raw && { yes: one(raw.yes), always: one(raw.always), no: one(raw.no) };
+  return ax && ax.no && (ax.yes || ax.always) ? ax : null;
+}
+// Full-width buttons, the label over the line that says what it does: Allow once, Always allow, Decline, in that order.
+// yes, always: whether this card shows them (the card's own rules for a yes it can't give, as ever).
+function answersHTML(ax, { yes = true, always = true } = {}) {
+  const button = (attr, v, cls = '') => `<button class="need-answer${cls}" ${attr} data-label="${esc(v.label)}"><b>${esc(v.label)}</b>${v.line ? `<span>${esc(v.line)}</span>` : ''}</button>`;
+  return `<div class="need-answers">${[yes && ax.yes ? button('data-need-yes', ax.yes, ' primary') : '', always && ax.always ? button('data-need-always', ax.always) : '', button('data-need-no', ax.no)].join('')}</div>`;
+}
+
 // here: the Chief chat the card stands in (its id), null on the Needs you page and in a bot's chat.
 function needCardHTML(x, here = null) {
   if (x.kind === 'batch') return batchCardHTML(x, here);
@@ -282,6 +306,13 @@ function needCardHTML(x, here = null) {
   // asks to lift (`override`) too, with the server's second yes, `always`, between the two. And an irreversible step on
   // a bot's computer (`computer-step`, ADR 107): the site, the control and what the page says of it.
   // A secret a bot asks to save in the Vault (`vault-save`, ADR 153) too, with its secret hidden until Show.
+  // A rule a bot asks to lift and an irreversible step, from a server that says what each answer does (`answers`): the action
+  // is the question (`headline`), one line says why (`lead`), then three full-width buttons, each with the line that says what it
+  // does. No amber box: the lines say it. A step keeps its rows. Everything wraps in full.
+  if (x.kind === 'ask' && (x.a.kind === 'override' || x.a.kind === 'computer-step') && readAnswers(x.a)) {
+    const step = x.a.kind === 'computer-step';
+    return card(esc(said(x.a.headline) || said(x.a.title)), esc(said(x.a.lead) || said(x.a.reason)), step ? partsHTML(x.a.parts) : '', answersHTML(readAnswers(x.a)), step ? 'need-says need-rows' : 'need-says');
+  }
   if (x.kind === 'ask' && (x.a.kind === 'vault-switch' || x.a.kind === 'vault-remove' || x.a.kind === 'vault-save' || x.a.kind === 'vault-file' || x.a.kind === 'override' || x.a.kind === 'computer-step')) {
     const warning = said(x.a.warning);
     const always = x.a.kind === 'override' ? said(x.a.always) : '';
@@ -302,6 +333,8 @@ function needCardHTML(x, here = null) {
     const long = !cut && tooLong(x.a);
     const details = () => (said(x.a.details) || !rows ? `<div class="need-body"><pre class="nb">${esc(x.a.details)}</pre></div>` : '');
     const body = long ? `${rows}<div class="need-meta">${tr('Too long to show in full.')}</div>` : rows ? `${rows}${cut ? details() : ''}` : details();
+    const ax = readAnswers(x.a);
+    if (ax) return card(esc(x.a.title), esc(heldLine(x.a) || x.a.reason || ''), body, answersHTML(ax, { yes: !cut && !long, always: !cut }), ['need-says', rows ? 'need-rows' : ''].filter(Boolean).join(' '));
     return card(esc(x.a.title), esc(heldLine(x.a) || x.a.reason || ''), body,
       `<button class="btn sm" data-need-no>${tr('Decline')}</button>${cut ? '' : `<button class="btn sm" data-need-always>${esc(said(x.a.always) || tr('Always allow'))}</button>${long ? '' : `<button class="btn sm primary" data-need-yes>${tr('Allow once')}</button>`}`}`, rows ? 'need-rows' : '');
   }
@@ -322,6 +355,8 @@ function needCardHTML(x, here = null) {
     // A request of a type the owner may let through for good (#280) has the server's second yes, `always`.
     const shut = rowsCut(x.a) || tooLong(x.a);
     const always = shut ? '' : said(x.a.always);
+    const ax = readAnswers(x.a);
+    if (ax) return card(esc(x.a.title), esc(said(x.a.meta)), `${rows}${tooLong(x.a) ? `<div class="need-meta">${tr('Too long to show in full.')}</div>` : ''}`, answersHTML(ax, { yes: !shut, always: !shut }), ['need-says', rows ? 'need-rows' : ''].filter(Boolean).join(' '));
     return card(esc(x.a.title), esc(said(x.a.meta)), `${rows}${tooLong(x.a) ? `<div class="need-meta">${tr('Too long to show in full.')}</div>` : ''}`,
       `<button class="btn sm" data-need-no>${tr('Decline')}</button>${always ? `<button class="btn sm" data-need-always>${esc(always)}</button>` : ''}${shut ? '' : `<button class="btn sm primary" data-need-yes>${tr('Approve')}</button>`}`, rows ? 'need-rows' : '');
   }
@@ -702,7 +737,7 @@ function wireNeedCards(root, items) {
     // a notify address says "Creating connection…" with a spinner.
     if (yes) yes.onclick = () => answerNeed(x, true, yes);
     // Its warning is asked on the page, its yes in the button's own words.
-    const sure = (q) => askFirst(q, always.textContent, { danger: false });
+    const sure = (q) => askFirst(q, always.dataset.label || always.textContent, { danger: false });
     if (always) always.onclick = async () => { if (x.a?.kind === 'chief-action') { if (await sure(said(x.a.warning) || `${said(x.a.always)}?`)) whileApproving(always, null, () => decide(x, true, true, true)); return; } if (x.a?.kind === 'override') { whileApproving(always, x.job, () => decide(x, true, true, true)); return; } if (x.a?.kind === 'connector-action' && x.a.everyBot) { const e = x.a.everyBot; const pick = await askWhich(`${said(e.question)}\n\n${said(e.note)}`, said(e.only), said(e.all)); if (pick) whileApproving(always, x.job, () => decide(x, true, true, pick === 'other' ? 'all' : true)); return; } if (x.a?.kind === 'connector-action') { if (await sure(said(x.a.warning) || (x.a.chief ? tr('Let {name} do this from now on, whatever the details?', { name: chiefTitle() }) : tr('Let this bot do this from now on, whatever the details?')))) whileApproving(always, x.job, () => decide(x, true, true, true)); return; } if (!touchesScript(x.job) || await sure(scriptWarning(x.bot.name, x.job.name))) whileApproving(always, x.job, () => decide(x, true, true, true)); };
     if (no) no.onclick = () => answerNeed(x, false, no);
     if (op) op.onclick = () => openNeed(x, el);

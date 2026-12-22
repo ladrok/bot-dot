@@ -29,7 +29,7 @@ function web(els) {
   return [...ctx.window.BoardView.tiles(home(els)).keys()];
 }
 const flow = (goals, cards) => [
-  el('[data-cf-ov]', { cfOv: 'replies' }), el('.cf-files'), el('.cf-panel'), el('.cf-cal'), el('.cf-suggest'), el('.pc-new'), ...cards.map((k) => el('[data-pc-card]', { pcCard: k })),
+  el('[data-cf-ov]', { cfOv: 'replies' }), el('.cf-files'), el('.cf-panel'), el('.cf-cal'), el('.cf-suggest'), el('.pc-picks'), ...cards.map((k) => el('[data-pc-card]', { pcCard: k })),
   el('.cf-chief'), el('.cf-room[data-cf-team]', { cfTeam: 't1' }), ...goals.map((o) => el('[data-cf-goal].cf-goal', { cfGoal: o })),
   el('.cf-home > .cf-line'), el('[data-cf-ov]', { cfOv: 'blockers' }), el('[data-cf-ov]', { cfOv: 'work' }), el('[data-cf-ov]', { cfOv: 'needs' }),
 ];

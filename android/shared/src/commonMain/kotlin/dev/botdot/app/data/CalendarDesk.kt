@@ -49,7 +49,7 @@ class CalendarState(
  * day is looked at every [TICK_MS]);
  * the month adds, changes, moves and deletes the owner's events. [close] stops it.
  */
-class CalendarDesk(private val store: Store, private val api: Api, private val scope: CoroutineScope, private val now: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }) {
+class CalendarDesk(private val store: Store, private val api: Api, private val scope: CoroutineScope, private val apart: Boolean = false, private val now: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }) {
     private class Local(val tile: List<CalendarItem> = emptyList(), val month: YearMonth? = null, val monthItems: List<CalendarItem> = emptyList(),
                         val picked: String? = null, val editing: String? = null, val busy: Boolean = false, val notice: String? = null, val noticeCount: Int = 0) {
         fun copy(tile: List<CalendarItem> = this.tile, month: YearMonth? = this.month, monthItems: List<CalendarItem> = this.monthItems, picked: String? = this.picked,
@@ -99,7 +99,7 @@ class CalendarDesk(private val store: Store, private val api: Api, private val s
         val picked = l.picked?.let { monthDays[it].orEmpty() }.orEmpty()
         return CalendarState(
             week = ProjectCalendar.week(today).map { cell(it, tileDays, false) },
-            next = ProjectCalendar.next(l.tile, t),
+            next = ProjectCalendar.next(l.tile, t, apart = apart),
             today = t,
             month = l.month?.toString(),
             cells = l.month?.let { m -> ProjectCalendar.month(m).map { cell(it, monthDays, it.yearMonth != m) } }.orEmpty(),

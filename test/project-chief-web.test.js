@@ -17,8 +17,11 @@ test("the head is drawn only with project-chief, after the gear, with what waits
   const waiting = co.slice(co.indexOf('function chiefWaiting'), co.indexOf('const chiefHTML'));
   assert.match(waiting, /Unread\.count/);
   assert.match(waiting, /a\?\.chatId === id/);
+  // In the page's header (a wide window) the head stands first among its actions, with the one project's settings in "..." (headItems);
+  // below a wide window the Chief is an item of that menu, with its number.
   const home = read('company-home.js');
-  assert.ok(home.indexOf('Company.gearHTML()') < home.indexOf('Company.chiefHTML()'), 'after the gear');
+  assert.match(home, /<span class="cf-wide cf-heads">\$\{Company\.chiefHTML\(\)\}<\/span>/);
+  assert.match(home, /data-head-chief/);
 });
 
 test('a tap opens its saved chat, or resumes an interrupted creation before opening it', async () => {

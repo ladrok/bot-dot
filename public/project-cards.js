@@ -1,5 +1,5 @@
-// Cards made by Claude on a project's board (#775, ADR 123), at the top of the floor. A dashed "New card" turns in
-// place into the ask field; the Chief's questions follow in the same place (dashes for how far, earlier answers as
+// Cards made by Claude on a project's board (#775, ADR 123), at the top of the floor. The header's "Add card" opens
+// the ask field at the end of the cards; the Chief's questions follow in the same place (dashes for how far, earlier answers as
 // chips, ready answers and an Other field); while a run builds the card it shows the card's title, a shimmer, one live
 // line and a bar; a card built a moment ago has a green outline. Each card: refresh, and a menu Change, Refresh,
 // Remove. Everything on a card is the Chief's or the owner's text, drawn as text. company-home.js puts the row on the
@@ -178,9 +178,23 @@
     if (open && open !== 'new' && !cards.some((k) => k.id === open)) open = null;
     const items = cards.filter((k) => !(removing.has(k.id) && !removeHolds.has(k.id)) && !(closing.has(k.id) && k.state === 'asking' && !k.changing))
       .map((k) => (removing.has(k.id) ? undoHTML(k.id) : open === k.id ? askHTML(k.title || k.ask, k.id) : closing.has(k.id) && k.state === 'asking' ? cardHTML({ ...k, state: 'ready' }) : k.state === 'asking' ? questionsHTML(k) : cardHTML(k)));
-    const full = cards.length >= 12;
-    const tail = open === 'new' ? askHTML('') + picksHTML(c) : full ? '' : `<button type="button" class="pc-new" data-pc-new>${ICON.plus}${tr('New card')}</button>`;
-    return `<div class="pc-row">${items.join('')}${tail}</div>`;
+    // The button that opens the ask is the page header's (addHTML), no tile of the board: only the ask itself stands here.
+    const tail = open === 'new' ? askHTML('') + picksHTML(c) : '';
+    return items.length || tail ? `<div class="pc-row">${items.join('')}${tail}</div>` : '';
+  }
+  // "Add card" in the page's header, and in its "..." menu on a narrow window: the ask field opens at the end of the cards.
+  const MAX_CARDS = 12;
+  const canAdd = (c) => on() && c?.phase === 'running' && (c.cards || []).length < MAX_CARDS;
+  // The button that adds a card, where one shows: the header's Add card, or "..." below a wide window, where it is in its menu.
+  const addButton = () => [$('[data-pc-new]'), $('[data-cf-head-more]')].find((b) => b && b.offsetParent !== null);
+  const addHTML = (c, cls = '') => (canAdd(c) ? `<button type="button" class="btn sm${cls ? ` ${cls}` : ''}" data-pc-new>${tr('Add card')}</button>` : '');
+  function add() {
+    open = 'new';
+    menu = null;
+    Company.redraw();
+    const field = $('#pc-ask input');
+    field?.focus();
+    field?.scrollIntoView?.({ block: 'center' });
   }
 
   // A change to a card: the answer is the project as it is now. What the server refuses is said in its words.
@@ -188,12 +202,12 @@
     try { Company.changed({ company: await api(Company.at(path), { method, body }) }); return true; } catch (e) { toast(e.message, true); Company.redraw(); return false; }
   }
   const at = (cid, tail = '') => `/company/cards/${encodeURIComponent(cid)}${tail}`;
-  // The ask closed (Close, Escape): the focus goes to the card's More button, or to New card for a new ask.
+  // The ask closed (Close, Escape): the focus goes to the card's More button, or to Add card ("..." on a narrow window) for a new ask.
   function close() {
     const was = open;
     open = null;
     Company.redraw();
-    (was && was !== 'new' ? $(`[data-pc-menu="${CSS.escape(was)}"]`) : $('[data-pc-new]'))?.focus();
+    (was && was !== 'new' ? $(`[data-pc-menu="${CSS.escape(was)}"]`) : addButton())?.focus();
   }
   // The card's menu, one of the board's (board-menu.js): Escape and an outside click close it for every card at once.
   const menuOwner = window.BoardMenu?.register({
@@ -216,14 +230,14 @@
   // page is left; Undo sends nothing, so the card comes back as it was. The address is made now, for this project.
   function removeCard(cid) {
     const url = Company.at(at(cid));
-    // Where the focus goes when its line goes: the next card's More button, or New card when none is left.
+    // Where the focus goes when its line goes: the next card's More button, or Add card when none is left.
     const ids = (shown?.cards || []).map((k) => k.id).filter((id) => id === cid || !removing.has(id));
     const next = ids[ids.indexOf(cid) + 1];
     removing.add(cid);
     removeHolds.start(cid, async ({ leaving }) => {
       const onUndo = !!document.activeElement && document.activeElement === document.querySelector(`[data-pc-undo="${CSS.escape(cid)}"]`);
       Company.redraw(); // its line goes
-      if (onUndo && !leaving) ((next && $(`[data-pc-menu="${CSS.escape(next)}"]`)) || $('[data-pc-new]'))?.focus();
+      if (onUndo && !leaving) ((next && $(`[data-pc-menu="${CSS.escape(next)}"]`)) || addButton())?.focus();
       try { Company.changed({ company: await api(url, { method: 'DELETE', body: {}, ...(leaving ? { keepalive: true } : {}) }) }); } catch (e) { toast(e.message, true); }
       removing.delete(cid);
       Company.redraw();
@@ -236,7 +250,7 @@
   function wire(root) {
     // On an arranged board the cards stand in the canvas's tiles, out of their row (board-canvas-view.js).
     if (!$('.pc-row, [data-pc-new], [data-pc-card], [data-pc-asking], #pc-ask', root)) return;
-    $('[data-pc-new]', root)?.addEventListener('click', () => { open = 'new'; menu = null; Company.redraw(); $('#pc-ask input')?.focus(); });
+    $('[data-pc-new]', root)?.addEventListener('click', add);
     $('[data-pc-close]', root)?.addEventListener('click', close);
     const ask = $('#pc-ask', root);
     if (ask) {
@@ -353,5 +367,5 @@
 
   // The fields the floor keeps when it is drawn again: the ask, and the Other field of each card that asks, by its id.
   const fields = () => ['#pc-ask input', ...(shown?.cards || []).filter((k) => k.state === 'asking').map((k) => `[data-pc-other="${CSS.escape(k.id)}"] input`)];
-  window.ProjectCards = { html, wire, fit, tick, get FIELDS() { return fields(); }, FLOW };
+  window.ProjectCards = { html, wire, fit, tick, addHTML, canAdd, add, get FIELDS() { return fields(); }, FLOW };
 })();

@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { openProjectSettings } = require('../space-helpers');
 const { startServer, makeBot, writeData } = require('../helpers');
 
 (async () => {
@@ -33,7 +34,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
     page.on('dialog', (d) => d.accept());
     await page.goto(`${srv.base}/#company`);
     await page.locator('.cf-top h1', { hasText: 'Botdot' }).waitFor({ timeout: 20000 });
-    await page.locator('.cf-top [data-project-settings]').click();
+    await openProjectSettings(page);
     const ps = page.locator('.ps-page');
     await ps.locator('.ps-top h1', { hasText: 'Botdot' }).waitFor();
     assert.deepEqual(await ps.locator('.ps-nav button').allInnerTexts(), ['General', 'Team', 'Project updates', 'Rules', 'Archive or delete']);
@@ -81,7 +82,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
     // Delete Mealwise: it asks first, then it is gone and the first project is shown.
     await page.locator('#rail .rail-sq[data-space="p2"]').click();
     await page.locator('.cf-top h1', { hasText: 'Mealwise' }).waitFor();
-    await page.locator('.cf-top [data-project-settings]').click();
+    await openProjectSettings(page);
     await ps.locator('[data-ps-delete]').click();
     await page.locator('dialog [data-confirm-delete]').click(); // its folder stays (#702)
     await until(async () => (await srv.api('/company/list')).data.projects.length === 1, 'deleted');
@@ -92,7 +93,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
     page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
-    await page.locator('.cf-top [data-project-settings]').click({ timeout: 20000 });
+    await openProjectSettings(page);
     await page.locator('.ps-page .ps-top h1').waitFor();
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.ps-nav')).flexDirection), 'row');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');

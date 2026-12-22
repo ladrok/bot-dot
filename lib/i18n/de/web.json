@@ -657,6 +657,7 @@
   "Creating your team": "Dein Team wird erstellt",
   "About": "Über",
   "New": "Neu",
+  "New|messages": "Neue Nachrichten",
   "Home": "Start",
   "Spaces": "Bereiche",
   "New project": "Neues Projekt",
@@ -2161,6 +2162,8 @@
   "That isn't a room's invite link.": "Das ist kein Einladungslink für einen Raum.",
   "Sign in with Mistral": "Mit Mistral anmelden",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Die Arbeit mit Mistral Vibe wartet, bis du dich wieder anmeldest oder ein anderes Modell wählst.",
+  "Add card": "Karte hinzufügen",
+  "App settings": "App-Einstellungen",
   "Ask the Chief to fix it": "Den Stabschef um Hilfe bitten",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} konnte „{task}“ nicht abschließen. Was hat es gestoppt, und kannst du es beheben?",
   "Add by address": "Per Adresse hinzufügen"

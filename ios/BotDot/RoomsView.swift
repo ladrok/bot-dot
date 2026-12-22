@@ -71,7 +71,7 @@ struct RoomsView: View {
                         if dots > 0 {
                             HStack(spacing: 4) { ForEach(0..<dots, id: \.self) { _ in Circle().fill(ContactRow.tint(nil)).frame(width: 7, height: 7) } }
                                 .accessibilityElement()
-                                .accessibilityLabel(tr("New"))
+                                .accessibilityLabel(tr("New|messages"))
                         }
                     }
                     Text(r.line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -196,7 +196,7 @@ struct RoomChatView: View {
                             if line.id == state.newFirst {
                                 HStack(spacing: 12) {
                                     Rectangle().fill(.secondary.opacity(0.45)).frame(height: 1)
-                                    Text(tr("New")).font(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
+                                    Text(tr("New|messages")).font(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
                                     Rectangle().fill(.secondary.opacity(0.45)).frame(height: 1)
                                 }
                             }

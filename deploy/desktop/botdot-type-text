@@ -1,0 +1,234 @@
+"""Types a text on a bot's screen (type_text), in place of cua's computer-server, whose pynput puts wrong characters in
+the field: it lends one spare key to four characters, and a window reads the third and fourth as the first two (#2532).
+
+botdot sends this file's own copy with every call, through computer-server's run_command (lib/type-text.js), so the
+account's computer, a Boat PC and an own PC type alike with no new image or kit. It needs only python-xlib, which pynput
+brings into computer-server's venv. The text comes in the file named on the command line, removed as it is opened.
+
+A character the keyboard has is pressed where it is. Any other gets a spare key of its own, both of whose levels are that
+character. It is lent to another character, and given back at the end, only once the window has handled what was typed:
+the owner's live view needs spare keys too, and drops a letter when none is left. It prints one JSON line: {"ok": true},
+or {"ok": false, "error", "typed"} with how many characters went in.
+"""
+import json
+import os
+import sys
+import time
+
+from Xlib import X, display, error
+from Xlib.ext import xtest
+from Xlib.protocol import event
+
+KEYS = {"\n": 0xFF0D, "\t": 0xFF09}  # Return and Tab
+ANSWER_SECONDS = 10
+
+
+class CannotType(Exception):
+    pass
+
+
+def keysym(char):
+    code = ord(char)
+    return KEYS.get(char) or (code if code < 0x100 else 0x01000000 | code)
+
+
+def refused(char):
+    """Control characters and codes that are no character: no key types them."""
+    code = ord(char)
+    return char not in KEYS and (code < 0x20 or 0x7F <= code < 0xA0 or code & 0xFFFE == 0xFFFE)
+
+
+def lent(sym):
+    """A character beyond ASCII, as pynput, the owner's viewer or this file puts on a spare key."""
+    return 0xA0 <= sym < 0xFE00 or 0x01000100 <= sym <= 0x0110FFFF
+
+
+class Keyboard:
+    def __init__(self):
+        self.d = display.Display()
+        self.root = self.d.screen().root
+        self.first = self.d.display.info.min_keycode
+        self.count = self.d.display.info.max_keycode - self.first + 1
+        rows = self.d.get_modifier_mapping()
+        self.modifiers = {code for row in rows for code in row if code}
+        self.shift = next(code for code in rows[X.ShiftMapIndex] if code)
+        self.lock = next((code for code in rows[X.LockMapIndex] if code), None)
+        self.on_layout, self.spare, self.lent = {}, [], {}
+        borrowed = []
+        for code, syms in self.rows().items():
+            if code in self.modifiers:
+                continue
+            some = [s for s in syms if s]
+            if not some:
+                self.spare.append(code)
+            # Keys 9 to 92 and 94 are the letters, digits and pad of every PC keyboard, never lent.
+            elif not (9 <= code <= 92 or code == 94):
+                if all(lent(s) for s in some):
+                    borrowed.append(code)
+                    if self.is_only(syms, syms[0]):
+                        self.lent[syms[0]] = code
+            else:
+                for level, sym in enumerate(syms[:2]):
+                    if sym and sym not in self.on_layout:
+                        self.on_layout[sym] = (code, level)
+        self.spare += borrowed
+        self.used = set(borrowed)  # a window may still have to read what they were lent to
+        self.wm_protocols = self.d.intern_atom("WM_PROTOCOLS")
+        self.ping = self.d.intern_atom("_NET_WM_PING")
+        self.active = self.d.intern_atom("_NET_ACTIVE_WINDOW")
+        self.manager = self.d.intern_atom("_NET_SUPPORTING_WM_CHECK")
+        self.root.change_attributes(event_mask=X.SubstructureNotifyMask)  # where a window's answer to a ping goes
+
+    def rows(self):
+        return {self.first + i: list(row) for i, row in enumerate(self.d.get_keyboard_mapping(self.first, self.count))}
+
+    @staticmethod
+    def is_only(syms, sym):
+        return list(syms[:2]) == [sym, sym]
+
+    def lend(self, syms, handled):
+        """Puts each of these on a spare key of its own; those that have one keep it. A key that was lent before is lent
+        anew only once the window has handled its keys, or has had a second more when it can't say so."""
+        keep = {self.lent[s] for s in syms if s in self.lent}
+        free = [code for code in self.spare if code not in keep]
+        new = [s for s in syms if s not in self.lent]
+        if not handled and self.used & set(free[:len(new)]) and not self.handled():
+            time.sleep(1)
+        for sym in new:
+            code = free.pop(0)
+            self.used.add(code)
+            self.lent = {s: c for s, c in self.lent.items() if c != code}
+            self.d.change_keyboard_mapping(code, [[sym, sym]])
+            self.lent[sym] = code
+        self.d.sync()
+
+    def give_back(self):
+        for code in self.lent.values():
+            self.d.change_keyboard_mapping(code, [[X.NoSymbol, X.NoSymbol]])
+        self.lent = {}
+        self.d.sync()
+
+    def still(self, syms):
+        rows = self.rows()
+        return all(self.is_only(rows[self.lent[s]], s) for s in syms)
+
+    def key(self, code, down):
+        xtest.fake_input(self.d, X.KeyPress if down else X.KeyRelease, code)
+
+    def tap(self, code, shift=False):
+        if shift:
+            self.key(self.shift, True)
+        self.key(code, True)
+        self.key(code, False)
+        if shift:
+            self.key(self.shift, False)
+        self.d.sync()
+
+    def let_go(self):
+        """A modifier someone holds would turn the text into shortcuts."""
+        down = self.d.query_keymap()
+        for code in self.modifiers:
+            if down[code // 8] & (1 << code % 8):
+                self.key(code, False)
+        self.d.sync()
+
+    def caps(self):
+        return bool(self.lock) and bool(self.root.query_pointer().mask & X.LockMask)
+
+    def window(self, of=None):
+        found = self.root.get_full_property(of or self.active, X.AnyPropertyType)
+        return found.value[0] if found and len(found.value) and found.value[0] else None
+
+    def handled(self):
+        """Waits until the window has handled its keys: a ping is behind them in its queue. A window that takes no pings
+        (xterm) gets a moment instead. Says whether it is known to have."""
+        window = self.window()
+        try:
+            window = window and self.d.create_resource_object("window", window)
+            pings = window and self.ping in (window.get_wm_protocols() or [])
+        except error.XError:  # closed by what was typed
+            return False
+        if not pings:
+            time.sleep(0.3)
+            return False
+        stamp = int(time.time() * 1000) & 0x7FFFFFFF
+        window.send_event(event.ClientMessage(window=window, client_type=self.wm_protocols, data=(32, [self.ping, stamp, window.id, 0, 0])))
+        self.d.sync()
+        until = time.monotonic() + ANSWER_SECONDS
+        while time.monotonic() < until:
+            while self.d.pending_events():
+                e = self.d.next_event()
+                if e.type == X.ClientMessage and e.client_type == self.wm_protocols and list(e.data[1][:2]) == [self.ping, stamp]:
+                    return True
+            if self.window() != window.id:  # closed, or another came to the front
+                time.sleep(0.3)
+                return False
+            time.sleep(0.01)
+        raise CannotType("the window stopped answering, so what arrived in it is not known")
+
+
+def type_text(keyboard, text, progress):
+    bad = next((c for c in text if refused(c)), None)
+    if bad is not None:
+        raise CannotType(f"no key types the character U+{ord(bad):04X} in it")
+    focus = keyboard.d.get_input_focus().focus
+    # With no window open, or none chosen, the window manager's own hidden one has the keyboard.
+    if focus == X.NONE or getattr(focus, "id", focus) == keyboard.window(keyboard.manager):
+        raise CannotType("no window takes the keyboard: click the field first")
+    window = keyboard.window()
+    keyboard.let_go()
+    caps = keyboard.caps()
+    if caps:
+        keyboard.tap(keyboard.lock)
+    handled = False  # what an earlier call typed may still wait in the window
+    try:
+        while progress[0] < len(text):
+            start, end, syms = progress[0], progress[0], []
+            while end < len(text):
+                sym = keysym(text[end])
+                if sym not in keyboard.on_layout and sym not in syms:
+                    if len(syms) == len(keyboard.spare):
+                        break
+                    syms.append(sym)
+                end += 1
+            if end == start:
+                raise CannotType("this screen's keyboard has no spare key left for its characters")
+            keyboard.lend(syms, handled)
+            if not keyboard.still(syms):
+                raise CannotType("this screen's keyboard did not take its characters")
+            for char in text[start:end]:
+                code, shift = keyboard.on_layout.get(keysym(char)) or (keyboard.lent[keysym(char)], 0)
+                keyboard.tap(code, shift)
+                progress[0] += 1
+            handled = keyboard.handled()
+            if not keyboard.still(syms):
+                raise CannotType("the screen's keyboard was changed meanwhile, so some characters may be wrong")
+            ended = progress[0] == len(text)
+            # The Enter a text ends with may well open or close a window; before it, some of the text went elsewhere.
+            if keyboard.window() != window and not (ended and text.endswith("\n")):
+                raise CannotType("another window came to the front meanwhile, so some of it may be there")
+        if text and handled:
+            keyboard.give_back()
+    finally:
+        if caps:
+            keyboard.tap(keyboard.lock)
+
+
+def main():
+    progress = [0]
+    try:
+        path = os.path.expanduser(sys.argv[1])
+        with open(path, encoding="utf-8") as f:
+            os.unlink(path)
+            text = f.read()  # "\r\n" and "\r" arrive as "\n"
+        type_text(Keyboard(), text, progress)
+        said = {"ok": True}
+    except CannotType as e:
+        said = {"ok": False, "error": str(e), "typed": progress[0]}
+    except Exception as e:  # never its text
+        said = {"ok": False, "error": type(e).__name__, "typed": progress[0]}
+    print(json.dumps(said))
+
+
+if __name__ == "__main__":
+    main()

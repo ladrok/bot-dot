@@ -121,6 +121,12 @@ class ProjectProgressTest {
         assertNull(ProjectCalendar.since(plain(now)))
     }
 
+    @Test fun withAToDoCardOnTheBoardTheNextListLeavesTheToDosToIt() {
+        val items = listOf(plain(now, "a"), CalendarItem(kind = "event", id = "e", day = now, title = "Standup"), late, CalendarItem(kind = "job", id = "j", day = "2026-12-10", title = "Digest"))
+        assertEquals(listOf("e", "j"), ProjectCalendar.next(items, now, apart = true).map { it.id })
+        assertEquals(listOf("o", "a", "e", "j"), ProjectCalendar.next(items, now).map { it.id }, "without one, the list is as it was")
+    }
+
     @Test fun theNextListKeepsLateItemsAtTheTopEvenWhenTheServersTodayIsNotThisDevices() {
         val items = listOf(plain("2026-12-02", "o"), plain(now, "a"), late, plain("2026-12-10", "b"), plain(now, "d", done = true))
         assertEquals(listOf("o", "a", "b"), ProjectCalendar.next(items, now).map { it.id }, "late first, then what comes: the own-day copy that has passed and the done one are not listed")

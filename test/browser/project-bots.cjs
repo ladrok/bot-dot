@@ -5,6 +5,7 @@
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const { openProjectSettings } = require('../space-helpers');
 const { startServer, makeBot, writeData } = require('../helpers');
 (async () => {
   const out = process.argv[2] || null;
@@ -70,7 +71,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
     assert.deepEqual((await srv.api('/company')).data.company.bots, [coder.id]);
     // Full settings retain the same membership editor too.
     await page.locator('[data-pt-back]').click();
-    await page.locator('.cf-top [data-project-settings]').click();
+    await openProjectSettings(page);
     await page.locator(`[data-ps-unbot="${coder.id}"]`).click();
     await page.locator(`[data-ps-unbot="${coder.id}"]`).waitFor({ state: 'detached' });
     assert.equal((await srv.api('/company')).data.company.bots, undefined);

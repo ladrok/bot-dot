@@ -40,17 +40,27 @@ final class AnswerChartTests: XCTestCase {
     private struct Pixels {
         let width: Int, height: Int, bytes: [UInt8]
 
+        /// Drawn by the renderer, once it is: ImageRenderer hands out a picture with nothing in it when the graphics
+        /// code of a chart's first drawing compiles too slowly ("image provider … timed out" in the log, as on GitHub's
+        /// Mac). The background here is opaque, so a picture that is transparent all over is that one, and no other.
         @MainActor init(_ view: some View, _ scheme: ColorScheme) throws {
             let r = ImageRenderer(content: view.background(Color(.systemBackground)).environment(\.colorScheme, scheme))
             r.scale = 2
-            let image = try XCTUnwrap(r.cgImage)
-            width = image.width
-            height = image.height
-            var data = [UInt8](repeating: 0, count: width * height * 4)
-            let context = try XCTUnwrap(CGContext(data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            bytes = data
+            let end = Date(timeIntervalSinceNow: 30)
+            while true {
+                let image = try XCTUnwrap(r.cgImage)
+                let size = (image.width, image.height)
+                var data = [UInt8](repeating: 0, count: size.0 * size.1 * 4)
+                let context = try XCTUnwrap(CGContext(data: &data, width: size.0, height: size.1, bitsPerComponent: 8, bytesPerRow: size.0 * 4,
+                                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: size.0, height: size.1))
+                if stride(from: 3, to: data.count, by: 4).contains(where: { data[$0] != 0 }) {
+                    (width, height, bytes) = (size.0, size.1, data)
+                    return
+                }
+                guard Date() < end else { throw NSError(domain: "the renderer drew nothing in 30 seconds", code: 1) }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+            }
         }
 
         func at(_ x: Double, _ y: Double) -> [Int] {

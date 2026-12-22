@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { esc, words } = require('./web-page');
-const { cases, dot } = require('./fixtures/chart-cases.json');
+const { cut, esc, words } = require('./web-page');
+const { cases, colors, dot } = require('./fixtures/chart-cases.json');
 
 const ctx = vm.createContext({ ...words, esc });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'blocks.js'), 'utf8'), ctx);
@@ -26,6 +26,27 @@ test('web: every chart has the plot the phones have', () => {
     assert.deepEqual(plain(dots.map((m) => [m.line, m.at])), want.dots || [], `${name}: the dots`);
     assert.equal(html.split(`;stroke-width:${dot}"`).length - 1, dots.length, `${name}: each dot ${dot} wide`);
   }
+});
+
+test('web: every series has the colour the phones give it (#2581)', () => {
+  for (const { name, block, tile, series, colors: want } of colors) {
+    const b = { type: 'chart', points: [1, 2], ...(block && { color: block }), series: series.map((color) => ({ points: [1, 2], ...(color && { color }) })) };
+    assert.deepEqual(plain(ctx.kitColors(b, tile)), want, name);
+  }
+});
+
+test('web: a page\'s chart of series without colours has a colour for each, in its bars and its legend (#2581)', () => {
+  const html = ctx.pageBlockHTML({ type: 'chart', style: 'stacked', labels: ['Mon'], points: [7], series: [{ label: 'Solved', points: [7] }, { label: 'Open', points: [1] }, { label: 'Late', points: [2] }, { label: 'Lost', points: [3] }] });
+  const want = ['var(--mention)', 'var(--ok)', 'var(--warn)', '#8b7cf6'];
+  assert.deepEqual([...html.matchAll(/style="fill:([^"]+)"/g)].map((m) => m[1]), want);
+  assert.deepEqual([...html.matchAll(/<i style="background:([^"]+)"/g)].map((m) => m[1]), want);
+});
+
+test('web: a tile\'s chart does not take the tile\'s colour twice (#2581)', () => {
+  const board = vm.createContext({ ...words, esc, TINT: {}, TEXT_TINT: {}, tileColor: (t) => t.color });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'blocks.js'), 'utf8') + cut('const tintOf = ', '\n') + '\n' + cut('function blockHTML(b, t, where) {', 'const fmtNum = '), board);
+  const html = board.blockHTML({ type: 'chart', style: 'stacked', points: [2], series: [{ points: [2] }, { points: [2] }, { points: [4] }] }, { id: 't', color: '#1d9e75' }, 'panel');
+  assert.deepEqual([...html.matchAll(/style="fill:([^"]+)"/g)].map((m) => m[1]), ['#1d9e75', 'var(--mention)', 'var(--warn)'], 'a bot\'s green is close to ok');
 });
 
 test('web: every bar is drawn inside the plot, from its foot to its end', () => {

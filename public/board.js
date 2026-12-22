@@ -128,7 +128,7 @@ function blockHTML(b, t, where) {
     }
     case 'chart':
       // A small tile's face has no room for the axes' numbers; the tooltip says them.
-      return kitChart(b, tintOf(b.color, t), (c) => tintOf(c, t), { axes: where === 'panel' || (t.size && t.size !== 'small') });
+      return kitChart(b, tintOf(b.color, t), (c) => tintOf(c, t), { axes: where === 'panel' || (t.size && t.size !== 'small'), tile: tileColor(t) });
     case 'table':
       return kitTable(b, `${t.id}:${where}:${b.key}`);
     case 'image':

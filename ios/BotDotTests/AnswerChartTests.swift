@@ -145,6 +145,33 @@ final class AnswerChartTests: XCTestCase {
         }
     }
 
+    /// #2581: on a page, two stacked series without colours are two colours, the first 3 of 4 high and the second over it.
+    func testTwoSeriesWithoutColoursAreToldApartOnAPage() throws {
+        let b = Api.companion.JSON.decodeFromString(deserializer: Block.companion.serializer(), string: #"{"type":"chart","style":"stacked","series":[{"points":[3,3]},{"points":[1,1]}]}"#) as! Block
+        for scheme in [ColorScheme.light, .dark] {
+            let p = try Pixels(PageBlockView(b: b).frame(width: 340), scheme)
+            // Down the middle of the first bar: blue is the strongest under, green over it.
+            let column = stride(from: 0.02, to: 0.98, by: 0.01).map { p.at(0.35, $0) }.filter { ($0.max()! - $0.min()!) > 60 }
+            let first = try XCTUnwrap(column.first), last = try XCTUnwrap(column.last)
+            XCTAssertEqual(first.firstIndex(of: first.max()!), 1, "\(scheme): the second series is green, \(first)")
+            XCTAssertEqual(last.firstIndex(of: last.max()!), 2, "\(scheme): the first is blue, \(last)")
+        }
+    }
+
+    /// #2581: a tile in a bot's green, which is close to ok: its three series are the green, the mention blue and warn, a quarter, a quarter and a half high.
+    func testATilesChartDoesNotTakeItsColourTwice() throws {
+        let b = Api.companion.JSON.decodeFromString(deserializer: Block.companion.serializer(), string: #"{"type":"chart","style":"stacked","series":[{"points":[2]},{"points":[2]},{"points":[4]}]}"#) as! Block
+        let model = BoardModel(home: HomeStore(api: unreachableApi()))
+        defer { model.stop() }
+        for scheme in [ColorScheme.light, .dark] {
+            let p = try Pixels(BlockView(b: b, color: ContactRow.tint("#1d9e75"), where: "face", key: "t", model: model).frame(width: 200), scheme)
+            assertColor(p.at(0.5, 0.9), [0x1d, 0x9e, 0x75], "\(scheme): the first, the tile's")
+            assertColor(p.at(0.5, 0.65), [0x37, 0x8a, 0xdd], "\(scheme): the second")
+            let third = p.at(0.5, 0.2)
+            XCTAssertTrue(third[0] > third[1] && third[1] > third[2], "\(scheme): the third is orange, not green, \(third)")
+        }
+    }
+
     /// With ANSWER_SHOTS set (TEST_RUNNER_ANSWER_SHOTS for xcodebuild), the charts as the simulator draws them in an answer, light and dark, to that folder.
     func testShots() throws {
         guard let dir = ProcessInfo.processInfo.environment["ANSWER_SHOTS"] else { throw XCTSkip("no ANSWER_SHOTS") }

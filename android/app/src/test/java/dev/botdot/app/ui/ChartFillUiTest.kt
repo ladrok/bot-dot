@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,10 +42,10 @@ class ChartFillUiTest {
     private val red = Color(0xFFE24B4A)
     private val blue = Color(0xFF378ADD)
 
-    private fun draw(b: Block, p: Paper = LightPaper): Bitmap {
+    private fun draw(b: Block, p: Paper = LightPaper, content: @Composable () -> Unit = { KitChart(b, red, axes = false) }): Bitmap {
         rule.setContent {
             CompositionLocalProvider(LocalPaper provides p) {
-                Box(Modifier.width(200.dp).background(p.bg).testTag("chart")) { KitChart(b, red, axes = false) }
+                Box(Modifier.width(200.dp).background(p.bg).testTag("chart")) { content() }
             }
         }
         return rule.onNodeWithTag("chart").captureToImage().asAndroidBitmap()
@@ -139,5 +140,26 @@ class ChartFillUiTest {
     @Test fun aChartWithNoValueSaysSo() {
         draw(Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(null, null)), ChartSeries(listOf(null)))))
         rule.onNodeWithText("Nothing to show").assertExists()
+    }
+
+    @Test fun twoSeriesWithoutColoursAreToldApartOnAPageLight() = twoOnAPage(LightPaper)
+    @Test fun twoSeriesWithoutColoursAreToldApartOnAPageDark() = twoOnAPage(DarkPaper)
+
+    // #2581: a page's chart, the first series 3 of 4 high in its own mention blue and the second over it.
+    private fun twoOnAPage(p: Paper) {
+        val b = Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(3.0, 3.0)), ChartSeries(listOf(1.0, 1.0))))
+        val chart = draw(b, p) { KitChart(b, p.mention, axes = false) }
+        assertColor("the first", p.mention, chart.at(0.25f, 0.7f))
+        assertColor("the second", p.ok, chart.at(0.25f, 0.12f))
+    }
+
+    @Test fun aTilesChartDoesNotTakeItsColourTwice() {
+        val tile = Color(0xFF1D9E75) // a bot's green, close to ok
+        val b = Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(2.0)), ChartSeries(listOf(2.0)), ChartSeries(listOf(4.0))))
+        val controls = TileControls(act = { _, _, _ -> }, openColor = {}, openChat = null, chatName = null, chatColor = null, chatOutfit = null, imageUrl = { null })
+        val chart = draw(b) { BlockView(b, tile, "face", controls) }
+        assertColor("the first", tile, chart.at(0.5f, 0.9f))
+        assertColor("the second", blue, chart.at(0.5f, 0.65f))
+        assertColor("the third: not ok", LightPaper.warn, chart.at(0.5f, 0.2f))
     }
 }

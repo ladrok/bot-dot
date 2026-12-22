@@ -58,8 +58,6 @@ import dev.botdot.app.data.tr
  * callout. lib/tile-blocks.js fills them in, and the rules are the shared layer's BoardKit.
  */
 
-private val VIOLET = Color(0xFF8B7CF6)
-
 /** How strong the area under a line is, as on the web page (style.css) and the iPhone (ChartBlock). */
 private const val AREA_ALPHA = 0.14f
 
@@ -158,16 +156,14 @@ fun KitKpi(b: Block, color: Color, compact: Boolean, small: Boolean = false, sta
     }
 }
 
-/** A chart. [axes]: the numbers of its axes (not on a small tile's face; the tooltip says them). A tap or a drag shows the tooltip. */
+/** A chart. [axes]: the numbers of its axes (not on a small tile's face; the tooltip says them). [tile]: the colour ("#rrggbb") of the tile it is on. A tap or a drag shows the tooltip. */
 @Composable
-fun KitChart(b: Block, color: Color, axes: Boolean) {
+fun KitChart(b: Block, color: Color, axes: Boolean, tile: String? = null) {
     val p = LocalPaper.current
-    val palette = listOf(p.mention, p.ok, p.warn, VIOLET)
     // The plot, worked out in the shared layer as for the iPhone (BoardChart); null: nothing to draw.
     val plot = BoardChart.plot(b)
     val all = BoardChart.lines(b)
-    // A series' own colour, else the chart's (the first) or the palette's in turn.
-    val colors = all.map { l -> l.color?.let { tint(it, color) } ?: if (l.slot < 0) color else palette[l.slot % palette.size] }
+    val colors = BoardChart.colors(b, tile).map { tint(it, color) }
     val legend = all.indices.filter { all[it].label.isNotEmpty() }
     Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         if (b.text != null || legend.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {

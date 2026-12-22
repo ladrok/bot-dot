@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -191,7 +192,7 @@ fun BlockView(b: Block, color: Color, where: String, ctl: TileControls) {
             Text(b.text?.ifEmpty { "·" } ?: "·", color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold)
         }
         // A small tile's face has no room for the axes' numbers; the tooltip says them.
-        "chart" -> KitChart(b, tint(b.color, color), axes = where == "panel" || where == "wide")
+        "chart" -> KitChart(b, tint(b.color, color), axes = where == "panel" || where == "wide", tile = "#%06x".format(color.toArgb() and 0xFFFFFF))
         "kpi" -> KitKpi(b, tint(b.color, color), compact = where == "compact", stacked = LocalInRow.current)
         "status" -> KitStatus(b)
         "callout" -> KitCallout(b)

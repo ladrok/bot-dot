@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -35,6 +36,15 @@ class ChartCasesTest {
             assertEquals(want.getValue("zero").jsonPrimitive.boolean, plot.zero, "$name: the line at zero")
             assertEquals(numbers(want.getValue("marks").jsonArray), plot.marks.map { listOf(it.line.toDouble(), it.run.toDouble(), it.at.toDouble(), it.from, it.to) }, "$name: the marks")
             assertEquals(numbers(want["dots"]?.jsonArray ?: JsonArray(emptyList())), plot.dots.map { listOf(it.line.toDouble(), it.at.toDouble()) }, "$name: the dots")
+        }
+    }
+
+    @Test fun everySeriesHasTheWebPagesColour() {
+        val table = Json.parseToJsonElement(fixture("chartCases")).jsonObject.getValue("colors").jsonArray.map { it.jsonObject }
+        for (c in table) {
+            val series = c.getValue("series").jsonArray.map { ChartSeries(listOf(1.0, 2.0), color = it.jsonPrimitive.contentOrNull) }
+            val block = Block(type = "chart", points = listOf(1.0, 2.0), color = c["block"]?.jsonPrimitive?.content, series = series)
+            assertEquals(c.getValue("colors").jsonArray.map { it.jsonPrimitive.contentOrNull }, BoardChart.colors(block, c["tile"]?.jsonPrimitive?.content), c.getValue("name").jsonPrimitive.content)
         }
     }
 

@@ -261,7 +261,7 @@ class ListPanelUiTest {
         // One line: the name and its state stand level.
         val name = rule.onNodeWithText("Coder").getUnclippedBoundsInRoot()
         val state = rule.onNodeWithText("Working", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(name.top.value, state.top.value, name.height.value)
+        assertEquals(name.top.value, state.top.value, (name.bottom - name.top).value)
     }
 
     @Test fun anIdleRowSaysNothingOneThatFailedSaysSoAndUnreadIsSaidOnceAsText() {

@@ -600,7 +600,7 @@ test('a Codex requester gets one follow-up in its chat after a Claude teammate a
 test('one group Stop ends the Claude and Codex turns and the outside run a member asked for', async (t) => {
   const { requests, url } = await responses(t, (res, body) => fixtureReply(res, body.model === 'gpt-5.4' ? { calls: [
     { server: 'self', tool: 'ask_bot', args: { to: 'Jade', question: 'Find the forecast.' } },
-  ] } : { text: 'Finishing.', hold: true }));
+  ] } : { calls: [{ server: 'self', tool: 'list_jobs' }], text: 'Finishing.', hold: true }));
   const srv = await withOpenAI(t, CODEX, url);
   const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
   const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
@@ -613,6 +613,9 @@ test('one group Stop ends the Claude and Codex turns and the outside run a membe
   await waitFor(() => requests.length === 2, { what: 'the two Codex turns to be running' });
   const groupRuns = (await srv.api(`/runs?group=${group.id}`)).data;
   const [outside] = (await srv.api(`/runs?botId=${jade.id}`)).data;
+  // Codex asks its model before it says which turn it began, and a Stop before that ends its process instead of interrupting the
+  // turn. Jade's tool call in her run's log says botdot knows her turn; Amber's was known when she asked Jade.
+  await waitFor(async () => JSON.stringify((await srv.api(`/runs/${outside.id}`)).data.events).includes('mcp__self__list_jobs'), { what: "Jade's Codex turn to have begun" });
   const stopped = await srv.api(`/group-chats/${group.id}/stop`, { method: 'POST' });
   assert.deepEqual(stopped.data, { ok: true, stopped: 3, dropped: 0 });
   const results = await Promise.all([...groupRuns, outside].map(({ id }) => srv.finished(id)));

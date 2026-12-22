@@ -96,7 +96,7 @@ The server itself has no npm dependencies.
 | Tool | Pinned | Newest | Status |
 | --- | --- | --- | --- |
 | svelte | 5.57.2 | 5.57.3 | behind |
-| vite | 8.3.5 | 8.3.6 | behind |
+| vite | 8.3.8 | 8.4.5 | held: 8.3.7 fixed CVE-2026-140097, and 8.3.8 is the newest 8.3 ([decision](decisions/2026-12-22-interactive-pages-build-with-vite-8-3-8.md)) |
 | @sveltejs/vite-plugin-svelte | 7.3.1 | 7.3.1 | ok |
 
 ## Android (`android/gradle/libs.versions.toml` unless noted)

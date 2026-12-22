@@ -64,8 +64,25 @@ test('the Svelte template pins what it builds with, builds into dist with relati
   const lock = JSON.parse(fs.readFileSync(path.join(dir, 'package-lock.json'), 'utf8'));
   assert.equal(lock.packages[''].devDependencies.vite, pkg.devDependencies.vite, 'the lock matches package.json');
   const config = fs.readFileSync(path.join(dir, 'vite.config.js'), 'utf8');
+  // Vite's development server ran code from a request up to 8.3.6 (CVE-2026-140097, #2585), fixed in rolldown 1.2.17.
+  const olderThan = (a, b) => a.localeCompare(b, 'en', { numeric: true }) < 0;
+  assert.ok(!olderThan(lock.packages['node_modules/vite'].version, '8.3.7'), 'the lock has the fixed Vite');
+  assert.ok(!olderThan(lock.packages['node_modules/rolldown'].version, '1.2.17'), 'and the fixed rolldown');
+  assert.doesNotMatch(config + JSON.stringify(pkg.scripts), /\bhost\b/, 'no server of it is opened to the network');
   assert.match(config, /base: '\.\/'/);
   assert.match(config, /outDir: 'dist'/);
+});
+
+test('the skill and the computer tools serve a folder to this computer only, and an older page gets the template\'s Vite (#2585)', () => {
+  const skill = fs.readFileSync(path.join(siteKit.KIT_ROOT, '..', 'SKILL.md'), 'utf8');
+  const tools = fs.readFileSync(path.join(ROOT, 'lib', 'computer-mcp.js'), 'utf8');
+  for (const [name, text] of [['kit:pages', skill], ['the computer tools', tools]]) {
+    const served = text.match(/http\.server 8080[^`"]*/g);
+    assert.ok(served?.length, `${name} shows how to serve a folder`);
+    for (const command of served) assert.match(command, /--bind 127\.0\.0\.1/, `${name}: ${command}`);
+  }
+  const { vite } = JSON.parse(fs.readFileSync(path.join(siteKit.KIT_ROOT, 'templates', 'svelte', 'package.json'), 'utf8')).devDependencies;
+  assert.ok(skill.includes(`npm install --save-dev --save-exact vite@${vite}`), 'the skill names the version the template pins');
 });
 
 test('the tar unpacks with tar, and the plain templates publish as they are', (t) => {

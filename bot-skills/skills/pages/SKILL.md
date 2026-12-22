@@ -108,7 +108,7 @@ The owner can put a page on their Board: a tile with its title, its age and its 
 
 1. **Start from the kit** with `start_interactive_page`: `start_interactive_page({ folder: "roadmap", template: "html" })`. It copies a starter into a new folder of your computer, with botdot's style kit where the starter links it: `kit/botdot-kit.css` (the app's dark colours and Geist), `kit/botdot-kit.js` and the fonts. Templates:
    - `html`: plain HTML, CSS and JavaScript, nothing to build. Your code goes in `app.js`.
-   - `svelte`: Svelte with Vite. Run `npm ci` and `npm run build` in the folder with `run_shell`; the site is `dist/`. The kit sits in `public/kit/`.
+   - `svelte`: Svelte with Vite. Run `npm ci` and `npm run build` in the folder with `run_shell`; the site is `dist/`. The kit sits in `public/kit/`. **A page you built with Vite before**, from this template or your own: look at the version first, with `npm ls vite` in its folder. In 8.0 to 8.3.6, 7 before 7.3.8 and anything before 6.4.6, Vite's development server lets a request run code on your computer: stop that server if it runs, then run `npm install --save-dev --save-exact vite@8.3.8` before anything else there (`vite@7.3.8` or `vite@6.4.6` for a page of your own that can't build with Vite 8), and build as usual. The published page needs nothing: it holds only what was built.
    - `roadmap`: the roadmap from the approved design (views in the nav, a hero with a ring, chips that filter, a sort, a kanban of cards that open, a table of releases). Adapt it rather than start from nothing when the owner wants a board of items.
 2. **Data in `data.json`** beside `index.html`; the page reads it with `botdot.data()`. Real values only, as on any page. To change the numbers later, publish again with a new `data.json`.
 3. **Live values:** name Board tiles in `publish_interactive_page`'s `tiles`, and read them with `botdot.onValues((values) => …)`: `values["Disk"].data.value`, by the name you gave.
@@ -132,7 +132,7 @@ Use the kit's classes, not your own colours, so the page looks like the rest of 
 - **Never a secret in a page:** no API key, token or password, and nothing of the owner's account: anyone with the page's files can read them, and a page can send what it shows anywhere. Data from the owner's account (mail, calendar, a connected app) goes in through `data.json` or the Board's tiles, never a request of the page's own.
 - **Text into HTML goes through `botdot.esc`** (or Svelte's `{}`), never raw.
 - **A link out** is an `<a href="https://…">`: the kit asks the app to open it, and the owner sees where it leads first.
-- **Check it before you publish:** serve the folder on your computer (`python3 -m http.server 8080` in it, or `npx vite preview` after a build: a page opened as a file can't read its `data.json`), open it in the browser, and look at it narrow too: a phone gets one column.
+- **Check it before you publish:** serve the folder on your computer (`python3 -m http.server 8080 --bind 127.0.0.1` in it, or `npx vite preview` after a build: a page opened as a file can't read its `data.json`), open it in the browser, and look at it narrow too: a phone gets one column. Your browser is on the same computer, so never open such a server to the network: no `--host`, no `server.host` or `preview.host`. Check the build, not Vite's development server (`vite`, `npm run dev`).
 
 ## Examples
 

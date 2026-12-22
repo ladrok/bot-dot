@@ -2237,5 +2237,7 @@
   "Join a room": "Присоединиться к комнате",
   "That isn't a room's invite link.": "Это не ссылка-приглашение в комнату.",
   "Sign in with Mistral": "Войти через Mistral",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель.",
+  "Add card": "Добавить карточку",
+  "App settings": "Настройки приложения"
 }

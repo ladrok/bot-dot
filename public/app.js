@@ -176,7 +176,11 @@ function fitHeight(ta, cap = 200) {
   if (width) copy.style.width = `${width}px`;
   ta.after(copy);
   const m = { text: copy.scrollHeight, border: copy.offsetHeight - copy.clientHeight, row: copy.clientHeight };
+  const drawn = copy.offsetHeight > 0;
   copy.remove();
+  // A box in a view that is not shown has no layout to measure: it is left to its own rows, not fitted to a height of 1px
+  // that it would keep, cutting its placeholder in half, once its view is shown.
+  if (!drawn) { ta.style.height = ''; ta.style.overflowY = 'hidden'; return m; }
   const h = Math.ceil(m.text + m.border) + 1;
   ta.style.height = `${Math.min(h, cap)}px`;
   ta.style.overflowY = h > cap ? 'auto' : 'hidden';

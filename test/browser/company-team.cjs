@@ -65,7 +65,7 @@ const TEAM = { bots: [
         if (shots) await page.screenshot({ path: path.join(shots, `${name}-start.png`) });
         // Open: the project's home, an empty board with New card (#780).
         await page.locator('[data-home]').click();
-        await page.locator('.pc-new').waitFor({ timeout: 20000 });
+        await page.locator('[data-cf-head-more]').waitFor({ timeout: 20000 });
         assert.equal(await page.locator('.cf-day, .cf-room, .cf-panel').count(), 0, 'nothing on a new board');
         const c = (await srv.api('/company')).data.company;
         assert.deepEqual([c.phase, c.teams.map((t) => t.bots.length)], ['running', [2, 1]]);

@@ -52,9 +52,10 @@ const isLate = (x) => x.late === true;
 const since = (x) => (isLate(x) && x.due ? x.due : null);
 
 // What is still to come from `now` (a day): open items only, the late ones at the top (kept whatever day the server counted as
-// today: its clock may differ from this device's), then today's first.
-function next(items, now, n = NEXT) {
-  const open = (Array.isArray(items) ? items : []).filter((x) => !x.done && (isLate(x) || x.day >= now));
+// today: its clock may differ from this device's), then today's first. `apart`: the to-dos are left out, since a To-do card on the
+// same board lists them (they are no repeats of its list here); the week's dots and the month still count them.
+function next(items, now, n = NEXT, apart = false) {
+  const open = (Array.isArray(items) ? items : []).filter((x) => !x.done && !(apart && x.kind === 'todo') && (isLate(x) || x.day >= now));
   return [...open.filter(isLate), ...open.filter((x) => !isLate(x))].slice(0, n);
 }
 

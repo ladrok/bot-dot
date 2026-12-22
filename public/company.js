@@ -513,7 +513,9 @@ const Company = (() => {
     m.style.top = `${Math.min(r.bottom + (at.getBoundingClientRect ? 4 : 0), innerHeight - m.offsetHeight - 8)}px`;
     const close = () => { m.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc_, true); };
     const away = (e) => { if (!m.contains(e.target) && e.target !== at && !at.contains?.(e.target)) close(); };
-    const esc_ = (e) => { if (e.key === 'Escape') close(); };
+    const esc_ = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); at.focus?.(); } }; // the focus goes back to the button that opened it
+    // Arrow keys move through the items (board-menu.js); Tab closes it, and goes on from the button.
+    m.addEventListener('keydown', (e) => window.BoardMenu?.keys(e, m, { close: () => { close(); at.focus?.(); } }));
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', esc_, true);
     $$('[data-mi]', m).forEach((b) => (b.onclick = () => { close(); items[Number(b.dataset.mi)].run(); }));
@@ -585,7 +587,7 @@ const Company = (() => {
   const stepOf = (c) => (c.phase === 'running' ? 'start' : current && STEPS.some(([k]) => k === current) ? current : 'about');
   function go(step) { current = step; render(); }
   // Draw again now, also when nothing it shows changed (a part's own state did).
-  function redraw() { const root = $('#view-company'); if (root) delete root.dataset.sig; render(); }
+  function redraw() { const root = $('#view-company'); if (root) delete root.dataset.sig; render(); if (typeof syncNeedsBanner === 'function') syncNeedsBanner(); }
   // The step bar; under the step shown, its own ticks when its part counts them (steps.ticks: [how many, at]).
   const stepBar = (at, c) => {
     const i = STEPS.findIndex(([k]) => k === at);
@@ -775,7 +777,9 @@ const Company = (() => {
     if (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked())) render();
   }
 
-  // A running project's page is up, beside its chat or alone, outside a phone (#838): its keys answer 1-9.
+  // A running project's own page is up, on any width, as itself (not its settings, not setup): what its Needs you shows is then in front of the owner.
+  const onHome = () => shows() && place === 'company' && !adding && !settingsOpen && state.company?.phase === 'running' && (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked() && !matchMedia(PHONE).matches));
+  // The same, beside its chat or alone, outside a phone (#838): its keys answer 1-9.
   const onProjectPage = () => shows() && place === 'company' && !adding && !settingsOpen && state.company?.phase === 'running' && !matchMedia(PHONE).matches && (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked()));
 
   function init() {
@@ -798,5 +802,5 @@ const Company = (() => {
     });
   }
 
-  return { init, render, redraw, listed: () => listRead, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
+  return { init, render, redraw, onHome, menuAt, tidyBoard, chiefWaiting, listed: () => listRead, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
 })();

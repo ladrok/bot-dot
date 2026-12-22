@@ -2115,5 +2115,7 @@
   "Join a room": "加入房间",
   "That isn't a room's invite link.": "这不是房间的邀请链接。",
   "Sign in with Mistral": "使用 Mistral 登录",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。"
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "使用 Mistral Vibe 的工作将暂停，直到你重新登录或选择其他模型。",
+  "Add card": "添加卡片",
+  "App settings": "应用设置"
 }

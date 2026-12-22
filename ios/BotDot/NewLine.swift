@@ -9,7 +9,7 @@ struct NewLineView: View {
         let c = color.map { ContactRow.tint($0) } ?? .secondary
         HStack(spacing: 12) {
             Rectangle().fill(c.opacity(0.45)).frame(height: 1)
-            Text(tr("New")).font(.caption).fontWeight(.semibold).foregroundStyle(c)
+            Text(tr("New|messages")).font(.caption).fontWeight(.semibold).foregroundStyle(c)
             Rectangle().fill(c.opacity(0.45)).frame(height: 1)
         }
         .padding(.vertical, 4)

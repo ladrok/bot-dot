@@ -127,11 +127,11 @@ class CompanyTest {
 
     @Test fun anIdeaStartsAtItsFirstOpenQuestionThenTheStoriesThenTheReview() {
         val c = CompanySetup.of(idea)
-        assertEquals(AboutScreen.Question(1), CompanySetup.startScreen(c))
+        assertEquals(AboutScreen.Question(1), CompanySetup.startScreen(c, delivery = true))
         val answered = c.copy(about = c.about.map { it.copy(open = false) })
-        assertEquals(AboutScreen.Stories, CompanySetup.startScreen(answered))
-        assertEquals(AboutScreen.Review, CompanySetup.startScreen(answered.copy(swot = Swot(firstTest = "Ask 5 parents"))))
-        assertEquals(AboutScreen.Review, CompanySetup.startScreen(c.copy(kind = "site")))
+        assertEquals(AboutScreen.Stories, CompanySetup.startScreen(answered, delivery = true))
+        assertEquals(AboutScreen.Review, CompanySetup.startScreen(answered.copy(swot = Swot(firstTest = "Ask 5 parents")), delivery = true))
+        assertEquals(AboutScreen.Review, CompanySetup.startScreen(c.copy(kind = "site"), delivery = true))
     }
 
     @Test fun anIdeasScreensGoQuestionsStoriesDeliveryReviewOneTickEach() {
@@ -155,7 +155,7 @@ class CompanyTest {
         assertEquals(listOf("runs", "care", "first"), CompanySetup.questions(c))
         assertFalse(CompanySetup.hasStories(c))
         assertFalse(CompanySetup.hasSwot(c))
-        assertEquals(AboutScreen.Question(1), CompanySetup.startScreen(c))
+        assertEquals(AboutScreen.Question(1), CompanySetup.startScreen(c, delivery = true))
         val way = listOf(AboutScreen.Question(0), AboutScreen.Question(1), AboutScreen.Question(2), AboutScreen.Delivery, AboutScreen.Review)
         assertEquals(5, CompanySetup.count(c))
         assertEquals((0 until 5).toList(), way.map { CompanySetup.tick(c, it) })
@@ -165,8 +165,8 @@ class CompanyTest {
         assertEquals("abc3", CompanySetup.basis(c, "goal"))
         assertEquals(listOf("about:runs", "about:care", "about:first", "goal", "never", "time", "deliverBy"), CompanySetup.reviewKeys(c, delivery = true))
         val answered = c.copy(about = c.about.map { it.copy(open = false) })
-        assertEquals(AboutScreen.Delivery, CompanySetup.startScreen(answered))
-        assertEquals(AboutScreen.Review, CompanySetup.startScreen(answered.copy(deliverBy = "none")))
+        assertEquals(AboutScreen.Delivery, CompanySetup.startScreen(answered, delivery = true))
+        assertEquals(AboutScreen.Review, CompanySetup.startScreen(answered.copy(deliverBy = "none"), delivery = true))
         // As the server sends them.
         val sent = CompanySetup.of("""{"id":"p1","kind":"idea","phase":"setup","screens":[{"screen":"question","key":"runs","question":"What do you run?","label":"Runs","basis":"1505"},{"screen":"delivery"},{"screen":"review","swot":false,"basis":"9"}],"extra":1}""")
         assertEquals(listOf("runs"), CompanySetup.questions(sent))
@@ -241,8 +241,8 @@ class CompanyTest {
         assertNull(CompanySetup.addStory(g, "users", "  "))
         g = CompanySetup.addStory(g, "partners", "Sell boxes")!!
         assertEquals(listOf("users", "partners"), g.map { it.who })
-        assertFalse(CompanySetup.flipStart(g, 0, 0)[0].items[0].start)
-        assertEquals(listOf("users"), CompanySetup.dropStory(g, 1, 0).map { it.who })
+        assertFalse(CompanySetup.setStart(g, g[0].who, g[0].items[0].text, false)[0].items[0].start)
+        assertEquals(listOf("users"), CompanySetup.dropStory(g, g[1].who, g[1].items[0].text).map { it.who })
         assertEquals(listOf("Fresh idea"), CompanySetup.ideas(listOf("Shop once", "Fresh idea"), g, "users"))
     }
 

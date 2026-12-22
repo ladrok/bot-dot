@@ -42,17 +42,11 @@
   const whoWord = (w) => ({ users: tr('users'), customers: tr('customers'), clients: tr('clients'), members: tr('members'), students: tr('students'), team: tr('team'), partners: tr('partners') }[w] || w);
 
   // What this window holds besides the company: where it is, what it waits for, and what was typed.
-  const ui = { screen: null, reading: false, readFailed: false, saving: 0, asking: new Set(), swotting: false, who: null, chooseWho: false, ideas: {}, missing: '', own: {}, writing: null, editing: null, typed: {}, focus: null };
+  const ui = { screen: null, reading: false, readFailed: false, asking: new Set(), swotting: false, who: null, chooseWho: false, ideas: {}, missing: '', own: {}, writing: null, editing: null, typed: {}, focus: null };
   const SEP = '; ';
 
-  const save = async (fields) => {
-    Object.assign(state.company, fields);
-    ui.saving++;
-    Company.redraw();
-    try { Company.put(await api(Company.at('/company'), { method: 'PATCH', body: fields })); } catch (e) { toast(e.message, true); await Company.load(); }
-    ui.saving--;
-    Company.redraw();
-  };
+  // Every answer is saved as it is given, in order (Company.save): `edit` is (project) => its new fields.
+  const save = (edit) => { Company.save(edit); Company.redraw(); };
   // What a question's chips are made from (#787): the basis its screen carries (#805), or, from a server before it,
   // as lib/company-chief.js `basis` hashes it: the answers before it (the review's: all five). Chips of another basis
   // are asked for again once the answers are saved.
@@ -68,17 +62,17 @@
   // Asks once per basis; true while fresh chips are on their way (the old ones are not shown meanwhile).
   function refresh(key, stale, basis) {
     const at = `${key}:${basis}`;
-    if (stale && !ui.saving && !ui.asking.has(`suggest:${key}`) && !ui.tried?.[at]) { ui.tried = { ...ui.tried, [at]: true }; suggest(key); }
-    return ui.asking.has(`suggest:${key}`) || (stale && ui.saving > 0 && !ui.tried?.[at]);
+    if (stale && !Company.saving() && !ui.asking.has(`suggest:${key}`) && !ui.tried?.[at]) { ui.tried = { ...ui.tried, [at]: true }; suggest(key); }
+    return ui.asking.has(`suggest:${key}`) || (stale && Company.saving() > 0 && !ui.tried?.[at]);
   }
   // The Chief's call: its answer arrives as the company (or, for stories, as suggestions); a failure leaves no chips.
-  async function ask(path, body, key) {
+  async function ask(url, body, key) {
     if (ui.asking.has(key)) return null;
     ui.asking.add(key);
-    try { return await api(Company.at(path), { method: 'POST', body }); } catch (e) { console.warn(e.message); return null; } finally { ui.asking.delete(key); }
+    try { return await api(url, { method: 'POST', body }); } catch (e) { console.warn(e.message); return null; } finally { ui.asking.delete(key); }
   }
   async function suggest(key) {
-    const c = await ask('/company/suggest', { key }, `suggest:${key}`);
+    const c = await ask(Company.at('/company/suggest'), { key }, `suggest:${key}`);
     if (c && c.id) Company.put(c);
     Company.redraw(); // a failure shows the chips drafted at the start
   }
@@ -91,13 +85,15 @@
   async function swot() {
     ui.swotting = true;
     Company.redraw();
-    const c = await ask('/company/swot', {}, 'swot');
+    const url = Company.at('/company/swot'); // this project's, also once another one is shown
+    await Company.settled(); // it is written once, from the answers: the last one too
+    const c = await ask(url, {}, 'swot');
     ui.swotting = false;
     if (c && c.id) Company.put(c);
     Company.redraw();
   }
   async function storyIdeas(who) {
-    const r = await ask('/company/stories/suggest', { who }, `stories:${who}`);
+    const r = await ask(Company.at('/company/stories/suggest'), { who }, `stories:${who}`);
     if (!r) return;
     ui.ideas[who] = r.stories || [];
     if (r.group) ui.missing = r.group;
@@ -216,9 +212,8 @@
     wireChips(body, key, picked, (list) => { local[key] = list; Company.redraw(); }, { multi: true });
     const answer = (text) => {
       delete local[key];
-      const next = c.about.some((x) => x.key === key) ? c.about.map((x) => (x.key === key ? { ...x, answer: text, open: false } : x)) : [...c.about, { key, question: a.question || question, answer: text }];
       ui.screen = i + 1;
-      save({ about: next });
+      save(({ about }) => ({ about: about.some((x) => x.key === key) ? about.map((x) => (x.key === key ? { ...x, answer: text, open: false } : x)) : [...about, { key, question: a.question || question, answer: text }] }));
     };
     $('[data-done]', body).onclick = () => { const list = local[key] || picked; if (list.length) answer(list.join(SEP)); };
     $('[data-skip]', body).onclick = () => answer('');
@@ -250,23 +245,22 @@
     const add = (text) => {
       const t = text.replace(/\s+/g, ' ').trim();
       if (!t) return;
-      const groups = c.stories.map((g) => ({ ...g, items: [...g.items] }));
-      let g = groups.find((x) => x.who === who);
-      if (!g) { g = { who, items: [] }; groups.push(g); }
-      if (g.items.some((s) => s.text.toLowerCase() === t.toLowerCase())) return;
-      g.items.push({ text: t, start: g.items.length < 3 }); // the first three Start
-      save({ stories: groups });
+      const has = (g) => g.items.some((s) => s.text.toLowerCase() === t.toLowerCase());
+      if (c.stories.some((g) => g.who === who && has(g))) return;
+      save(({ stories }) => ({ stories: (stories.some((g) => g.who === who) ? stories : [...stories, { who, items: [] }])
+        .map((g) => (g.who !== who || has(g) ? g : { ...g, items: [...g.items, { text: t, start: g.items.length < 3 }] })) })); // the first three Start
     };
     form.onsubmit = (e) => { e.preventDefault(); add(form.story.value); clear(`story:${who}`); ui.focus = `story:${who}`; };
     $$('[data-idea]', body).forEach((b) => (b.onclick = () => add(b.dataset.idea)));
-    const at = (v) => v.split(':').map(Number);
+    // The story tapped by its group and words: a change before it may have moved it.
+    const at = (v) => { const [gi, si] = v.split(':').map(Number); return [c.stories[gi].who, c.stories[gi].items[si]]; };
     $$('[data-start]', body).forEach((b) => (b.onclick = () => {
-      const [gi, si] = at(b.dataset.start);
-      save({ stories: c.stories.map((g, x) => (x !== gi ? g : { ...g, items: g.items.map((s, y) => (y === si ? { ...s, start: !s.start } : s)) })) });
+      const [of, story] = at(b.dataset.start);
+      save(({ stories }) => ({ stories: stories.map((g) => (g.who !== of ? g : { ...g, items: g.items.map((s) => (s.text === story.text ? { ...s, start: !story.start } : s)) })) }));
     }));
     $$('[data-unstory]', body).forEach((b) => (b.onclick = () => {
-      const [gi, si] = at(b.dataset.unstory);
-      save({ stories: c.stories.map((g, x) => (x !== gi ? g : { ...g, items: g.items.filter((_, y) => y !== si) })).filter((g) => g.items.length) });
+      const [of, story] = at(b.dataset.unstory);
+      save(({ stories }) => ({ stories: stories.map((g) => (g.who !== of ? g : { ...g, items: g.items.filter((s) => s.text !== story.text) })).filter((g) => g.items.length) }));
     }));
     $('[data-who]', body).onclick = () => { ui.chooseWho = !ui.chooseWho; Company.redraw(); };
     const more = $('[data-more]', body);
@@ -311,7 +305,7 @@
   }
   // Wires the delivery chips and calendar; then() after a day or Indefinite is picked.
   function wireDelivery(root, c, then = () => {}) {
-    const set = (v) => { save({ deliverBy: v }); then(v); };
+    const set = (v) => { save(() => ({ deliverBy: v })); then(v); };
     $$('[data-deliver]', root).forEach((b) => (b.onclick = () => { ui.cal = false; set(c.deliverBy === b.dataset.deliver ? '' : b.dataset.deliver); }));
     const none = $('[data-delivery-none]', root);
     if (none) none.onclick = () => { ui.cal = false; set(c.deliverBy === 'none' ? '' : 'none'); };
@@ -330,7 +324,7 @@
     wireDelivery(body, c);
     const on = () => { ui.cal = false; ui.screen = indexOf(c, 'review'); if (screensOf(c).at(-1).swot && !state.company.swot) swot(); else Company.redraw(); };
     $('[data-done]', body).onclick = on;
-    $('[data-skip]', body).onclick = () => { if (c.deliverBy) save({ deliverBy: '' }); on(); };
+    $('[data-skip]', body).onclick = () => { if (c.deliverBy) save(() => ({ deliverBy: '' })); on(); };
     $('[data-co-back]', body).onclick = () => { ui.cal = false; ui.screen = indexOf(c, 'delivery') - 1; Company.redraw(); };
   }
 
@@ -359,12 +353,12 @@
     ];
     body.innerHTML = `<div class="co-review">${withSwot ? swotHTML(c) : ''}<div class="co-list">${rows.join('')}</div></div>${foot(idea ? backBtn() : '', `<button type="button" class="co-go" data-build>${tr('Build my team')} ${ICON.go}</button>`)}`;
     const done = () => { ui.editing = null; };
-    wireChips(body, 'goal', c.goal ? [c.goal] : [], (list) => { done(); save({ goal: list[0] || '' }); });
-    wireChips(body, 'never', c.never, (list) => { ui.editing = 'never'; save({ never: list }); }, { multi: true });
-    wireChips(body, 'time', c.time ? [c.time] : [], (list) => { done(); save({ time: list[0] || '' }); });
+    wireChips(body, 'goal', c.goal ? [c.goal] : [], (list) => { done(); save(() => ({ goal: list[0] || '' })); });
+    wireChips(body, 'never', c.never, (list) => { ui.editing = 'never'; const off = c.never.filter((t) => !list.includes(t)); save(({ never }) => ({ never: [...new Set([...never.filter((t) => !off.includes(t)), ...list.filter((t) => !c.never.includes(t))])] })); }, { multi: true });
+    wireChips(body, 'time', c.time ? [c.time] : [], (list) => { done(); save(() => ({ time: list[0] || '' })); });
     const delivery = $('[data-row="delivery"]', body);
     if (delivery) wireDelivery(delivery, c, (v) => { if (v && !ui.cal) done(); });
-    const answer = (key, text) => save(key === 'firstTest' ? { swot: { ...state.company.swot, firstTest: text } } : { about: state.company.about.map((x) => (x.key === key ? { ...x, answer: text, open: false } : x)) });
+    const answer = (key, text) => save((p) => (key === 'firstTest' ? { swot: { ...p.swot, firstTest: text } } : { about: p.about.map((x) => (x.key === key ? { ...x, answer: text, open: false } : x)) }));
     for (const a of c.about.filter((x) => !x.answer)) wireChips(body, `about:${a.key}`, [], (list) => { if (list[0]) answer(a.key, list[0]); });
     $$('[data-edit]', body).forEach((el) => (el.onclick = () => {
       const key = el.dataset.edit;

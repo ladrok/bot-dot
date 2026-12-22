@@ -56,9 +56,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,57 +83,37 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.botdot.app.BotDotApp
-import dev.botdot.app.data.AboutScreen
 import dev.botdot.app.data.Api
 import dev.botdot.app.data.Company
-import dev.botdot.app.data.CompanyHeld
 import dev.botdot.app.data.CompanySetup
+import dev.botdot.app.data.CompanySetupDesk
 import dev.botdot.app.data.CompanySource
 import dev.botdot.app.data.FigureDef
 import dev.botdot.app.data.ManyProjects
 import dev.botdot.app.data.ProjectDesk
+import dev.botdot.app.data.SetupChip
+import dev.botdot.app.data.SetupPhase
 import dev.botdot.app.data.SourceDraft
+import dev.botdot.app.data.StepTab
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 
 /**
- * What one Company screen keeps beside the company itself: where the setup stands, what it waits for from the Chief,
- * and what was picked or typed and is not saved yet. The company is the Store's, kept up to date by the feed.
+ * What one Company screen keeps beside the company itself: the start screen's sources, what is typed for the Chief and
+ * which of its sheets are open. The company is the Store's, kept up to date by the feed; where the setup stands, and
+ * the rules and taps of its steps, are the shared [CompanySetupDesk]'s ([setup]).
  */
 internal class CompanyUi(val app: BotDotApp, val scope: CoroutineScope, private val context: Context) {
-    var step by mutableStateOf<String?>(null)
     // The start screen: the sources picked before Go.
     val sources = mutableStateListOf<SourceDraft>()
     var going by mutableStateOf(false)
-    // The About step.
     private var forId: String? = null
-    var screen by mutableStateOf<AboutScreen?>(null)
-    var reading by mutableStateOf(false)
-    var readFailed by mutableStateOf(false)
-    val asking = mutableStateListOf<String>()
-    val tried = mutableSetOf<String>()
-    var saving by mutableIntStateOf(0) // saves on their way: fresh chips are asked for once they land (#787)
-    var swotting by mutableStateOf(false)
-    var who by mutableStateOf<String?>(null)
-    var choosingWho by mutableStateOf(false)
-    val ideas = mutableStateMapOf<String, List<String>>()
-    var missing by mutableStateOf("")
-    val own = mutableStateMapOf<String, List<String>>() // chips the owner wrote, per question
-    val picked = mutableStateMapOf<String, List<String>>() // a question's picks before Done
-    var editing by mutableStateOf<String?>(null)
-    // The Team step.
-    var proposing by mutableStateOf(false)
-    var proposeFailed by mutableStateOf("")
-    var sending by mutableStateOf(false)
+    // The Team step: what is typed in "Change the team…".
     var draft by mutableStateOf("")
-    var adding by mutableStateOf(false)
-    var creating by mutableStateOf(false)
-    var apps by mutableStateOf<Set<String>?>(null)
     // The project's settings (#701, #703) over its screen.
     var projectBotsSaving by mutableStateOf(false)
     var teamFor by mutableStateOf<String?>(null)
@@ -146,6 +124,8 @@ internal class CompanyUi(val app: BotDotApp, val scope: CoroutineScope, private 
     var spaceSheet by mutableStateOf(false)
     // The project page's rules and taps, shared with the iPhone (ADR 242): held by CompanyScreen, one per botdot reached.
     var desk by mutableStateOf<ProjectDesk?>(null)
+    // The setup's rules and taps, shared with the iPhone too, held as the desk is.
+    var setup by mutableStateOf<CompanySetupDesk?>(null)
 
     val api: Api? get() = app.api.value
     val bots get() = app.store.bots.value
@@ -155,9 +135,7 @@ internal class CompanyUi(val app: BotDotApp, val scope: CoroutineScope, private 
         if (forId == c.id) return
         forId = c.id
         teamFor = null
-        screen = null; readFailed = false; swotting = false; who = null; choosingWho = false; missing = ""; editing = null
-        ideas.clear(); own.clear(); picked.clear(); tried.clear()
-        proposeFailed = ""; draft = ""; adding = false
+        draft = ""
     }
 
     /** Show project [id] (#703), remembered on this device. */
@@ -165,30 +143,19 @@ internal class CompanyUi(val app: BotDotApp, val scope: CoroutineScope, private 
         teamFor = null
         app.store.showProject(id)
         scope.launch { app.settings.setProject(id) }
-        step = null; settingsOpen = false
+        setup?.startOver(); settingsOpen = false
     }
 
     /** "New project": the start screen, for another one. */
     fun startNew() {
         teamFor = null
         app.store.newProject()
-        sources.clear(); step = null; settingsOpen = false
+        sources.clear(); setup?.startOver(); settingsOpen = false
     }
 
     fun tell(text: String?) = android.widget.Toast.makeText(context, text ?: tr("That didn't work"), android.widget.Toast.LENGTH_LONG).show()
     fun took(c: Company, made: Boolean = false) = app.store.tookProject(c, made)
     fun company(): Company? = app.store.company.value.value?.company
-
-    /** Saves [fields] as given, drawn at once as [now] has them; a refused save takes the server's company back. */
-    fun save(fields: JsonObject, now: (Company) -> Company) {
-        app.store.company.update { h -> CompanyHeld(h.company?.let(now)) }
-        saving++
-        scope.launch {
-            val a = api ?: run { saving--; return@launch tell(tr("Can't reach botdot.")) }
-            runCatching { a.patchCompany(fields) }.onSuccess(::took).onError { tell(it.message); scope.launch { app.store.company.refresh() } }
-            saving--
-        }
-    }
 
     /** One call that answers the company; [done] says whether it went. */
     // Goals the owner removed until the server answers: off the board at once, back on a refusal.
@@ -255,14 +222,19 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
     var keptFilter by rememberSaveable { mutableStateOf("all") }
     val ownDesk = remember(api) { api?.let { a ->
         val own = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-        own to ProjectDesk(app.store, a, own, app.scope).also { d -> d.restoreCard(keptFor, keptAsk, keptRefused); d.todoFilter(keptFilter) }
+        Triple(own, ProjectDesk(app.store, a, own, app.scope).also { d -> d.restoreCard(keptFor, keptAsk, keptRefused); d.todoFilter(keptFilter) }, CompanySetupDesk(app.store, a, own))
     } }
     DisposableEffect(ownDesk) { onDispose { ownDesk?.second?.close(); ownDesk?.first?.cancel() } }
     val desk = ownDesk?.second
     ui.desk = desk
+    ui.setup = ownDesk?.third
+    val setupNow = ui.setup?.state?.collectAsState()?.value
+    LaunchedEffect(ui.setup, setupNow?.noticeId) { if (setupNow != null && setupNow.noticeId > 0) ui.tell(setupNow.notice) }
     if (desk != null) DeskKeeper(ui, desk, { keptFilter = it }) { project, ask, refused -> keptFor = project; keptAsk = ask; keptRefused = refused }
     if (ui.spaceSheet && spaces?.shown == true) SpaceSheet(spaces) { ui.spaceSheet = false }
     val held by app.store.company.value.collectAsState()
+    // Only the setup of the project drawn: just after a switch it can still be the last one's.
+    val setup = setupNow?.takeIf { it.company?.id == held?.company?.id }
     val error by app.store.company.error.collectAsState()
     LaunchedEffect(Unit) {
         // The project this device showed last (#703); with spaces the space picked it already, or "New project" is on.
@@ -292,12 +264,12 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
                 if (many && list.isNotEmpty()) ProjectTitle(ui, null, ways, Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s12, top = Space.s8))
                 StartForm(ui, conversation = "project-conversation" in server?.features.orEmpty(), empty = CompanySetup.EMPTY in server?.features.orEmpty(), titled = !(many && list.isNotEmpty()))
             }
-            c.conversation && "project-conversation" in server?.features.orEmpty() && !c.running && ui.step !in listOf("team", "start") -> {
+            setup?.phase == SetupPhase.CONVERSATION -> {
                 ui.follow(c)
                 LaunchedEffect(c.id) { ui.openChief(c) { ways.onChiefChat?.invoke(it) ?: ways.onChief() } }
                 ProjectCreationIntro(c,
                     onChat = { ui.openChief(c) { ways.onChiefChat?.invoke(it) ?: ways.onChief() } },
-                    onReview = { ui.step = "team" },
+                    onReview = { ui.setup?.review() },
                 ) { ProjectTitle(ui, c, ways, boardTools = false) }
             }
             // A running company: its home, the office floor (#675).
@@ -314,22 +286,24 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
             }
             else -> {
                 ui.follow(c)
-                val at = CompanySetup.stepOf(c, ui.step)
                 // The setup's header (#800): Back to the question before, the project's name, and ⋯ with Delete.
-                val delivery = CompanySetup.DELIVERY in server?.features.orEmpty()
-                val back = ui.screen?.takeIf { at == "about" && !c.site && c.about.isNotEmpty() }?.let { CompanySetup.before(c, it, delivery) }
-                if (back != null) BackHandler { ui.screen = back }
-                Row(Modifier.fillMaxWidth().padding(start = if (back != null) Space.s4 else Space.s16, end = Space.s4, top = Space.s8), verticalAlignment = Alignment.CenterVertically) {
-                    if (back != null) IconButton({ ui.screen = back }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = p.muted) }
+                val back = setup?.steps?.about?.back == true
+                if (back) BackHandler { ui.setup?.steps?.back() }
+                Row(Modifier.fillMaxWidth().padding(start = if (back) Space.s4 else Space.s16, end = Space.s4, top = Space.s8), verticalAlignment = Alignment.CenterVertically) {
+                    if (back) IconButton({ ui.setup?.steps?.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = p.muted) }
                     ProjectTitle(ui, c, ways, Modifier.weight(1f))
                     SetupMenu(ui, c)
                 }
-                if (!c.conversation) StepBar(at, enabled = !c.running) { ui.step = it }
-                Box(Modifier.weight(1f)) {
-                    when (at) {
-                        "about" -> AboutStep(ui, c)
-                        "team" -> TeamStep(ui, c)
-                        else -> MadeStep(ui, c)
+                val steps = ui.setup
+                if (setup != null && steps != null) {
+                    if (setup.bar.isNotEmpty()) StepBar(setup.bar, steps::stepTo)
+                    Box(Modifier.weight(1f)) {
+                        val about = setup.steps?.about
+                        when {
+                            about != null -> AboutStep(steps.steps, about)
+                            setup.steps?.team != null || setup.phase == SetupPhase.REVIEW -> TeamStep(ui, steps, setup)
+                            setup.phase == SetupPhase.CREATING -> MadeStep(ui, c)
+                        }
                     }
                 }
             }
@@ -349,16 +323,13 @@ private fun DeskKeeper(ui: CompanyUi, desk: ProjectDesk, keepFilter: (String) ->
 
 /** About, Team, Start as a bar of three: what is done, where the setup is; About and Team open their step while setting up. */
 @Composable
-private fun StepBar(at: String, enabled: Boolean, onStep: (String) -> Unit) {
+private fun StepBar(tabs: List<StepTab>, onStep: (String) -> Unit) {
     val p = LocalPaper.current
-    val i = CompanySetup.STEPS.indexOf(at)
-    val labels = mapOf("about" to tr("About"), "team" to tr("Team"), "start" to tr("Start"))
     Row(Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s8), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-        CompanySetup.STEPS.forEachIndexed { n, k ->
-            val tappable = enabled && k != "start"
-            Column(Modifier.weight(1f).clickable(enabled = tappable, onClickLabel = labels[k]) { onStep(k) }, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (n <= i) p.text else p.line2))
-                Text(labels[k].orEmpty(), color = if (n == i) p.text else p.muted, fontSize = Type.s12)
+        tabs.forEach { t ->
+            Column(Modifier.weight(1f).clickable(enabled = t.tappable, onClickLabel = t.label) { onStep(t.key) }, verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (t.done) p.text else p.line2))
+                Text(t.label, color = if (t.on) p.text else p.muted, fontSize = Type.s12)
             }
         }
     }
@@ -391,7 +362,7 @@ private fun StartForm(ui: CompanyUi, empty: Boolean, conversation: Boolean = fal
         if (n.isEmpty() || ui.going) return
         if (ui.sources.any { it.uploading }) return ui.tell(tr("Wait for the files to finish uploading."))
         ui.going = true
-        ui.call({ it.startEmptyProject(n, ui.sources.toList()) }, made = true) { ok -> ui.going = false; if (ok) { naming = false; name = ""; ui.sources.clear() }; ui.step = null }
+        ui.call({ it.startEmptyProject(n, ui.sources.toList()) }, made = true) { ok -> ui.going = false; if (ok) { naming = false; name = ""; ui.sources.clear() }; ui.setup?.startOver() }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> addFiles(ui, context, uris) }
     fun go() {
@@ -402,7 +373,7 @@ private fun StartForm(ui: CompanyUi, empty: Boolean, conversation: Boolean = fal
         val basis = CompanySetup.startBody(start, ui.sources.toList()).toString()
         if (basis != creationBasis) { creationBasis = basis; creationKey = java.util.UUID.randomUUID().toString() }
         ui.going = true
-        ui.call({ it.startCompany(start, ui.sources.toList(), creationKey.takeIf { conversation }) }, made = true) { ok -> ui.going = false; if (ok) { ui.sources.clear(); ui.step = if (conversation) null else "about"; creationKey = java.util.UUID.randomUUID().toString() } }
+        ui.call({ it.startCompany(start, ui.sources.toList(), creationKey.takeIf { conversation }) }, made = true) { ok -> ui.going = false; if (ok) { ui.sources.clear(); ui.setup?.startOver(); creationKey = java.util.UUID.randomUUID().toString() } }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = Space.s16, vertical = Space.s16)) {
         Spacer(Modifier.weight(1f))
@@ -562,25 +533,20 @@ internal fun Modifier.dashedBorder(color: Color): Modifier = drawBehind {
 
 /**
  * A chip question: the Chief's chips and the owner's own, picked by a tap; "Write your own" turns into a field where
- * Done adds a chip. [onPick] gets the chips picked after each tap.
+ * Done adds a chip. [onPick] gets the chip tapped, [onWrite] what was written; [id] is the question's, so another one's
+ * field starts closed and empty.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ChipQuestion(ui: CompanyUi, id: String, chief: List<String>, picked: List<String>, multi: Boolean = false, plus: Boolean = false, label: (String) -> String = { it }, onPick: (List<String>) -> Unit) {
+internal fun ChipQuestion(id: String, chips: List<SetupChip>, plus: Boolean = false, onPick: (String) -> Unit, onWrite: (String) -> Unit) {
     var writing by remember(id) { mutableStateOf(false) }
     var typed by remember(id) { mutableStateOf("") }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-        CompanySetup.chips(chief, picked, ui.own[id].orEmpty()).forEach { t ->
-            CoChip(label(t), on = t in picked, icon = if (plus) Icons.Filled.Add else null) { onPick(CompanySetup.pick(picked, t, multi)) }
-        }
+        chips.forEach { c -> CoChip(c.label, on = c.on, icon = if (plus) Icons.Filled.Add else null) { onPick(c.text) } }
         if (!writing) CoChip(tr("Write your own"), icon = Icons.Outlined.Edit) { writing = true }
     }
     if (writing) AskField(typed, { typed = it.take(120) }, label = tr("Write your own"), button = tr("Add"), focus = true) {
-        val t = typed.replace(Regex("\\s+"), " ").trim()
-        if (t.isNotEmpty()) {
-            ui.own[id] = (ui.own[id].orEmpty() + t).distinct()
-            onPick(if (multi) (picked + t).distinct() else listOf(t))
-        }
+        onWrite(typed)
         typed = ""; writing = false
     }
 }

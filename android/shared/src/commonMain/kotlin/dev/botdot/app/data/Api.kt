@@ -1152,19 +1152,19 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** The board's layout, all of it (#784). */
     suspend fun setLayout(layout: Map<String, List<Int>>): Company = CompanySetup.of(send("PUT", co("/company/layout"),
         buildJsonObject { put("layout", buildJsonObject { layout.forEach { (k, v) -> put(k, JsonArray(v.map { JsonPrimitive(it) })) } }) }))
-    suspend fun patchCompany(fields: JsonObject): Company = CompanySetup.of(send("PATCH", co("/company"), fields))
+    suspend fun patchCompany(fields: JsonObject, project: String? = this.project): Company = CompanySetup.of(send("PATCH", co("/company", project), fields))
     /** The Chief reads the site or names the idea: the company with its About cards. */
-    suspend fun readCompany(): Company = CompanySetup.of(send("POST", co("/company/read")))
+    suspend fun readCompany(project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/read", project)))
     /** Chips for one question (an About card's key, or goal, never, time). */
-    suspend fun suggestForCompany(key: String): Company = CompanySetup.of(send("POST", co("/company/suggest"), buildJsonObject { put("key", key) }))
-    suspend fun companySwot(): Company = CompanySetup.of(send("POST", co("/company/swot")))
-    suspend fun storyIdeas(who: String): StoryIdeas = json.decodeFromString(send("POST", co("/company/stories/suggest"), buildJsonObject { put("who", who) }))
+    suspend fun suggestForCompany(key: String, project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/suggest", project), buildJsonObject { put("key", key) }))
+    suspend fun companySwot(project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/swot", project)))
+    suspend fun storyIdeas(who: String, project: String? = this.project): StoryIdeas = json.decodeFromString(send("POST", co("/company/stories/suggest", project), buildJsonObject { put("who", who) }))
     /** The Team step: the Chief's proposal, "Change the team…", "Add existing bot", Undo, and "Create N bots". */
-    suspend fun proposeTeam(): Company = CompanySetup.of(send("POST", co("/company/proposal")))
-    suspend fun changeTeam(text: String): Company = CompanySetup.of(send("POST", co("/company/proposal/chat"), buildJsonObject { put("text", text) }))
-    suspend fun duplicateIntoTeam(bot: String): Company = CompanySetup.of(send("POST", co("/company/proposal/duplicate"), buildJsonObject { put("bot", bot) }))
-    suspend fun undoTeam(): Company = CompanySetup.of(send("POST", co("/company/proposal/undo")))
-    suspend fun createTeam(review: String? = null): Company = CompanySetup.of(send("POST", co("/company/start"), buildJsonObject { if (review != null) put("review", review) }))
+    suspend fun proposeTeam(project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/proposal", project)))
+    suspend fun changeTeam(text: String, project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/proposal/chat", project), buildJsonObject { put("text", text) }))
+    suspend fun duplicateIntoTeam(bot: String, project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/proposal/duplicate", project), buildJsonObject { put("bot", bot) }))
+    suspend fun undoTeam(project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/proposal/undo", project)))
+    suspend fun createTeam(review: String? = null, project: String? = this.project): Company = CompanySetup.of(send("POST", co("/company/start", project), buildJsonObject { if (review != null) put("review", review) }))
     /** The office floor (#672, #675): a new team, "Make lead", the owner's tasks. */
     suspend fun newCompanyTeam(name: String, bots: List<String>): Company =
         CompanySetup.of(send("POST", co("/company/teams"), buildJsonObject { put("name", name); put("bots", JsonArray(bots.map(::JsonPrimitive))) }))

@@ -64,14 +64,58 @@ const Company = (() => {
   // The project to show when none is chosen: the first not archived.
   const firstShown = (list) => list.find((p) => !p.archived) || list[0] || null;
   const at = (path) => (many() && state.company?.id ? `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(state.company.id)}` : path);
+  // ---------- the changes of a setup on their way ----------
+  // Each save carries a whole list (the answers, the stories, the proposed team), so an older one that arrives last would
+  // overwrite a newer answer: a project's changes go to botdot one after another, in the order they were made, and stay
+  // drawn over whatever botdot says meanwhile. A change is a function (project) => its new fields, so one after a refused
+  // one goes without it; laid twice over a project it changes nothing more. The phones do the same (ProjectSaves.kt).
+  const lines = new Map(); // a project's id: { base: the project as botdot last answered it, waiting: its changes }
+  const saving = () => lines.get(state.company?.id)?.waiting.length || 0;
+  const over = (c) => (lines.get(c?.id)?.waiting || []).reduce((now, s) => ({ ...now, ...s.edit(now) }), c);
+  const hold = (c) => {
+    if (state.projects) state.projects = state.projects.map((p) => (p.id === c.id ? c : p));
+    if (state.company?.id === c.id) state.company = c;
+  };
+  const redrawn = () => { if (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked())) redraw(); }; // not once the owner is elsewhere
+  // Changes the project shown: `edit` at once, and as a PATCH in its turn, or with `send` the call that makes it, given
+  // the project as botdot last answered it. True once it went; a refused one says why and goes off the screen, and the
+  // ones after it go on.
+  function save(edit, send = null) {
+    const { id } = state.company;
+    const url = at('/company');
+    const line = lines.get(id) || { base: state.company, waiting: [], last: Promise.resolve() };
+    lines.set(id, line);
+    const change = { edit };
+    line.waiting.push(change);
+    hold(over(state.company));
+    line.last = change.done = line.last.then(async () => {
+      let answer = null;
+      let why = null;
+      try { answer = await (send ? send(line.base) : api(url, { method: 'PATCH', body: edit(line.base) })); } catch (e) { why = e; }
+      line.waiting.shift();
+      if (lines.get(id) !== line) return !why; // the project was deleted meanwhile
+      if (why) { toast(why.message, true); hold(over(line.base)); load().then(redrawn); } else put(answer);
+      if (!line.waiting.length) lines.delete(id);
+      redrawn();
+      return !why;
+    });
+    return change.done;
+  }
+  // Waits for the changes made until now: what is asked of botdot next builds on them. False: one was refused.
+  const settled = async () => (await Promise.all((lines.get(state.company?.id)?.waiting || []).map((s) => s.done))).every(Boolean);
+
+  let puts = 0; // botdot's answers to changes: a read sent before one may be from before that change
   async function load() {
     if (!shows()) return null;
     try {
+      const was = puts;
+      const read = await api(many() ? '/company/list' : '/company');
+      if (puts !== was) return load();
       if (many()) {
-        state.projects = (await api('/company/list')).projects || [];
+        state.projects = (read.projects || []).map(over);
         listRead = true;
         state.company = adding ? null : state.projects.find((p) => p.id === shownId) || firstShown(state.projects);
-      } else state.company = (await api('/company')).company;
+      } else state.company = over(read.company);
       loaded = true;
     } catch (e) { console.warn(e.message); }
     return state.company;
@@ -79,6 +123,9 @@ const Company = (() => {
   // A project as the server answered a change of it: shown when it is the one shown, else kept in the list (an
   // answer that comes back after the owner went to another project does not take them back).
   function put(c) {
+    puts++;
+    if (lines.has(c?.id)) lines.get(c.id).base = c;
+    c = over(c);
     if (!c?.id || !many()) { state.company = c; return c; }
     state.projects = [...(state.projects || []).filter((p) => p.id !== c.id), c].sort((x, y) => order(x) - order(y));
     if (state.company?.id === c.id) state.company = c;
@@ -462,6 +509,7 @@ const Company = (() => {
   }
   // A project deleted from its settings: the list without it, and the first one left shown.
   function removed(id) {
+    lines.delete(id);
     closeSettings(false);
     state.projects = (state.projects || []).filter((p) => p.id !== id);
     state.company = many() ? firstShown(state.projects) : null;
@@ -757,7 +805,7 @@ const Company = (() => {
       if (feed) return;
       if (d.company) return projectChanged({ id: d.company.id, project: d.company });
     }
-    state.company = d.company;
+    state.company = over(d.company);
     loaded = true;
     drawSide();
     if (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked())) render();
@@ -765,6 +813,7 @@ const Company = (() => {
   // The feed's `project` event: one project as it is now, or null once deleted.
   function projectChanged(d) {
     if (!many() || !d?.id) return;
+    if (d.project) d = { ...d, project: over(d.project) }; else lines.delete(d.id);
     const list = (state.projects || []).filter((p) => p.id !== d.id || d.project);
     if (d.project) { const i = list.findIndex((p) => p.id === d.id); if (i >= 0) list[i] = d.project; else list.push(d.project); }
     state.projects = list;
@@ -802,5 +851,5 @@ const Company = (() => {
     });
   }
 
-  return { init, render, redraw, onHome, menuAt, tidyBoard, chiefWaiting, listed: () => listRead, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
+  return { init, render, redraw, onHome, menuAt, tidyBoard, chiefWaiting, listed: () => listRead, drawSide, drawRail, enter, railOn, projects, onProjectPage, changed, projectChanged, put, save, saving, settled, load, choose, go, steps, ICON, place: () => place, stepBar, sourcesHTML, at, pickHTML, toolsHTML, wirePick, show, startNew, gearHTML, chiefHTML, tidyHTML, openProjectChief, openSettings, closeSettings, removed, deleteProject, PIECES, piecesOf, onBoard, pieceLabel, missing };
 })();

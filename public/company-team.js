@@ -20,7 +20,7 @@
   // What this page holds beside the company: the Chief at work, the open parts and a half-typed line.
   // reach: the gap whose menu is open ("key|kind|need"); vault: the Vault's entries for it, read when it opens.
   // askedAt: when the proposal was asked for, so a long wait can say so.
-  const ui = { asking: false, askedAt: 0, failed: '', sending: false, adding: false, renaming: null, draft: '', creating: false, saving: 0, apps: null, reach: null, vault: null };
+  const ui = { asking: false, askedAt: 0, failed: '', sending: false, adding: false, renaming: null, draft: '', creating: false, apps: null, reach: null, vault: null };
 
   async function loadApps() {
     if (ui.apps) return;
@@ -29,12 +29,10 @@
     Company.redraw();
   }
   const took = (c) => { Company.put(c); Company.redraw(); };
-  async function call(path, body, method = 'POST') {
-    ui.saving++;
-    if (state.company?.conversation) $('[data-create]')?.setAttribute('disabled', '');
-    try { took(await api(Company.at(path), { method, ...(body ? { body } : {}) })); return true; } catch (e) { toast(e.message, true); return false; }
-    finally { ui.saving--; Company.redraw(); }
-  }
+  // An edit of the setup, sent in its turn (Company.save); the first step can't be approved until it is saved.
+  const send = (edit, how) => { if (state.company?.conversation) $('[data-create]')?.setAttribute('disabled', ''); return Company.save(edit, how); };
+  // One call that changes the proposal, in its turn after the edits before it.
+  const call = (path, body) => { const url = Company.at(path); return send(() => ({}), () => api(url, { method: 'POST', ...(body ? { body } : {}) })); };
   // The Chief proposes the team: one call of up to two minutes (lib/company-team.js), so the page shows it at work.
   // A 409 "busy" is the same proposal asked before (the page was reloaded meanwhile): it waits and reads the project
   // again until the proposal is there.
@@ -44,14 +42,19 @@
     if (!ui.askedAt) ui.askedAt = Date.now();
     const id = state.company?.id;
     const long = setTimeout(() => { if (ui.asking && state.company?.id === id) Company.redraw(); }, LONG);
-    try { took(await api(Company.at('/company/proposal'), { method: 'POST' })); ui.askedAt = 0; } catch (e) {
+    const url = Company.at('/company/proposal');
+    await Company.settled(); // the team is proposed from the answers, the last one too
+    try { took(await api(url, { method: 'POST' })); ui.askedAt = 0; } catch (e) {
       if (e.state === 'busy') { await new Promise((r) => setTimeout(r, 4000)); await Company.load(); } else { ui.failed = e.message; ui.askedAt = 0; }
     } finally { clearTimeout(long); }
     ui.asking = false;
     Company.redraw();
   }
-  const save = (proposal) => call('/company', { proposal }, 'PATCH');
-  const edit = (c, key, change) => save(c.proposal.map((p) => (p.key === key ? { ...p, ...change } : p)));
+  // `change` is (proposed bots) => as they are now; `edit` changes one bot's card.
+  const save = (change) => send(({ proposal }) => ({ proposal: change(proposal || []) }));
+  const edit = (key, change) => save((list) => list.map((p) => (p.key === key ? { ...p, ...(typeof change === 'function' ? change(p) : change) } : p)));
+
+  const named = (name) => `<b>${esc(name)}</b><button type="button" class="icon-btn sm" data-rename aria-label="${tr('Rename')}">${I.pen}</button>`;
 
   // ---------- Team ----------
   function team(root, c) {
@@ -84,7 +87,7 @@
         <section class="co-panel"><h2>${tr('Project memory')}</h2><div class="co-facts">${I.check}${trn(c.facts || 0, '{n} fact', '{n} facts')}</div></section>
       </aside>
     </div>
-    <div class="co-foot"><button type="button" class="btn ghost" data-back>${I.back}${tr('Back')}</button><button type="button" class="co-go" data-create ${n && (!c.conversation || (!ui.saving && !ui.sending)) ? '' : 'disabled'}>${c.conversation ? tr('Approve first step') : trn(n, 'Create {n} bot', 'Create {n} bots')}</button></div>`;
+    <div class="co-foot"><button type="button" class="btn ghost" data-back>${I.back}${tr('Back')}</button><button type="button" class="co-go" data-create ${n && (!c.conversation || (!Company.saving() && !ui.sending)) ? '' : 'disabled'}>${c.conversation ? tr('Approve first step') : trn(n, 'Create {n} bot', 'Create {n} bots')}</button></div>`;
     wire(root, c);
   }
 
@@ -127,7 +130,7 @@
     const chips = (list, icon) => (list.length ? list.map((x) => `<span class="co-tag-chip">${icon}${esc(x)}</span>`).join('') : `<span class="co-none">${tr('None')}</span>`);
     const name = ui.renaming === p.key
       ? `<form class="co-rename" data-rename-form><input name="name" value="${esc(p.name)}" maxlength="60" aria-label="${tr('Name')}" /></form>`
-      : `<b>${esc(p.name)}</b><button type="button" class="icon-btn sm" data-rename aria-label="${tr('Rename')}">${I.pen}</button>`;
+      : named(p.name);
     return `<article class="co-card" data-key="${esc(p.key)}">
       <div class="co-card-head">${botFigure(p.color, 'idle')}<div class="co-card-title"><div class="co-card-name">${name}</div>${p.description ? `<div class="co-card-job">${esc(p.description)}</div>` : ''}</div><button type="button" class="icon-btn" data-remove aria-label="${tr('Remove')}">${I.trash}</button></div>
       <div class="co-rows">
@@ -166,10 +169,12 @@
       hint: () => '',
       more: { label: tr('New bot'), run: askChief },
       done: async (picked) => {
-        const now = state.company?.id === c.id ? state.company : c;
+        if (state.company?.id !== c.id) return; // another project is shown meanwhile
         const add = picked.map((id) => state.bots.find((b) => b.id === id)).filter(Boolean)
           .map((b) => ({ existing: true, bot: b.id, name: b.name, description: b.description || '', team }));
-        await save([...now.proposal, ...add]);
+        // Drawn once botdot answers: it gives each its key.
+        const url = Company.at('/company');
+        await send(() => ({}), ({ proposal: list }) => api(url, { method: 'PATCH', body: { proposal: [...list, ...add.filter((b) => !list.some((p) => p.bot === b.bot))] } }));
       },
     });
   }
@@ -194,7 +199,7 @@
       if (!text || ui.sending) return;
       ui.sending = true;
       Company.redraw();
-      try { const next = await api(Company.at('/company/proposal/chat'), { method: 'POST', body: { text } }); ui.draft = ''; Company.put(next); } catch (err) { toast(err.message, true); }
+      if (await call('/company/proposal/chat', { text })) ui.draft = '';
       ui.sending = false;
       Company.redraw();
       $('#co-change input')?.focus();
@@ -205,28 +210,30 @@
     $$('[data-undo]', root).forEach((b) => (b.onclick = () => call('/company/proposal/undo')));
     $$('[data-starter]', root).forEach((b) => (b.onchange = () => {
       const { starter: kind, starterKey: key } = b.dataset;
-      call('/company', { starter: { ...c.starter, [kind]: c.starter[kind].map((x) => (x.key === key ? { ...x, on: b.checked } : x)) } }, 'PATCH');
+      const on = b.checked;
+      send(({ starter }) => (starter ? { starter: { ...starter, [kind]: starter[kind].map((x) => (x.key === key ? { ...x, on } : x)) } } : {}));
     }));
-    $$('[data-unnever]', root).forEach((b) => (b.onclick = () => call('/company', { never: c.never.filter((_, i) => i !== Number(b.dataset.unnever)) }, 'PATCH')));
+    $$('[data-unnever]', root).forEach((b) => (b.onclick = () => { const line = c.never[Number(b.dataset.unnever)]; send(({ never }) => ({ never: never.filter((t) => t !== line) })); Company.redraw(); }));
     $('[data-back]', root).onclick = () => Company.go(c.conversation ? 'conversation' : 'about');
     $('[data-create]', root).onclick = () => create(c.creationReview);
     $$('.co-card', root).forEach((el) => {
       const key = el.dataset.key;
       const p = c.proposal.find((x) => x.key === key);
-      $('[data-remove]', el).onclick = () => save(c.proposal.filter((x) => x.key !== key));
-      const rename = $('[data-rename]', el);
-      if (rename) rename.onclick = () => { ui.renaming = key; Company.redraw(); $(`.co-card[data-key="${CSS.escape(key)}"] input`)?.select(); };
+      $('[data-remove]', el).onclick = () => { save((list) => list.filter((x) => x.key !== key)); Company.redraw(); };
+      const wireRename = () => { const rename = $('[data-rename]', el); if (rename) rename.onclick = () => { ui.renaming = key; Company.redraw(); $(`.co-card[data-key="${CSS.escape(key)}"] input`)?.select(); }; };
+      wireRename();
       const rf = $('[data-rename-form]', el);
       if (rf) {
-        const done = (keep) => { ui.renaming = null; const v = rf.name.value.trim(); if (keep && v && v !== p.name) edit(c, key, { name: v }); else Company.redraw(); };
-        rf.onsubmit = (e) => { e.preventDefault(); done(true); };
-        rf.name.onkeydown = (e) => { if (e.key === 'Escape') done(false); };
-        rf.name.onblur = () => { if (ui.renaming === key) done(true); };
+        const done = (keep) => { ui.renaming = null; const v = rf.name.value.trim(); const name = keep && v ? v : p.name; if (name !== p.name) edit(key, { name }); return name; };
+        rf.onsubmit = (e) => { e.preventDefault(); done(true); Company.redraw(); };
+        rf.name.onkeydown = (e) => { if (e.key === 'Escape') { done(false); Company.redraw(); } };
+        // Only the name is drawn: a press on a button takes the focus, and its click is lost once the button is drawn again.
+        rf.name.onblur = () => { if (ui.renaming === key) { rf.outerHTML = named(done(true)); wireRename(); } };
       }
       const routine = $('[data-routine]', el);
-      if (routine) routine.onchange = () => edit(c, key, { routinesOn: routine.checked });
+      if (routine) routine.onchange = () => { const routinesOn = routine.checked; edit(key, { routinesOn }); };
       const asks = $('[data-asks]', el);
-      if (asks) asks.onchange = () => edit(c, key, { asksFirst: asks.value });
+      if (asks) asks.onchange = () => { const asksFirst = asks.value; edit(key, { asksFirst }); };
       $$('[data-connect-app]', el).forEach((b) => (b.onclick = () => connectApp(b.dataset.connectApp, () => { ui.apps.add(b.dataset.connectApp); Company.redraw(); })));
       // A gap (#808): its menu lists the Vault's entries of its kind, and New adds one in the Vault's own editor.
       $$('[data-reach]', el).forEach((b) => (b.onclick = async (e) => {
@@ -237,7 +244,7 @@
         if (ui.reach) { try { ui.vault = await api('/vault'); } catch (err) { toast(err.message, true); ui.reach = null; } }
         Company.redraw();
         if (ui.reach) document.addEventListener('click', () => { if (ui.reach) { ui.reach = null; Company.redraw(); } }, { once: true });
-        const pick = (id) => { ui.reach = null; const held = state.company?.id === c.id ? state.company : c; const now = held.proposal?.find((x) => x.key === key) || p; edit(held, key, { [kind]: now[kind].map((n) => (n.need === need ? { need, id } : n)) }); };
+        const pick = (id) => { ui.reach = null; if (state.company?.id === c.id) edit(key, (now) => ({ [kind]: now[kind].map((n) => (n.need === need ? { need, id } : n)) })); Company.redraw(); };
         $$('[data-reach-pick]').forEach((x) => (x.onclick = () => pick(x.dataset.reachPick)));
         const fresh = $('[data-reach-new]');
         if (fresh) fresh.onclick = () => { ui.reach = null; Company.redraw(); (kind === 'ssh' ? openSshKeyEditor : openLoginEditor)(...(kind === 'ssh' ? [{ onSaved: (k) => pick(k.id) }] : [null, { onSaved: (l) => pick(l.id) }])); };
@@ -247,11 +254,16 @@
 
   // ---------- Start ----------
   async function create(shownReview) {
-    if (ui.creating || (state.company?.conversation && (ui.saving || ui.sending))) return;
+    if (ui.creating || (state.company?.conversation && (Company.saving() || ui.sending))) return;
     ui.creating = true;
     const review = state.company?.conversation ? shownReview : null;
+    const url = Company.at('/company/start');
+    const { id } = state.company;
+    const refused = () => { ui.creating = false; if (state.company?.id === id) Company.go('team'); }; // another project opened meanwhile keeps its step
     Company.go('start');
-    try { const next = await api(Company.at('/company/start'), { method: 'POST', ...(review ? { body: { review } } : {}) }); Company.put(next); if (next.conversation && next.phase === 'running') { Company.go(null); Dock.openDefault(); } } catch (e) { toast(e.message, true); ui.creating = false; return Company.go('team'); }
+    // Made as the cards show: once their edits are saved, and not when one was refused (said).
+    if (!(await Company.settled())) return refused();
+    try { const next = await api(url, { method: 'POST', ...(review ? { body: { review } } : {}) }); Company.put(next); if (next.conversation && next.phase === 'running') { Company.go(null); Dock.openDefault(); } } catch (e) { toast(e.message, true); return refused(); }
     ui.creating = false;
     Company.redraw();
   }

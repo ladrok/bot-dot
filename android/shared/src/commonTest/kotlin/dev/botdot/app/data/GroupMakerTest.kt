@@ -37,6 +37,12 @@ class GroupMakerTest {
         assertEquals(bots, GroupMaker.matching(bots, "  "), "a blank search shows them all")
     }
 
+    @Test fun aTapTicksAndUnticksInOrderAndNothingPastTheMost() {
+        assertEquals(listOf("a", "b"), GroupMaker.toggled(listOf("a"), "b", 2))
+        assertEquals(listOf("a", "b"), GroupMaker.toggled(listOf("a", "b"), "c", 2), "full")
+        assertEquals(listOf("b"), GroupMaker.toggled(listOf("a", "b"), "a", 2))
+    }
+
     @Test fun aGroupIsMadeOfThisBotAndThePickedOrBotdotSaysWhyNot() = runTest {
         var refuse = false
         val server = FakeServer { t ->

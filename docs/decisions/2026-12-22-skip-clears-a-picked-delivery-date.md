@@ -1,0 +1,1 @@
+2026-12-22: Skip on the setup's delivery date clears a date picked before, on the phones as on the web page, because Skip on every other question saves an empty answer too, and Next is there to keep it. Rejected: Skip keeping the date on all of them (Skip and Next would then do the same). (#2579)

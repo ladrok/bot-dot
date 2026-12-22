@@ -130,7 +130,7 @@ fun BotPicker(title: String, bots: List<Bot>, max: Int, action: String, hint: (I
                     GroupMaker.matching(bots, query).forEach { b ->
                         val on = b.id in picked
                         val can = on || picked.size < max // full: nothing more can be ticked
-                        Row(Modifier.fillMaxWidth().clickable(enabled = can, role = Role.Checkbox) { picked = if (on) picked - b.id else picked + b.id }.padding(vertical = Space.s4),
+                        Row(Modifier.fillMaxWidth().clickable(enabled = can, role = Role.Checkbox) { picked = GroupMaker.toggled(picked, b.id, max) }.padding(vertical = Space.s4),
                             verticalAlignment = Alignment.CenterVertically) {
                             BotFigure(b.color, "idle", 32, b.outfit)
                             Spacer(Modifier.size(10.dp))

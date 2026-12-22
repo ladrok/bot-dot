@@ -302,7 +302,7 @@ function askChiefToFix(bot, r) {
   requestAnimationFrame(() => {
     const box = $('#view-chief form.composer textarea');
     if (!box) return;
-    box.value = box.value.trim() ? `${box.value.trimEnd()}\n\n${text}` : text; // a draft already there stays
+    box.value = box.value.trim() ? `${box.value.trimEnd()}\n\n${text}` : text; // what the owner already typed stays
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.focus();
   });

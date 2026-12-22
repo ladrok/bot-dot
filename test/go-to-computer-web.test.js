@@ -155,6 +155,6 @@ test('web: a refused answer says why and leaves the card waiting; one answered e
 
 test("web: the bot's chat draws the card under the reply, and redraws when its state changes", () => {
   const chat = read('bot-chat.js');
-  assert.match(chat, /\$\{shown\}\n\s+\$\{failed \? '' : globalThis\.goToCardHTML\?\.\(r\) \|\| ''\}/);
+  assert.match(chat, /\$\{shown\}\n\s+\$\{acts \? failActionsHTML\(r\) : ''\}\n\s+\$\{failed \? '' : globalThis\.goToCardHTML\?\.\(r\) \|\| ''\}/);
   assert.match(chat, /r\.goTo \? `:go-\$\{r\.goTo\.state\}` : ''/);
 });

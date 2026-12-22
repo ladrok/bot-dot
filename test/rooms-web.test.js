@@ -515,6 +515,34 @@ test('web: a read that does not reach the front door brings the count back; a me
   assert.equal(r.unread, 1, 'not read after all');
 });
 
+test('web: a rooms list asked for before a read and answered after it does not bring the count back (#2540)', async () => {
+  const NEWS = { ...ROOM, unread: 2, firstUnread: 'm2', last: msg('m3') };
+  const READ = { ...NEWS, unread: 0, firstUnread: null };
+  // A front door that keeps what was read. The second list is as it was when asked for, and on its way until let go.
+  let now = NEWS;
+  let lists = 0;
+  let letGo;
+  const late = new Promise((r) => { letGo = r; });
+  const p = page({ answer: async (url) => {
+    if (url.endsWith('/read')) { now = READ; return [200, { room: READ }]; }
+    const list = [200, { rooms: [{ ...now }], invites: [] }]; // a copy, as JSON is: the page changes its own
+    if (++lists === 2) await late;
+    return list;
+  } });
+  p.ctx.setRoomsOn(true, 'me', false, true);
+  await p.flush();
+  const asked = p.ctx.loadRooms();
+  p.ctx.markRoomRead(p.ctx.roomById(ROOM.id));
+  await p.flush();
+  assert.equal(now, READ, 'the front door took the read');
+  assert.equal(p.ctx.rooms.reading.size, 0, 'and its answer is here');
+  letGo();
+  await asked;
+  assert.equal(p.ctx.roomById(ROOM.id).unread, 0);
+  assert.equal(p.ctx.roomsBadge(), '');
+  assert.equal(lists, 3, 'the old list is asked for again, once');
+});
+
 test("web: the room's maker takes a person out (ADR 365): Remove beside the others, once asked; nobody else sees it", async () => {
   const p = page({ answer: (url) => (url.endsWith('/members/remove') ? [200, { room: { ...ROOM, members: [{ account: 'me' }] } }] : [200, { rooms: [ROOM, { ...ROOM, id: 'c'.repeat(32), by: 'ann' }], invites: [] }]) });
   p.ctx.setRoomsOn(true, 'me', false, false, true);

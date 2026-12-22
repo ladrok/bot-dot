@@ -13,8 +13,9 @@
 // so far, { items, more, loaded }. links: the front door makes invite links (ADR 068). joining: the token of an invite
 // link opened, until it is answered. unread: the front door keeps what was read (#2292): each room carries its
 // `unread` and `firstUnread`. line: the "New" line of the room open, { room, first }, kept while it stays open.
-// reading: the rooms whose read is on its way to the front door. members: its maker takes a person out (ADR 365).
-const rooms = { on: false, me: '', links: false, unread: false, members: false, list: [], invites: [], known: false, chats: new Map(), stream: null, joining: null, line: null, reading: new Set() };
+// reading: the rooms whose read is on its way to the front door. readsTaken: how many reads the front door took, so a
+// list asked for before one is told from one after. members: its maker takes a person out (ADR 365).
+const rooms = { on: false, me: '', links: false, unread: false, members: false, list: [], invites: [], known: false, chats: new Map(), stream: null, joining: null, line: null, reading: new Set(), readsTaken: 0 };
 
 const ROOM_GREY = '#888780';
 const roomById = (id) => rooms.list.find((r) => r.id === id) || null;
@@ -64,11 +65,13 @@ function setRoomsOn(on, account = '', links = false, unread = false, members = f
   drawRooms();
 }
 
-// Every room and every invite. One that could not be read leaves what the page has.
+// Every room and every invite. One that could not be read leaves what the page has. A list on its way while a room was
+// read may still count what was read, and would bring the count back (#2540): it is asked for again instead.
 async function loadRooms() {
   if (!rooms.on) return;
   try {
-    const got = await door('/rooms');
+    let got, before;
+    do { before = rooms.readsTaken; got = await door('/rooms'); } while (rooms.readsTaken !== before);
     rooms.list = (Array.isArray(got?.rooms) ? got.rooms : []).filter((r) => r && typeof r.id === 'string');
     rooms.invites = (Array.isArray(got?.invites) ? got.invites : []).filter((i) => i?.room && typeof i.room.id === 'string');
     rooms.known = true;
@@ -145,7 +148,7 @@ function markRoomRead(r) {
   Object.assign(r, { unread: 0, firstUnread: null });
   rooms.reading.add(r.id);
   door(`/rooms/${encodeURIComponent(r.id)}/read`, { method: 'POST', body: { message: r.last.id } })
-    .then((got) => { if (got?.room?.id === r.id) takeRoom(got.room); rooms.reading.delete(r.id); drawRooms(); }, () => {
+    .then((got) => { rooms.readsTaken++; if (got?.room?.id === r.id) takeRoom(got.room); rooms.reading.delete(r.id); drawRooms(); }, () => {
       // Not reached: its count comes back a little later, and the room is read again if it is still open.
       setTimeout(() => { rooms.reading.delete(r.id); const now = roomById(r.id); if (now && !now.unread) Object.assign(now, was); drawRooms(); }, 5000);
     });

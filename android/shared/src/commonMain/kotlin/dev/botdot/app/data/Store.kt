@@ -41,6 +41,7 @@ class Store(
     // read again once in [quietMs], or at once when the app comes to front, not after every burst of events (#1115).
     private val front: StateFlow<Boolean> = MutableStateFlow(true),
     private val quietMs: Long = QUIET_MS,
+    private val now: () -> Long = ::elapsedRealtimeMs,
 ) {
 
     /** One thing botdot has, as the app last heard it (null: not loaded yet). */
@@ -55,6 +56,7 @@ class Store(
         // The botdot its value comes from, or its read started on: the botdot the app starts on does not clear it again.
         @kotlin.concurrent.Volatile private var from: String? = null
         private var loadedAt = 0L
+        private var askedAt = 0L // when the newest read was sent
         private val lock = Mutex()
         private val kicks = Channel<Boolean>(Channel.CONFLATED) // true: soon (after a burst), false: now
 
@@ -93,11 +95,15 @@ class Store(
                 lock.withLock {
                     synchronized(this) { if (queued === mine) queued = null } // started: who asks from now on gets the next read
                     from = a.baseUrl // first: the botdot's clear from here on sees this read and leaves it
-                    stale = false
-                    val at = synchronized(this) { changes }
+                    val at = synchronized(this) { stale = false; markAsked() }
                     runCatching { fetch(a) }
                         .onSuccess { if (api.value === a && !keepUnlessChanged(at, it)) changed() }
-                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; stale = true; _error.value = it.message }
+                        .onFailure {
+                            stale = true
+                            // Its screen closed: the kick loop may have left a change to this read, so it reads instead.
+                            if (it is kotlinx.coroutines.CancellationException) { readSoon(); throw it }
+                            _error.value = it.message
+                        }
                 }
             } finally {
                 synchronized(this) { if (queued === mine) queued = null } // cancelled before it started: the next caller leads
@@ -107,15 +113,28 @@ class Store(
 
         /** It changed on botdot: refresh soon if someone looks, otherwise when someone does. */
         fun changed() {
-            stale = true
-            if (watched) kicks.trySend(true)
+            synchronized(this) { said++; stale = true }
+            readSoon()
         }
 
-        /** Only if it wasn't just loaded (the feed's hello right after a screen's first load). */
-        fun changedIfOld() { if (elapsedRealtimeMs() - loadedAt > 1_500) changed() }
+        private fun readSoon() { if (watched) kicks.trySend(true) }
+
+        /**
+         * Only if it wasn't just loaded (the feed's hello right after a screen's first load). A read sent just now that
+         * has not landed yet is as good: it is read again only if that one fails.
+         */
+        fun changedIfOld() {
+            synchronized(this) {
+                val t = now()
+                if (t - loadedAt <= FRESH_MS) return
+                if (t - askedAt > FRESH_MS) said++ // else not said: the read on its way clears [stale] when it lands
+                stale = true
+            }
+            readSoon()
+        }
 
         /** What an event said, without asking botdot. */
-        fun set(v: T) { _value.value = v; stale = false; loadedAt = elapsedRealtimeMs() }
+        fun set(v: T) { _value.value = v; stale = false; loadedAt = now() }
 
         /** What botdot said (an event's tile, a bot's unread count): not a [change], so a read on its way still lands. */
         fun update(f: (T) -> T) { _value.value?.let { _value.value = f(it) } }
@@ -123,6 +142,12 @@ class Store(
         // How many changes were drawn before botdot had them (#2504): a read sent before one, such as a tile switched or resized,
         // is answered with botdot as it was then, and would draw the change back until the next read.
         private var changes = 0
+
+        // How many times botdot said it changed: a read sent before the last of them may be from before it (#2545).
+        private var said = 0
+
+        /** A read is sent now: what was changed and said before it, which its answer covers. */
+        private fun markAsked(): Asked = synchronized(this) { askedAt = now(); Asked(changes, said) }
 
         /** A change the owner made, drawn at once before botdot has it (a switch, a size): a read already on its way is dropped when it lands. */
         fun change(f: (T) -> T) { synchronized(this) { _value.value?.let { _value.value = f(it); changes++ } } }
@@ -133,15 +158,21 @@ class Store(
          */
         @Throws(Exception::class)
         suspend fun load(get: suspend () -> T) {
-            val at = synchronized(this) { changes }
+            val at = markAsked()
             if (!keepUnlessChanged(at, get())) changed()
         }
 
-        /** [v], read after [at] changes: kept only if none was made since. */
-        private fun keepUnlessChanged(at: Int, v: T): Boolean = synchronized(this) {
-            if (changes != at) return@synchronized false
-            _value.value = v; _error.value = null; stale = false; loadedAt = elapsedRealtimeMs()
-            true
+        /**
+         * [v], from a read sent [at]: kept only if the owner made no [change] since. If botdot said since that it
+         * [changed], [v] is shown but still out of date, and read again soon.
+         */
+        private fun keepUnlessChanged(at: Asked, v: T): Boolean {
+            synchronized(this) {
+                if (changes != at.changes) return false
+                _value.value = v; _error.value = null; stale = said != at.said; loadedAt = now()
+            }
+            if (stale) readSoon()
+            return true
         }
 
         /** Another botdot: forget what this one had. Not when what it has, or is reading, is from [baseUrl] already. */
@@ -150,6 +181,9 @@ class Store(
             from = null; _value.value = null; _error.value = null; stale = true; if (watched) kicks.trySend(false)
         }
     }
+
+    /** Where a [Part] stood when a read was sent: how many changes the owner had made, and botdot had said. */
+    private class Asked(val changes: Int, val said: Int)
 
     val bots = Part { it.bots() }
     /** The newest page of the chats opened lately, for chats that open at once (#2067); gone with the account. */
@@ -416,6 +450,7 @@ class Store(
     companion object {
         private const val BURST_MS = 250L
         private const val QUIET_MS = 30_000L
+        private const val FRESH_MS = 1_500L
     }
 }
 

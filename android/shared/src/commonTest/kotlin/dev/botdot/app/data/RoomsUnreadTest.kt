@@ -1,7 +1,10 @@
 package dev.botdot.app.data
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -17,19 +20,29 @@ import kotlin.test.assertTrue
  * the "New" line where the room's firstUnread was when it opened, and the room read while it is on screen in front.
  */
 class RoomsUnreadTest {
-    private fun room(id: String, unread: Int, first: String?) =
-        """{"id":"$id","name":"Room $id","by":"ann","members":[{"account":"ann"}],"last":{"id":"m3","account":"bob","text":"Hi"},"unread":$unread,"firstUnread":${first?.let { "\"$it\"" } ?: "null"}}"""
+    private fun room(id: String, unread: Int, first: String?, name: String = "Room $id") =
+        """{"id":"$id","name":"$name","by":"ann","members":[{"account":"ann"}],"last":{"id":"m3","account":"bob","text":"Hi"},"unread":$unread,"firstUnread":${first?.let { "\"$it\"" } ?: "null"}}"""
 
-    /** A front door that keeps what was read, as the real one: once r1 is read, it says so. */
-    private fun server(unreadOn: Boolean = true): FakeServer {
+    /**
+     * A front door that keeps what was read, as the real one: once r1 is read, it says so. [quiet]: its events stay
+     * open and say nothing, so no reconnect asks for the list. [beforeSecondList]: the second
+     * list asked for is on its way, as it was when asked, until this returns.
+     */
+    private fun server(unreadOn: Boolean = true, quiet: Boolean = false, beforeSecondList: suspend () -> Unit = {}): FakeServer {
         var read = false
+        var lists = 0
         return FakeServer { t ->
             if (t.method == "POST" && t.path == "/front-door/rooms/r1/read") read = true
             when (t.method to t.path) {
                 "GET" to "/front-door/session" -> 200 to """{"rooms":true,"roomUnread":$unreadOn,"account":"ann"}"""
-                "GET" to "/front-door/rooms" -> 200 to """{"rooms":[${if (read) room("r1", 0, null) else room("r1", 2, "m2")},${room("r2", 0, null)}],"invites":[]}"""
+                "GET" to "/front-door/rooms" -> {
+                    val now = """{"rooms":[${if (read) room("r1", 0, null) else room("r1", 2, "m2")},${room("r2", 0, null)}],"invites":[]}"""
+                    if (++lists == 2) beforeSecondList()
+                    200 to now
+                }
+                "GET" to "/front-door/rooms/events" -> if (quiet) awaitCancellation() else 404 to """{"error":"No such thing"}"""
                 "GET" to "/front-door/rooms/r1/messages" -> 200 to """{"messages":[{"id":"m1","account":"ann","text":"Hey"},{"id":"m2","account":"bob","text":"Yo"},{"id":"m3","account":"bob","text":"Hi"}],"more":false}"""
-                "POST" to "/front-door/rooms/r1/read" -> 200 to """{"room":${room("r1", 0, null)}}"""
+                "POST" to "/front-door/rooms/r1/read" -> 200 to """{"room":${room("r1", 0, null, name = "Read r1")}}"""
                 else -> 404 to """{"error":"No such thing"}"""
             }
         }
@@ -70,6 +83,22 @@ class RoomsUnreadTest {
         assertEquals("m2", chat.state.value.newFirst, "the line stays above the first unread while the room is open")
         chat.stop()
         assertNull(hub.open.value)
+    }
+
+    @Test fun aListAskedBeforeTheReadAndAnsweredAfterItBringsNoCountBack() = runTest {
+        val underWay = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val s = server(quiet = true) { underWay.complete(Unit); late.await() }
+        val hub = hub(s)
+        until { hub.list.value != null }
+        val asked = backgroundScope.launch { hub.refresh() }
+        until { underWay.isCompleted }
+        hub.opened("r1")
+        until { hub.list.value?.rooms?.first()?.name == "Read r1" } // the read's own answer
+        hub.closed("r1") // so a count that came back would stay
+        late.complete(Unit)
+        until { asked.isCompleted }
+        assertEquals(0, hub.list.value?.rooms?.first()?.unread)
     }
 
     @Test fun aLineFurtherBackThanThePageAsksForMore() = runTest {

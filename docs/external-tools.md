@@ -28,6 +28,7 @@ Status: **ok** = newest stable, **behind** = a newer stable exists, **held** = b
 | FastAPI | 0.144.0 | 0.162.0 | **Held**: 0.145 refuses cua's `websocket_max_size` and the server dies at start (#601). |
 | Node 24 (server image) | 24.22.2 by digest | 24.22.2; LTS is 26.13.0 | Node 24 is maintenance LTS now; plan the move to 26 (image, CI and `CHECK_NODE` together). |
 | Claude Code | 2.1.331 | 2.1.331 | Each bump needs real `claude -p` runs with the bot flags (sleep/Monitor behaviour changed at 2.1.310). |
+| Vibe | 3.2.2 | 3.2.7 | Names every package it runs on by exact version. **Held** with it: filelock 4.2.1 (fixed in 4.3.0) and opentelemetry-api 1.45.1 (fixed in 1.45.2), whose open alerts reach nothing here ([decision](decisions/2026-12-22-vibe-keeps-filelock-and-opentelemetry-as-it-pins-them.md)). |
 
 ## Server image (`Dockerfile`)
 
@@ -135,11 +136,11 @@ Versions from `desktop/src-tauri/Cargo.lock`; `Cargo.toml` holds semver ranges.
 
 | Tool | Locked | Newest | Status |
 | --- | --- | --- | --- |
-| tauri | 2.12.5 | 2.12.5 | ok |
-| tauri-build | 2.7.4 | 2.7.4 | ok |
+| tauri | 2.13.1 | 2.13.1 | ok |
+| tauri-build | 2.8.1 | 2.8.1 | ok |
 | tauri-plugin-updater | 2.14.1 | 2.14.1 | ok |
 | tauri-plugin-deep-link | 2.6.3 | 2.6.3 | ok |
-| tauri-plugin-dialog | 2.8.4 | 2.8.4 | ok |
+| tauri-plugin-dialog | 2.9.0 | 2.9.0 | ok |
 | tauri-plugin-opener | 2.7.2 | 2.7.2 | ok |
 | tauri-plugin-autostart | 2.7.0 | 2.7.0 | ok |
 | tauri-plugin-single-instance | 2.5.5 | 2.5.5 | ok |
@@ -152,7 +153,7 @@ Versions from `desktop/src-tauri/Cargo.lock`; `Cargo.toml` holds semver ranges.
 | base64 | 0.22.1 (`"0.22"`) | 0.23.1 | behind (minor, breaking) |
 | getrandom | 0.3.4 (`"0.3"`) | 0.4.3 | behind (minor, breaking) |
 | sys-locale | 0.3.2 | 0.3.2 | ok |
-| Tauri CLI | `@tauri-apps/cli@2.12.4` (`.github/workflows/desktop.yml:30`, `desktop-release.yml:103`) | 2.12.4 | ok |
+| Tauri CLI | `@tauri-apps/cli@2.12.4` (`.github/workflows/desktop.yml:30`, `desktop-release.yml:103`) | 2.13.1 | behind (minor; builds the app on Tauri 2.13) |
 | Lima (local Mac server) | 2.2.1 (`desktop/lima.sh:6`) | 2.2.1 | ok |
 | Rust toolchain | 1.99.1 (`desktop/src-tauri/rust-toolchain.toml`, CI and local builds) | 1.99.1 | ok |
 

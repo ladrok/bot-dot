@@ -168,22 +168,24 @@ B.onWaitingOnCards((bot) => [
 // The owner's OK for a write in a connected app: the run waits for it, and a late yes starts the bot again (ADR 010).
 // The Chief is a caller too, in the turns the owner started, and a late yes on its card starts its turn (ADR 047).
 const irreversibleStepsLib = require('./lib/irreversible-steps');
+// Whether a run waits for the owner now, at any of the four that make it wait (lib/waiting-runs.js): its `waitingFor: "ok"`.
+const waitsForOwner = (runId) => [connectorApprovals, irreversibleSteps, roomRuns, loginRequests].some((x) => x.waitsFor(runId));
 const connectorApprovals = require('./lib/connector-approvals').create(B.DATA_DIR, {
   onAbandoned: (ask) => require('./lib/routes/company').refuseDispatchRuns(ask),
-  asks, active: B.acceptsTools, bot: B.bots.get, effectScope: B.effectScope, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, bot: B.bots.get, effectScope: B.effectScope, whatCarriesOn: (ask) => B.whatCarriesOn(ask), carryOn: (found, answers) => B.carryOn(found, answers), appName: B.appName, groupOfRun: B.groupOfRun, waitsElsewhere: waitsForOwner,
   customMay: (botId, slug) => (botId ? B.customServers.mayUse(botId, slug) : !!B.customServers.find(slug)),
   chiefApps: () => B.connectors.knownApps(), chiefFits: (ask) => chief.lateYesFits(ask.chatId, ask.at), chiefCarryOn: (ask, grant) => chief.doAgain(ask, grant), chiefName: () => chief.named().name,
 });
 // A shared room beyond a talk-only turn (ADR 067): the run its owner's mention starts, each of its tools on a card,
 // and what goes to a room on a card, collected by the front door from the outbox.
-const roomRuns = require('./lib/room-runs').create(B.DATA_DIR, { asks, bot: B.bots.get, mayPost: (bot) => B.bots.roomSettings(bot.id)?.allowRooms === true, runMeta: B.runMeta, going: (id) => !!B.runMeta(id) || !!B.waitingRun(id) });
+const roomRuns = require('./lib/room-runs').create(B.DATA_DIR, { asks, bot: B.bots.get, mayPost: (bot) => B.bots.roomSettings(bot.id)?.allowRooms === true, runMeta: B.runMeta, going: (id) => !!B.runMeta(id) || !!B.waitingRun(id), waitsElsewhere: waitsForOwner });
 B.onRoomsOf((botId) => roomRuns.roomsOf(botId));
 B.onBeforeRoomTool(roomRuns.beforeTool);
 // An irreversible step on a bot's computer waits for the owner's OK on a card; a no is final for its run and the run
 // that carries it on, and a step on a connected app's site goes through that app's card instead (ADR 107).
 const irreversibleSteps = irreversibleStepsLib.create(B.DATA_DIR, {
   onAbandoned: (ask) => require('./lib/routes/company').refuseDispatchRuns(ask),
-  asks, active: B.acceptsTools, groupOfRun: B.groupOfRun,
+  asks, active: B.acceptsTools, groupOfRun: B.groupOfRun, waitsElsewhere: waitsForOwner,
   connectedApp: (botId, site) => { const app = irreversibleStepsLib.appOfSite(B.bots.get(botId)?.connectors, site); return app ? B.appName(app) || app : null; },
 });
 // Attention (ADR 175): the cards that wait in Needs you and when the owner last wrote, for what the Chief notices between its looks.
@@ -234,7 +236,7 @@ chief.connectorsWith({
 if (B.connectors.configured()) B.connectors.connections().catch((e) => console.error(`[connectors] ${e.message}`));
 // What the route modules share (lib/routes/shared.js): how an ask, a job and a run are shown, and what follows the
 // owner's answer. Made before anything describes an ask (asks above).
-const shared = require('./lib/routes/shared').create({ asks, connectorApprovals, irreversibleSteps, audit, roomRuns });
+const shared = require('./lib/routes/shared').create({ asks, connectorApprovals, waitsForOwner, audit });
 const { askBrief, changeOf, noOfWaiting, thenOfWaiting, groupOfCard, askedOf, withLine, chiefTurn } = shared;
 // A connected app a bot or the Chief needs that has no working connection: one Connect card, and connecting it
 // carries the work on (ADR 168). Its card names the app as people know it, before Composio was asked.
@@ -545,7 +547,7 @@ loginRequests.onChange(watchSoon);
 // A login added after the run that asked for it gave up waiting: that run's work carries on (ADR 189).
 loginRequests.onLater((r) => { try { B.carryOnAfterLogin(r); } catch (e) { console.error(`[login] ${e.message}`); } });
 // A bot's run that waits for the owner's login or card says so on the feed, as one that waits for an OK (#1095).
-loginRequests.onRunWaits((r, on) => feed.emitRun('run_waits', B.groupOfRun(r.runId), { chat: `bot:${r.botId}`, botId: r.botId, runId: r.runId, ...(on ? { waitingFor: 'ok' } : {}) }));
+loginRequests.onRunWaits(require('./lib/waiting-runs').onFeed({ groupOfRun: B.groupOfRun, elsewhere: waitsForOwner }));
 watchForFeed(); // the starting point, so the first change is noticed
 setInterval(watchForFeed, 30_000).unref();
 // Claude's sign-in, wherever the server learns it: the feed's `claude` event when it changed, whether or not an

@@ -27,6 +27,8 @@ final class AnswerChartTests: XCTestCase {
         ("negative", #"{"type":"chart","series":[{"points":[-10,10]}],"source":"Log"}"#),
         ("bar", #"{"type":"chart","style":"bar","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,-1]}],"source":"CRM"}"#),
         ("stacked", #"{"type":"chart","style":"stacked","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,1]}],"source":"CRM"}"#),
+        ("stacked-below", #"{"type":"chart","style":"stacked","title":"Cash","unit":"k","labels":["Mon","Fri"],"series":[{"label":"In","points":[2,5,3,0,-2]},{"label":"Out","points":[-3,1,-4,null,-1]},{"label":"Other","points":[1,0,-1,2,-3]}],"source":"CRM"}"#),
+        ("bars-below", #"{"type":"chart","style":"bar","labels":["Mon","Wed"],"series":[{"points":[-2,-4,-1]}],"source":"CRM"}"#),
     ]
 
     private func chart(_ name: String) throws -> String { try XCTUnwrap(charts.first { $0.0 == name }).1 }
@@ -104,6 +106,25 @@ final class AnswerChartTests: XCTestCase {
 
             let several = try plot(#"{"type":"chart","series":[{"points":[4,4]},{"points":[2,2]},{"points":[0,0]}],"source":"s"}"#, scheme)
             assertColor(several.at(0.5, 0.25), paper, "\(scheme): several lines have no area")
+        }
+    }
+
+    /// #2572: from -3 to 6, so zero is two thirds down: 2 up and 3 down from it in the first band, 5 and 1 over it in the second.
+    func testAStackedBarBelowZeroIsDrawnUnderIt() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let paper = scheme == .dark ? [0, 0, 0] : [255, 255, 255]
+            let b = Api.companion.JSON.decodeFromString(deserializer: Block.companion.serializer(), string: ##"{"type":"chart","style":"stacked","series":[{"points":[2,5]},{"points":[-3,1],"color":"#0000ff"}]}"##) as! Block
+            let p = try Pixels(ChartBlock(b: b, color: Color(red: 1, green: 0, blue: 0), axes: false).frame(width: 200), scheme)
+            assertColor(p.at(0.25, 0.3), paper, "\(scheme): over the first bar")
+            assertColor(p.at(0.25, 0.6), [255, 0, 0], "\(scheme): its value over zero")
+            assertColor(p.at(0.25, 0.8), [0, 0, 255], "\(scheme): its value below zero")
+            assertColor(p.at(0.25, 0.97), [0, 0, 255], "\(scheme): down to the bottom")
+            assertColor(p.at(0.75, 0.05), [0, 0, 255], "\(scheme): the second bar's top")
+            assertColor(p.at(0.75, 0.4), [255, 0, 0], "\(scheme): under it")
+            assertColor(p.at(0.75, 0.8), paper, "\(scheme): nothing below zero")
+            // The line at zero, in the space between the two bars: some row there is neither the paper nor a gridline's faint grey.
+            let zero = stride(from: 0.65, through: 0.685, by: 0.005).map { p.at(0.5, $0) }
+            XCTAssertTrue(zero.contains { abs($0[0] - paper[0]) > 60 }, "\(scheme): the line at zero, \(zero)")
         }
     }
 

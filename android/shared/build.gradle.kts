@@ -92,6 +92,7 @@ val fixtures = (mapOf(
     "figureCases" to "test/fixtures/figure-cases.json",
     "pushSeals" to "test/fixtures/push-seals.json",
     "figureDefinition" to "lib/figure.json",
+    "chartCases" to "test/fixtures/chart-cases.json",
     "uiCases" to "test/fixtures/ui-cases.json",
     "uiCatalog" to "lib/ui-catalog.json",
 ) + (rootProject.file("../lib/i18n").listFiles().orEmpty()

@@ -106,4 +106,27 @@ class ChartFillUiTest {
         assertColor("under the first", LightPaper.bg, chart.at(0.5f, 0.25f))
         assertColor("under both", LightPaper.bg, chart.at(0.5f, 0.75f))
     }
+
+    @Test fun aStackedBarBelowZeroIsDrawnUnderItLight() = stackedBelowZero(LightPaper)
+    @Test fun aStackedBarBelowZeroIsDrawnUnderItDark() = stackedBelowZero(DarkPaper)
+
+    // #2572: from -3 to 6, so zero is two thirds down: 2 up and 3 down from it in the first band, 5 and 1 over it in the second.
+    private fun stackedBelowZero(p: Paper) {
+        val chart = draw(Block(type = "chart", style = "stacked", series = listOf(ChartSeries(listOf(2.0, 5.0)), ChartSeries(listOf(-3.0, 1.0), color = "#378add"))), p)
+        assertColor("over the first bar", p.bg, chart.at(0.25f, 0.3f))
+        assertColor("its value over zero", red, chart.at(0.25f, 0.6f))
+        assertColor("its value below zero", blue, chart.at(0.25f, 0.8f))
+        assertColor("down to the bottom", blue, chart.at(0.25f, 0.97f))
+        assertColor("the second bar's top", blue, chart.at(0.75f, 0.05f))
+        assertColor("under it", red, chart.at(0.75f, 0.4f))
+        assertColor("nothing below zero", p.bg, chart.at(0.75f, 0.8f))
+        assertColor("the line at zero, between the bars", p.faint, chart.at(0.5f, 2f / 3))
+    }
+
+    @Test fun barsAllBelowZeroHangFromTheTop() {
+        val chart = draw(Block(type = "chart", style = "bar", points = listOf(-2.0, -4.0)))
+        assertColor("the first", red, chart.at(0.25f, 0.25f))
+        assertColor("under it", LightPaper.bg, chart.at(0.25f, 0.75f))
+        assertColor("the second", red, chart.at(0.75f, 0.75f))
+    }
 }

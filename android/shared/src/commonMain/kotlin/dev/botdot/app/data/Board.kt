@@ -1,5 +1,6 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.viewNumber
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -7,7 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.datetime.toLocalDateTime
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
@@ -22,7 +22,7 @@ object BoardKit {
         "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}"
     }
 
-    fun num(n: Double): String = ((n * 100).roundToInt() / 100.0).let { if (it == floor(it)) it.toLong().toString() else it.toString() }
+    fun num(n: Double): String = viewNumber(n)
 
     /** "3s ago", "2 min ago", "2 h ago": the age of a value, as the web page says it. */
     fun ageWords(secs: Long): String {

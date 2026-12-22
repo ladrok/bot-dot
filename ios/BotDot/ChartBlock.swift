@@ -107,6 +107,9 @@ struct ChartBlock: View {
         // A point with a gap on each side is a dot, as Android's round-capped line of one point.
         let runs = Dictionary(grouping: plot.marks, by: { "\($0.line)-\($0.run)" }).mapValues(\.count)
         return Chart {
+            if plot.zero {
+                RuleMark(y: .value("zero", 0)).foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1))
+            }
             ForEach(marks, id: \.offset) { _, m in
                 let c = colors[Int(m.line)]
                 if plot.style == "stacked" {

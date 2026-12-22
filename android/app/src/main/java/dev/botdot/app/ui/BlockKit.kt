@@ -51,7 +51,6 @@ import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.Tile
 import dev.botdot.app.data.tr
-import kotlin.math.abs
 
 /*
  * The block kit (like the web page's public/blocks.js), drawn: a kpi (a number with its change, a sparkline and a bar), a
@@ -192,7 +191,7 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
             return@Column
         }
         if (plot == null) { Text("·", color = p.faint); return@Column }
-        val lines = plot.lines.mapIndexed { k, l -> l to colors[k] }
+        val lines = plot.lines
         val n = plot.count
         val bars = plot.bars
         val lo = plot.lo
@@ -216,17 +215,12 @@ fun KitChart(b: Block, color: Color, axes: Boolean) {
                 if (bars) {
                     val w = size.width / n
                     val gap = minOf(w * 0.25f, 4.dp.toPx())
-                    for (i in 0 until n) {
-                        var base = 0.0
-                        lines.forEachIndexed { k, (l, c) ->
-                            val v = l.points.getOrNull(i) ?: return@forEachIndexed
-                            if (plot.style == "stacked") {
-                                drawRect(c, Offset(i * w + gap / 2, y(base + v)), Size(w - gap, y(base) - y(base + v))); base += v
-                            } else {
-                                val bw = (w - gap) / lines.size
-                                drawRect(c, Offset(i * w + gap / 2 + k * bw, y(maxOf(v, 0.0))), Size(bw, abs(y(v) - y(0.0))))
-                            }
-                        }
+                    val abreast = if (plot.style == "stacked") 1 else lines.size // how many bars share a band's width
+                    val bw = (w - gap) / abreast
+                    if (plot.zero) drawLine(p.faint, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), 1.dp.toPx())
+                    plot.marks.forEach { m ->
+                        val top = y(maxOf(m.from, m.to))
+                        drawRect(colors[m.line], Offset(m.at * w + gap / 2 + (m.line % abreast) * bw, top), Size(bw, y(minOf(m.from, m.to)) - top))
                     }
                 } else plot.marks.groupBy { it.line to it.run }.forEach { (stretch, marks) ->
                     // Each unbroken stretch by itself: a gap ends the line and the area under it.

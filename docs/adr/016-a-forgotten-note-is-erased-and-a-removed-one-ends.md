@@ -64,6 +64,18 @@ Claude's memory stores keep versions for 30 days and have a second verb that scr
 - A forgotten note's id is never given to another note.
 - A Chief reply can be left out by the owner's mark only: the Chief has no forget until [ADR 017](017-the-chief-files-a-note-with-a-bot-in-the-owners-turns.md) is built (MEM-006).
 
+### The copies of the old memory files (#2568)
+
+The move into `memory.db` kept a copy of each bot's old file in `data/learning/before-memory-db`. The owner decided on 2026-12-22: a forget takes the note out of the copies too, deleting a bot deletes its copies and unfinished files, and the rest of each copy stays, for a repair. `lib/memory-copies.js` does it.
+
+- **Every way a note ends for good reaches the copies:** a forget (a bot's, the Chief's, the owner's yes on a card), the purge 30 days after a removal, the purge of the text a note had before a change, and a deleted bot. The purge is the more private reading of "then purged": a copy that kept the text would make the 30 days untrue. A removed note stays in its copy for as long as it can be brought back.
+- **Only what is certain goes.** An entry is the erased note by its id, unless two different entries of that bot have it, or by its sentence where the bot's memory holds that sentence nowhere else. A copy that is damaged, or an entry that cannot be told apart, stays, and the log says so with the file's name and a number, never a text.
+- **What was erased before is cleared once, at the first start with this code:** the forgotten notes by their ids, the first text of a note that has another now, and the files of bots that no longer exist. A bot no longer exists when the list of bots lacks it and either the list of deleted bots names it or nothing else of it is left (no note, no history file). A note that was removed and purged before this code left no id, so it cannot be told from one that never came in: it stays, and the log says how many.
+- **A stop partway is safe.** A copy is written beside itself and renamed, before the erase is committed: stopped in between, the erase is done again whole. A disk error does not hold up the forget: the note's id and a mark of its sentence (a salted scrypt, never the sentence) are kept until a later start could read and write that bot's files, and then go.
+- **A file whose notes are not moved yet keeps them,** but a forget takes the same sentence out of it, or the next start would bring it back. If that file cannot be read at that moment, the mark keeps the sentence out when it can. This is no ban list: it says nothing about what is saved later, and it ends with that file.
+- **An unfinished write (`.tmp`) goes at the next start,** a living bot's too; in `data/learning` itself once it is a minute old, as another process may be writing it.
+- `forgotten_notes` keeps whose the note was (`owner`, an id), so that a file moved later does not bring it back. `schema_version` is `9`.
+
 ## Alternatives
 
 - **Erase run files, logs and transcripts too.** Offered to the owner and not chosen: those chats would leave the owner's own history.
@@ -78,7 +90,7 @@ Claude's memory stores keep versions for 30 days and have a second verb that scr
 - **History is 30 days.** "What was it before?" is answered for 30 days after a change; before this decision, for ever. README said "Deleted notes are kept too" and no longer does.
 - **A deleted bot's chats leave the owner's search** (`GET /api/search`) with its indexed runs; its run files stay in the run history. Before, they stayed searchable.
 - **A forget leaves out more than the note's own runs:** the asking run too, so the bot's next message finds no trace of the request in its chat block. The owner still sees it.
-- **What a forget does not reach:** run files, logs, screenshots and Claude's transcripts (by the owner's decision); a Chief reply that quoted the forgotten thing, and another bot's run that held it, which are in neither `still` nor the bot's reach until the Chief can forget (MEM-006); a resumed Chief session that was already told a result; an old `learned` text in a run file from before this decision.
+- **What a forget does not reach:** a copy of an old memory file that is damaged, or a note in one that cannot be told apart (#2568, above; the log names the file); run files, logs, screenshots and Claude's transcripts (by the owner's decision); a Chief reply that quoted the forgotten thing, and another bot's run that held it, which are in neither `still` nor the bot's reach until the Chief can forget (MEM-006); a resumed Chief session that was already told a result; an old `learned` text in a run file from before this decision.
 - **An erase cannot be undone.** A wrong match erases too much. The brakes are the gate (the owner's own clean run, or a card), the bot naming ids it found with recall, and the answer's `still`. What a bot passes to the tool is model behaviour.
 - **A chip is no longer a stored sentence.** It is put together when a run is read, so the chip under an old reply follows its note: a changed text, "since removed", "since forgotten". An app from Milestone 8, which builds the line from `kind` and `text`, is sent a `text` put together the same way.
 - **An app from Milestone 8 is shown no forget that waits**, as for every guarded change ([ADR 015](015-the-server-records-who-said-a-note.md)): its bot's face says that it needs the owner until a newer app shows the card.

@@ -10,11 +10,8 @@ import kotlin.math.roundToInt
  * from the block's `bars`.
  */
 
-/**
- * One series as drawn: its name in the legend ("" for none), its own colour name (null: by its place), [slot]: -1 for
- * the chart's own colour (the first series), else its place in the phone's palette of four. [points]: null is a gap.
- */
-data class ChartLine(val label: String, val color: String?, val slot: Int, val points: List<Double?>)
+/** One series as drawn: its name in the legend ("" for none) and its [points], null for a gap. Its colour is [BoardChart.colors]'. */
+data class ChartLine(val label: String, val points: List<Double?>)
 
 /**
  * One value drawn: of series [line], the [at]th point, in the [run]th unbroken stretch of its line; it reaches from
@@ -75,12 +72,45 @@ object BoardChart {
     /** A value alone between two gaps is a round dot this wide (dp, points), three times its line: the web page's KIT_DOT. */
     const val DOT = 6.0
 
+    /** [b]'s series as drawn: from `series`, or (one line, or an older server) from `points`. */
+    fun lines(b: Block): List<ChartLine> = if (b.series.isNotEmpty()) b.series.map { ChartLine(it.label.orEmpty(), it.points) } else listOf(ChartLine("", b.points))
+
     /**
-     * [b]'s series as drawn: from `series`, or (one line, or an older server) from `points`, in the chart's own colour
-     * (the block's `color` is already the chart's, so the line has none of its own).
+     * The colours the series after the first take in turn when they have none of their own: the mention blue, ok, warn and
+     * violet, each with what it looks like (light, dark), to tell when another colour is too close to it.
      */
-    fun lines(b: Block): List<ChartLine> = if (b.series.isNotEmpty()) b.series.mapIndexed { i, s -> ChartLine(s.label.orEmpty(), s.color, if (i == 0) -1 else (i - 1) % 4, s.points) }
-        else listOf(ChartLine("", null, -1, b.points))
+    private val PALETTE = listOf("#378add" to listOf(0x378add), "ok" to listOf(0x2f9e6e, 0x45c78e), "warn" to listOf(0xc98a1c, 0xe2a846), "#8b7cf6" to listOf(0x8b7cf6))
+
+    /** Two colours no further apart than this (in red, green and blue) are read as one: a bot's green and ok, its amber and warn. */
+    private const val SAME = 48
+
+    /** The colour of [PALETTE] that [color] (a theme name or "#rrggbb") looks like, by its name there; null for none. */
+    private fun like(color: String): String? {
+        PALETTE.firstOrNull { it.first == color.lowercase() }?.let { return it.first }
+        val c = color.takeIf { it.startsWith("#") }?.let(FigurePaint::colorOf) ?: return null
+        fun near(p: Int) = listOf(16, 8, 0).sumOf { s -> val d = ((c shr s) and 0xff) - ((p shr s) and 0xff); d * d } <= SAME * SAME
+        return PALETTE.firstOrNull { it.second.any(::near) }?.first
+    }
+
+    /**
+     * The colour of each of [b]'s series (#2581), a theme name or "#rrggbb"; null: the chart's own. A series has its own
+     * ("bot" is the chart's), the first without one the chart's, and the others the palette's in turn, but for those the
+     * chart already shows, so none looks like another. [tile]: the colour of the tile the chart is on, for a block without
+     * one; null: the mention blue, as on a page and in an answer. The web page's kitColors says the same
+     * (test/fixtures/chart-cases.json, `colors`).
+     */
+    fun colors(b: Block, tile: String?): List<String?> {
+        if (b.series.isEmpty()) return listOf(null) // the block's colour is already the chart's
+        fun named(c: String?) = c?.takeIf { it.isNotEmpty() && it != "bot" }
+        val chart = named(b.color) ?: tile ?: "#378add"
+        // Given a colour, or the chart's own; null: takes one of the palette.
+        val given = b.series.mapIndexed { i, s -> named(s.color) ?: chart.takeIf { i == 0 || !s.color.isNullOrEmpty() } }
+        val shown = given.mapNotNull { it?.let(::like) }
+        // All shown: only with more series than a server sends today.
+        val free = PALETTE.map { it.first }.filter { it !in shown }.ifEmpty { PALETTE.map { it.first } }
+        var next = 0
+        return b.series.mapIndexed { i, s -> named(s.color) ?: if (given[i] != null) null else free[next++ % free.size] }
+    }
 
     /** What stands where [b] has nothing to draw: a sentence when it has no value, a faint dot when it has one that makes no line. */
     fun none(b: Block): String = if (lines(b).any { l -> l.points.any { it != null } }) "·" else tr("Nothing to show")

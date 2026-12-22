@@ -38,13 +38,14 @@ final class BoardChartTests: XCTestCase {
 
     func testTheSeriesTakeTheirOwnColourOrThePalettesInTurn() throws {
         let b = block(#"{"type":"chart",\#(two)}"#)
-        let lines = BoardChart.shared.lines(b: b)
-        XCTAssertEqual(ChartBlock.color(lines[0], own: .gray), .gray, "the first: the chart's own")
-        XCTAssertEqual(ChartBlock.color(lines[1], own: .gray), .orange, "a series' own colour by its name")
-        let three = BoardChart.shared.lines(b: block(#"{"type":"chart","series":[{"points":[1,2]},{"points":[2,1]},{"points":[3,1]}]}"#))
-        XCTAssertEqual(three.map { ChartBlock.color($0, own: .gray) }, [.gray, ChartBlock.palette[0], ChartBlock.palette[1]])
-        let older = BoardChart.shared.lines(b: block(#"{"type":"chart","points":[1,2],"color":"ok"}"#))
-        XCTAssertEqual(ChartBlock.color(older[0], own: .purple), .purple, "the block's colour is already the chart's")
+        XCTAssertEqual(ChartBlock(b: b, color: .gray, axes: true).colors, [.gray, .orange], "the chart's own, and a series' own by its name")
+        let (mention, violet) = (ContactRow.tint("#378add"), ContactRow.tint("#8b7cf6"))
+        let four = block(#"{"type":"chart","series":[{"points":[1,2]},{"points":[2,1]},{"points":[3,1]},{"points":[4,1]}]}"#)
+        XCTAssertEqual(ChartBlock(b: four, color: .accentColor, axes: true).colors, [.accentColor, .green, .orange, violet], "a page's: no second blue (#2581)")
+        XCTAssertEqual(ChartBlock(b: four, color: .gray, axes: true, tile: "#888780").colors, [.gray, mention, .green, .orange], "a grey tile's")
+        XCTAssertEqual(Board.hex(ContactRow.tint("#1d9e75")), "#1d9e75", "a tile's colour, as the shared layer reads it")
+        let older = block(#"{"type":"chart","points":[1,2],"color":"ok"}"#)
+        XCTAssertEqual(ChartBlock(b: older, color: .purple, axes: true).colors, [.purple], "the block's colour is already the chart's")
     }
 
     func testATapPicksAPointAndTheTooltipSaysEverySeries() throws {

@@ -1,6 +1,24 @@
 {
- "_": "The plots of the block kit's charts, one table for the web page (kitPlot in public/blocks.js, test/chart-plot.test.js) and the phones (BoardChart.plot, ChartCasesTest.kt). plot: null for nothing to draw, none: what stands there; axis: the numbers at the bottom and the top; zero: a line of its own at zero; marks: [series, stretch, point, from, to]; dots: [series, point] of the values alone between two gaps, each dot px (dp, points) wide.",
+ "_": "The plots of the block kit's charts, one table for the web page (kitPlot in public/blocks.js, test/chart-plot.test.js) and the phones (BoardChart.plot, ChartCasesTest.kt). plot: null for nothing to draw, none: what stands there; axis: the numbers at the bottom and the top; zero: a line of its own at zero; marks: [series, stretch, point, from, to]; dots: [series, point] of the values alone between two gaps, each dot px (dp, points) wide. colors: the colour of each series (kitColors, BoardChart.colors), null for the chart's own; tile: the colour of its tile, none on a page and in an answer; block and series: the colours they were given, none is null.",
  "dot": 6,
+ "colors": [
+  { "name": "none: the chart's own, a page's mention blue, and then no second blue (#2581)", "series": [null, null, null, null], "colors": [null, "ok", "warn", "#8b7cf6"] },
+  { "name": "one series", "series": [null], "colors": [null] },
+  { "name": "a block of before, with no series", "block": "ok", "series": [], "colors": [null] },
+  { "name": "the block's colour is not taken again", "block": "ok", "series": [null, null, null, null], "colors": [null, "#378add", "warn", "#8b7cf6"] },
+  { "name": "the block's colour goes before the tile's", "block": "warn", "tile": "#378add", "series": [null, null, null], "colors": [null, "#378add", "ok"] },
+  { "name": "a colour outside the palette leaves all of it", "block": "bad", "series": [null, null, null, null], "colors": [null, "#378add", "ok", "warn"] },
+  { "name": "a series' own colour is not taken again", "series": [null, null, "ok", null], "colors": [null, "warn", "ok", "#8b7cf6"] },
+  { "name": "the first has its own: the chart's is free", "series": ["ok", null, null, null], "colors": ["ok", "#378add", "warn", "#8b7cf6"] },
+  { "name": "bot is the chart's own", "series": ["ok", "bot", null, null], "colors": ["ok", null, "warn", "#8b7cf6"] },
+  { "name": "the mention blue by its number, in capitals", "series": ["#378ADD", null, null], "colors": ["#378ADD", "ok", "warn"] },
+  { "name": "ok as it is in the dark", "series": [null, "#45c78e", null, null], "colors": [null, "#45c78e", "warn", "#8b7cf6"] },
+  { "name": "a tile in the bots' blue", "tile": "#378add", "series": [null, null, null], "colors": [null, "ok", "warn"] },
+  { "name": "a tile in the bots' green, close to ok", "tile": "#1d9e75", "series": [null, null, null, null], "colors": [null, "#378add", "warn", "#8b7cf6"] },
+  { "name": "a tile in the bots' violet, close to the palette's", "tile": "#7f77dd", "series": [null, null, null, null], "colors": [null, "#378add", "ok", "warn"] },
+  { "name": "a tile in the bots' amber, close to warn", "tile": "#ef9f27", "series": [null, null, null, null], "colors": [null, "#378add", "ok", "#8b7cf6"] },
+  { "name": "a tile in the Chief's orange, not close to warn", "tile": "#d85a30", "series": [null, null, null, null], "colors": [null, "#378add", "ok", "warn"] }
+ ],
  "cases": [
   { "name": "stacked: a value below zero goes down from zero (#2572)",
     "block": {"type": "chart", "style": "stacked", "series": [{"points": [2, 5]}, {"points": [-3, 1]}]},

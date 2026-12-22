@@ -13,7 +13,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, makeBot, waitFor, readData, setQueue, seedRuns, sleep, fakeConnectedApp, connectorEnv, writeData } = require('./helpers');
+const { startServer, makeBot, waitFor, readData, setQueue, seedRuns, sleep, fakeConnectedApp, connectorEnv, writeData, feed } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
 const { isRunOf, LIST, LIST_WORDS } = require('./carry-on-helpers');
 
@@ -44,19 +44,24 @@ const startedAgain = (on, bot) => on.nextRun((x) => isRunOf(bot)(x) && /botdot w
 
 // The bot is asked for something, wants to send an email, and waits for the owner in vain: its run as it ended,
 // what its call was answered, and the cards it left. calls: the arguments of each call it makes, at the same time.
-// again: the first call is made once more before the run ends; `toldAgain` is its answer and `againMs` how long it took.
+// again: the first call is made once more before the run ends; `toldAgain` is its answer.
+// holds: how often that run began to wait for the owner, as the live feed tells it (`run_waits`), up to its end: a call that
+// is held a second time is one more, however fast or slow the machine is (#2559).
 async function waitedOut(t, on, bot, { calls = [MAIL], again = false, as = on.api, start = (body) => as(`/bots/${bot.id}/run`, { method: 'POST', body }) } = {}) {
   on.hold();
+  const live = await feed(on);
+  t.after(live.close);
   const run = (await start({ prompt: REQUEST })).data;
   const rec = await on.nextRun(isRunOf(bot), `${bot.name} to start`);
   const tools = rpcClient(t, 'connectors-mcp.js', connectorEnv(on, rec.connectors.env.RUN_TOKEN));
   const told = await Promise.all(calls.map((args) => tools.call('connector_run', { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: args })));
-  const at = Date.now();
   const toldAgain = again ? (await tools.call('connector_run', { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: calls[0] })).content[0].text : null;
-  const againMs = Date.now() - at;
   on.reply('I have not sent it yet: it waits for your OK.');
   on.release(rec);
   const stopped = await on.finished(run.id);
+  await live.wait('run_finished', (r) => r.id === run.id); // the feed says things in order: every wait of the run came before this
+  live.close();
+  const holds = live.events.filter((e) => e.type === 'run_waits' && e.data.runId === run.id && e.data.waitingFor).length;
   fs.rmSync(path.join(on.out, 'result.txt'));
   // A run the Chief started: the Chief is told how it ended in a turn of its own in the chat that started it
   // (BUSY-002, test/chief-late.test.js). That turn ends here, before the owner answers a card.
@@ -65,7 +70,7 @@ async function waitedOut(t, on, bot, { calls = [MAIL], again = false, as = on.ap
     on.release(turn);
     await waitFor(async () => !(await on.api(`/chief/chats/${turn.botdot.env.CHIEF_CHAT_ID}`)).data.busy, { what: 'that turn to end' });
   }
-  return { stopped, rec, told: told.map((r) => r.content[0].text), toldAgain, againMs, cards: await cardsOf(on, bot) };
+  return { stopped, rec, told: told.map((r) => r.content[0].text), toldAgain, holds, cards: await cardsOf(on, bot) };
 }
 
 test('"Allow once" after the bot stopped waiting starts it again with the stored arguments, and counts once for that run', async (t) => {
@@ -200,7 +205,8 @@ test('a card whose yes can start nothing any more: "Allow once" says that nothin
   await srv.api(`/bots/${bot.id}/connector-actions`, { method: 'DELETE', body: { action: 'gmail:GMAIL_SEND_EMAIL' } });
   const later = await waitedOut(t, srv, bot, { again: true, start: runNow(srv, bot, job) });
   assert.equal(later.told[0], "Error: The owner has not answered, so this action was not done, and its card is gone. Don't call it again in this run and don't try it another way. Say in your reply that it is not done; the owner can ask you for it again.");
-  assert.deepEqual([later.toldAgain, later.againMs < 250], [later.told[0], true], 'the same call again is not held a second time, and makes no card');
+  assert.equal(later.toldAgain, later.told[0], 'the same call again gets the same answer');
+  assert.equal(later.holds, 1, 'and is not held a second time');
   assert.deepEqual(later.cards, []);
 
   // Paused stops a job's run from being repeated, not a request the owner sent the bot (OK-010): its card stays,

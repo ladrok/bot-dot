@@ -1,0 +1,65 @@
+gVisor release-20261102.0, desktop image ghcr.io/ladrok/bot-dot-desktop@sha256:ac277d3b… (arm64), NOCA v0.0.1, 2026-12-22. As the scripts printed it.
+
+== typed.py 1 cua 5
+cua ok  5/5 'Zażółć gęślą jaźń' 
+cua ok  5/5 'Größe straße' 
+cua BAD 0/5 'Cena: 25 €' {'Cena: 25 ñ': 5}
+cua BAD 0/5 'ñandú' {'ñandö': 5}
+cua ok  5/5 'naïve café' 
+cua BAD 0/5 '日本語' {'日本本': 5}
+cua ok  5/5 'Привет' 
+cua BAD 0/5 'a€b→c' {'añb→c': 5}
+cua ok  5/5 '🙂' 
+cua ok  5/5 'Hello, World!' 
+== typed.py 3 noca 5
+noca ok  5/5 'Zażółć gęślą jaźń' 
+noca ok  5/5 'Größe straße' 
+noca ok  5/5 'Cena: 25 €' 
+noca ok  5/5 'ñandú' 
+noca ok  5/5 'naïve café' 
+noca ok  5/5 '日本語' 
+noca ok  5/5 'Привет' 
+noca ok  5/5 'a€b→c' 
+noca ok  5/5 '🙂' 
+noca ok  5/5 'Hello, World!' 
+== runc: xprop -root, one window open
+_NET_CLIENT_LIST_STACKING:  not found.
+_NET_CLIENT_LIST(WINDOW): window id # 0x1200003
+== runc: typed.py 1 cua 5
+cua ok  5/5 'Zażółć gęślą jaźń' 
+cua ok  5/5 'Größe straße' 
+cua ok  5/5 'Cena: 25 €' 
+cua BAD 0/5 'ñandú' {'€andú': 5}
+cua ok  5/5 'naïve café' 
+cua BAD 0/5 '日本語' {'日本本': 5}
+cua ok  5/5 'Привет' 
+cua ok  5/5 'a€b→c' 
+cua ok  5/5 '🙂' 
+cua ok  5/5 'Hello, World!' 
+
+== first.py 5 (a fresh screen)
+first window on the screen | visual windows: 0 | type refused
+closed and opened again | visual windows: 0 | type refused
+with a keeper window | visual windows: 2 | typed
+keeper, closed and opened again | visual windows: 2 | typed
+== restart.sh 5 (the same screen)
+before: [True, True, True]
+left after TERM: 0
+stopped and started again: ['not_dispatched: null', 'not_dispatched: null', 'not_dispatched: null']
+killed and started again: ['not_dispatched: null', 'not_dispatched: null', 'not_dispatched: null']
+== slow.py 1 (cut off by its time limit before the last text)
+pause 0 'Cena: 25 €' 0/3 ['Cena: 25 ñ']
+pause 0 'ñandú' 0/3 ['ñandö']
+pause 0 '日本語' 0/3 ['日本本']
+pause 0 'a€b→c' 0/3 ['añb→c']
+pause 0.05 'Cena: 25 €' 0/3 ['Cena: 25 ñ']
+pause 0.05 'ñandú' 0/3 ['ñandö']
+pause 0.05 '日本語' 0/3 ['日本本']
+pause 0.05 'a€b→c' 0/3 ['añb→c']
+pause 0.2 'Cena: 25 €' 0/3 ['Cena: 25 ñ']
+pause 0.2 'ñandú' 0/3 ['ñandö']
+pause 0.2 '日本語' 0/3 ['日本本']
+== the keyboard map of a fresh screen (6), by xmodmap -pke
+fresh screen: 19 keys with nothing on them, 0 with a Cyrillic letter
+after typing 24 Cyrillic letters: 0 keys with nothing on them, 19 with a Cyrillic letter
+after an ordinary stop: 0 keys with nothing on them, 19 with a Cyrillic letter

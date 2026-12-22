@@ -40,12 +40,6 @@ internal fun groupReplyTook(r: Run, stepLine: Boolean): String = dev.botdot.app.
 /** Under a member's reply: when it ended, and how long the turn took: the shared [dev.botdot.app.data.GroupChat.replyFooter]. */
 internal fun groupReplyFooter(r: Run, stepLine: Boolean): String = dev.botdot.app.data.GroupChat.replyFooter(r, stepLine)
 
-/** The line under a group's name in the list ([dev.botdot.app.data.GroupLine], shared with the iPhone). */
-internal typealias GroupLine = dev.botdot.app.data.GroupLine
-
-/** What a group's row says ([dev.botdot.app.data.GroupLines.of]). [lines]: what the turns at work said. */
-internal fun groupLine(g: Group, bots: List<Bot>, lines: Map<String, TurnLine>): GroupLine = dev.botdot.app.data.GroupLines.of(g, bots, lines)
-
 /** What the search box finds a group by: its name, its category and its members' names. */
 internal fun groupSearchText(g: Group, bots: List<Bot>): String = dev.botdot.app.data.HomeSearch.groupText(g, bots)
 

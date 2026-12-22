@@ -325,7 +325,7 @@ internal val HOME_TILES: String get() = tr("Tiles on home")
  * shows the rest. The first [NEEDS_ROWS] rows, then how many more.
  */
 @Composable
-internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (String) -> dev.botdot.app.data.Spaces.Space? = { null }, onReview: () -> Unit, onChat: (dev.botdot.app.data.Waiting) -> Unit = { onReview() }, onAnswer: (String, Boolean) -> Unit) {
+internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (dev.botdot.app.data.Waiting) -> dev.botdot.app.data.Spaces.Space? = { null }, onReview: () -> Unit, onChat: (dev.botdot.app.data.Waiting) -> Unit = { onReview() }, onAnswer: (String, Boolean) -> Unit) {
     val p = LocalPaper.current
     val shape = Radius.card
     val chief = chiefNamed()
@@ -348,7 +348,7 @@ internal fun NeedsRows(waiting: List<dev.botdot.app.data.Waiting>, projectOf: (S
             val words = if (!dev.botdot.app.data.NeedsRows.opensChat(w)) Modifier else Modifier.clip(Radius.small).clickable(onClickLabel = w.text) { onChat(w) }
             Text(w.text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(words))
             // An ask from a project's bot, on Home (#841): that project's small square.
-            w.bot?.let(projectOf)?.let { s -> Box(Modifier.padding(start = Space.s8).semantics { contentDescription = s.name }) { SpaceSquare(s.name, s.color, 18.dp) } }
+            projectOf(w)?.let { s -> Box(Modifier.padding(start = Space.s8).semantics { contentDescription = s.name }) { SpaceSquare(s.name, s.color, 18.dp) } }
             w.permission?.let { id ->
                 Spacer(Modifier.size(6.dp))
                 Text(tr("No"), color = p.muted, fontSize = Type.s14, fontWeight = FontWeight.Normal, modifier = Modifier.clip(Radius.card).clickable { onAnswer(id, false) }.padding(horizontal = Space.s12, vertical = Space.s8))

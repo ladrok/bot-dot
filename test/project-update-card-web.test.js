@@ -345,8 +345,8 @@ test('Reply in a project update puts the selected row in this chat only', () => 
   const b = pick({ puBot: 'pm' }, false);
   const added = [];
   b.closest = sel => sel === '.view' ? {} : { querySelector: q => ({ innerText: q.includes('pu-who') ? 'Ops' : 'Restart' }) };
-  page({ chatOnScreen: () => 'bot:pm', replyHere() {}, $: () => ({ _quote: (...args) => added.push(args) }), state: {} })
+  page({ chatOnScreen: () => 'bot:pm', replyHere() {}, $: () => 'the box', MessageBox: { quote: (form, ...args) => added.push([form, ...args]) }, state: {} })
     .wire({ querySelectorAll: sel => sel.includes('data-pu-bot') ? [b] : [] });
   b.onclick({ target: { closest: () => null } });
-  assert.deepEqual(added, [['Ops', 'Restart']]);
+  assert.deepEqual(added, [['the box', 'Ops', 'Restart']]);
 });

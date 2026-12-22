@@ -1,13 +1,14 @@
 // The message box of a chat on the web page, when its text is more than one line: a pill has ends that cut into
 // several lines, so the box becomes a rounded rectangle (`tall`), and a pill again when the text is one line or gone.
 // The box grows with its text up to 200px and scrolls beyond, with a scrollbar only then, and the copy of the text
-// drawn behind it (the chip of a command or a mention) stays under the words. wireComposer is cut out of
-// public/chief.js and run against stand-in elements whose heights the test sets: a line is 36px (the one-line
+// drawn behind it (the chip of a command or a mention) stays under the words. The box (public/message-box.js) is
+// run against stand-in elements whose heights the test sets: a line is 36px (the one-line
 // textarea, its padding included), each further line 20px.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { read, cut, element, finders, words } = require('./web-page');
+const { read, element } = require('./web-page');
+const { loadMessageBox, messageForm } = require('./message-box-page');
 const { rulesAt, winner } = require('./css-rules');
 
 const LINE = 36, MORE = 20;
@@ -22,15 +23,12 @@ function box(onSend = async () => {}) {
   Object.defineProperty(ta, 'offsetHeight', { get: () => ta.clientHeight }); // no border
   const pill = element({}, {});
   const mark = element({});
-  const form = element({ '.send-btn': element(), '.send-note': element({}, { classes: ['hidden'] }), '.attach-list': element({}, { classes: ['hidden'] }), '.attach-btn': element(), '.composer-box': pill, '.ta-mark': mark }, { text: ta, files: element() });
-  const ctx = vm.createContext({ ...words, ...finders(), Math, String, Promise, Map, WeakSet, crypto: globalThis.crypto,
-    readyFiles: () => [], toast() {}, askFirst: async () => true, looksLikeSecret: () => false, matchMedia: () => ({ matches: false }), fileChipHTML: (f) => `[${f.name}]`, fetch: () => assert.fail('nothing is uploaded') });
-  vm.runInContext(`${cut('// A message box grows with its text', 'function esc(s)')}
-    ${cut('const messageKey = ', '// Copy a whole message')}
-    ${cut('function wireAttachments(form, uploadTo)', '// "@" suggestions above the message box')}
-    ${cut('function sendNoteText(err)', 'function setSendBusy(form, busy, onStop)')}
-    this.wireComposer = wireComposer;`, ctx);
-  ctx.wireComposer(form, onSend, () => 'chief');
+  const b = messageForm({ parts: { '.composer-box': pill, '.ta-mark': mark } });
+  // The same box, on a textarea the test measures.
+  b.form.text = ta;
+  const ctx = loadMessageBox(vm.createContext({ fetch: () => assert.fail('nothing is uploaded') }));
+  ctx.MessageBox.wire(b.form, 'chief', ({ text }) => onSend(text));
+  const form = b.form;
   const type = (text) => { ta.value = text; ta.oninput(); };
   return { ctx, form, state, ta, pill, mark, type, tall: () => pill.classList.contains('tall'), submit: () => form.onsubmit({ preventDefault() {} }) };
 }
@@ -103,7 +101,7 @@ test('web: a send empties the box, and it is a pill again; a send that failed pu
 
 test('web: a message the owner takes back is tall when it has several lines', () => {
   const b = box();
-  b.form._takeBack('a\nb', []);
+  b.ctx.MessageBox.takeBack(b.form, 'chief:one', { text: 'a\nb', attachments: [] });
   assert.equal(b.tall(), true);
 });
 
@@ -123,5 +121,5 @@ test('web: the stylesheet: the box is a pill, tall is a rounded rectangle of a t
     assert.equal(winner(rules, [{ tag: 'form', classes: ['composer'], index: 1 }, ...TA], 'overflow-y').value, 'hidden', `${wide}: the scrollbar is the script's to ask for`);
   }
   assert.match(css, /\.composer \.?textarea \{[^}]*max-height: 200px/, 'the cap the script grows to');
-  assert.match(read('chief.js'), /MAX_BOX_TEXT = 200;/);
+  assert.match(read('message-box.js'), /MAX_BOX_TEXT = 200;/);
 });

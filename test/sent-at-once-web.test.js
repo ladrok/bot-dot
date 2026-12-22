@@ -10,6 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
 const { app, read, cut, esc, element, thread, words, fitHeight } = require('./web-page');
+const { loadMessageBox, messageForm, uploads } = require('./message-box-page');
 
 const css = read('style.css');
 const at = '2026-10-09T09:00:00.000Z';
@@ -18,21 +19,6 @@ const refused = (said, status) => Object.assign(new Error(said), { status, refus
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const FILE = { name: 'backup.log', file: 'uploads/backup.log', size: 2048, readable: true };
 const KEY = 'k'.repeat(32);
-
-// A message box as composerHTML draws it.
-function composer() {
-  const ta = element({}, { scrollHeight: 22 });
-  const btn = element({}, { setAttribute(name, value) { btn[name] = value; } });
-  const note = element({}, { classes: ['hidden'] });
-  const list = element({}, { classes: ['hidden'] });
-  const form = element({ '.send-btn': btn, '.send-note': note, '.attach-list': list, '.attach-btn': element() }, { text: ta, files: element() });
-  return { form, ta, btn, note, list,
-    type(text) { ta.value = text; ta.oninput(); },
-    attach: (...files) => files.forEach((f) => form._files.push({ key: f.name, ...f, status: 'ready' })),
-    submit: () => form.onsubmit({ preventDefault() {} }),
-    line: () => (note.classList.contains('hidden') ? null : note.textContent),
-    files: () => Array.from(form._files, (f) => f.name) };
-}
 
 // botdot's answers, held back: each request waits until the test answers it.
 function held() {
@@ -46,7 +32,7 @@ function held() {
 // first, as the page does; it notes what was asked of botdot by then.
 function page({ features = ['message-waits', 'message-key'], reply = async () => ({}) } = {}) {
   const bot = thread(), chief = thread();
-  const boxes = { bot: composer(), chief: composer() };
+  const boxes = { bot: messageForm(), chief: messageForm() };
   const doctor = { id: 'doctor', name: 'Fleet Doctor', color: '#c2473d', queued: [] };
   const state = { features, bots: [doctor], runs: [], chatId: 'c1', chatNew: false, chatStream: null, view: 'bot', botId: 'doctor' };
   const doc = { '#view-bot': { dataset: { bot: 'doctor' } }, '#bot-thread': bot.thread, '#chat-thread': chief.thread, '#view-bot form.composer': boxes.bot.form, '#view-chief form.composer': boxes.chief.form };
@@ -61,14 +47,14 @@ function page({ features = ['message-waits', 'message-key'], reply = async () =>
     chiefTurns: new Map(), chiefQueued: new Map(),
     $: (sel, root) => (root === undefined ? doc[sel] ?? null : of(root) ? of(root).find.$(sel, root) : root.querySelector(sel)),
     $$: (sel, root) => (of(root) ? of(root).find.$$(sel, root) : root.querySelectorAll(sel)),
-    document: { createElement: () => bot.make() },
+    document: { createElement: () => Object.assign(bot.make(), { classList: element().classList, setAttribute() {} }) },
     botById: (id) => state.bots.find((b) => b.id === id), escMentions: (t) => esc(t), mentionSig: () => 'names',
     api: async (path, opts = {}) => { said.calls.push(`${opts.method || 'GET'} ${path}`); if (opts.body) said.bodies.push(opts.body); return reply(path, opts); },
     refresh: () => { said.refreshed++; return new Promise(() => {}); }, // the lists read again: its answer never comes here
     showChat: async (id) => { said.shown.push(id); },
     toast: (...a) => said.toasts.push(a), stopRun() {}, stopChief() {},
     askFirst: async () => true, looksLikeSecret: () => false, matchMedia: () => ({ matches: false }),
-    fetch: () => assert.fail('nothing is uploaded here'),
+    fetch: uploads(),
     userBubble: (m) => `<div class="mine">${esc(m.text)}${(m.attachments || []).map((f) => `[${esc(f.name)}]`).join('')}</div>`, chiefBubble: () => '<div class="pending"></div>',
     syncRead() {}, updateChatNeeds() {}, writeHash() {}, markMore() {}, loadChief: async () => {},
     followChief: (id) => said.followed.push(id),
@@ -81,16 +67,16 @@ function page({ features = ['message-waits', 'message-key'], reply = async () =>
   });
   vm.runInContext(`${cut('const messageKey = ', '// Copy a whole message')}
     ${cut('const fmtSize = ', '// Files a bot attached to its reply')}
-    ${cut('const readyFiles = ', '// "@" suggestions above the message box')}
-    ${cut('function sendNoteText(err)', 'function renderChief() {')}
+    ${cut('// Send stays (docs/api.md', 'function renderChief() {')}
     ${cut('async function sendToChief(text, attachments = [], key = messageKey())', 'function followChief(id, at)')}
     ${cut('async function runBot(botId, text, attachments = [], key = messageKey(), replyTo = null, answers = null)', '// A bot\'s running run as it happens')}
     ${cut('const chatParts = ', '// What the page knows about')}
     ${cut('// ---------- a message that waits ----------', '// ---------- a working bot\'s opening line ----------')}
     ${cut('function placeStatusLines() {', '// Stop a run.')}
-    Object.assign(this, { wireComposer, sendFrom, sendToChief, runBot, placeStatusLines, setQueued, queuedIn, sentIn, sentAtOnce, sentOver });`, ctx);
-  ctx.wireComposer(boxes.bot.form, (text, files, key) => ctx.runBot('doctor', text, files, key), () => 'bot:doctor');
-  ctx.wireComposer(boxes.chief.form, ctx.sendToChief, () => 'chief');
+    Object.assign(this, { sendToChief, runBot, placeStatusLines, setQueued, queuedIn, sentIn, sentAtOnce, sentOver });`, ctx);
+  loadMessageBox(ctx);
+  ctx.MessageBox.wire(boxes.bot.form, 'bot:doctor', ({ text, files, key }) => ctx.runBot('doctor', text, files, key));
+  ctx.MessageBox.wire(boxes.chief.form, 'chief', ({ text, files, key }) => ctx.sendToChief(text, files, key));
   const one = (t, name) => t.thread.children.find((n) => n.className === name) || null;
   // The local bubble where it is drawn: in its own box above the line, or the last row among the messages that wait.
   const local = (t) => one(t, 'chat-sent')?.innerHTML ?? (one(t, 'chat-queued')?.innerHTML.match(/<div class="bubble-row from-me" data-sent>[\s\S]*$/) || [null])[0];
@@ -108,7 +94,7 @@ test('web: on Send the bubble and "Working" are in a bot\'s chat before the requ
   p.state.runs = [run('r1', 'Earlier')];
   p.ctx.renderBotChat();
   p.boxes.bot.type('Check the backup');
-  p.boxes.bot.attach(FILE);
+  await p.boxes.bot.attach(FILE);
   const sending = p.boxes.bot.submit();
   // Nothing has answered: the owner's words and files stand in the chat, faded, and "Working" under them.
   assert.equal(h.asked(), 1, 'the request is under way');
@@ -166,7 +152,7 @@ test('web: a message sent to a working bot stands under those that wait, and bec
   p.doctor.queued = [queued('q1', 'Also tonight\'s')];
   p.ctx.renderBotChat();
   p.boxes.bot.type('And the disk');
-  p.boxes.bot.attach(FILE);
+  await p.boxes.bot.attach(FILE);
   const sending = p.boxes.bot.submit();
   assert.deepEqual(p.bot.names(), ['run-row', 'chat-queued'], 'at the end, under the messages that already wait');
   const waits = p.one(p.bot, 'chat-queued').innerHTML;
@@ -236,7 +222,7 @@ test('web: a failed send leaves no bubble in the chat and restores the box as be
   p.state.runs = [run('r1', 'Earlier')];
   p.ctx.renderBotChat();
   p.boxes.bot.type('Do the thing');
-  p.boxes.bot.attach(FILE);
+  await p.boxes.bot.attach(FILE);
   const sending = p.boxes.bot.submit();
   assert.ok(p.local(p.bot));
   h.fail(refused('This bot is paused.', 409));
@@ -261,7 +247,7 @@ test('web: a quick answer is there at once like a typed message, and one that fa
   p.state.runs = [run('r1', 'Do you want A or B?')];
   p.ctx.renderBotChat();
   // As the page wires an answer (wireChoices): through the chat's form, with the answer's own key.
-  const tap = () => p.ctx.sendFrom(p.boxes.bot.form, () => p.ctx.runBot('doctor', 'A', [], KEY));
+  const tap = () => p.ctx.MessageBox.sendFrom(p.boxes.bot.form, () => p.ctx.runBot('doctor', 'A', [], KEY));
   let sending = tap();
   assert.deepEqual(p.bot.names(), ['run-row', 'chat-sent', 'status-line']);
   assert.match(p.local(p.bot), /<div class="bubble from-me waits"[^>]*>A<\/div>/);
@@ -335,7 +321,7 @@ test('web: in a Chief chat the bubble and "Working" are there before the request
   p.chief.thread.dataset.chat = 'c1';
   p.chief.thread.insertAdjacentHTML('beforeend', '<div class="bubble-row from-bot">an earlier reply</div>');
   p.boxes.chief.type('Find a flight');
-  p.boxes.chief.attach(FILE);
+  await p.boxes.chief.attach(FILE);
   const sending = p.boxes.chief.submit();
   assert.deepEqual(p.chief.names(), ['bubble-row', 'chat-sent', 'status-line']);
   assert.match(p.local(p.chief), /<div class="bubble from-me waits"[^>]*>Find a flight<div class="bubble-files">[\s\S]*backup\.log/);
@@ -355,7 +341,7 @@ test('web: a first message stands in its new Chief chat from Send, through the m
   p.state.chatId = null;
   p.state.chatNew = true;
   p.chief.thread.insertAdjacentHTML('beforeend', '<div class="chief-empty">What should the team work on?</div>');
-  const sending = p.ctx.sendFrom(p.boxes.chief.form, () => p.ctx.sendToChief('Give me a morning briefing every day', [], KEY)); // a starter
+  const sending = p.ctx.MessageBox.sendFrom(p.boxes.chief.form, () => p.ctx.sendToChief('Give me a morning briefing every day', [], KEY)); // a starter
   assert.deepEqual(p.chief.names(), ['chief-empty', 'chat-sent', 'status-line'], 'before any chat is made');
   assert.match(css, /\.chief-empty:has\(~ \.chat-sent\), \.chat-empty:has\(~ \.chat-sent\) \{ display: none; \}/, 'the heading and the starters give way to it, and are back when it did not go');
   assert.deepEqual(p.said.calls, ['POST /chief/chats']);

@@ -142,7 +142,7 @@ function listenFeed(es) {
     if (state.questionChat?.id === d.chatId) soon();
     if (!chiefTurns.has(d.chatId)) chiefTurns.set(d.chatId, '');
     placeStatusLines();
-    if (state.view !== 'chief' || d.chatId !== state.chatId || sendingIn.has($('#view-chief form.composer'))) return;
+    if (state.view !== 'chief' || d.chatId !== state.chatId || MessageBox.sending($('#view-chief form.composer'))) return;
     if (state.chatStream) state.chatReload = true;
     else showChat(d.chatId);
   });

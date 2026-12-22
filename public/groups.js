@@ -782,7 +782,7 @@ function renderGroupChat() {
   if (!g) { if (state.groupsKnown) leaveBot(); return; } // deleted, here or in another app
   const key = `group:${g.id}`;
   if (root.dataset.group !== g.id) {
-    if (root.dataset.group) carry(root, `group:${root.dataset.group}`); // its unsent text waits for it (bot-chat.js)
+    if (root.dataset.group) MessageBox.leave($('form.composer', root)); // its unsent text waits for it
     root.dataset.group = g.id;
     delete root.dataset.sig;
     root.innerHTML = `
@@ -796,8 +796,7 @@ function renderGroupChat() {
       </div>
       <div class="chat-thread" id="group-thread"><div class="g-items"></div><div class="g-drafts"></div><div class="g-tail"></div></div>
       ${composerHTML(tr('Message {name}', { name: g.name }))}`;
-    wireComposer($('form.composer', root), (text, files, k) => sendToGroup(g.id, text, files, k), () => key, key);
-    putCarried($('form.composer', root), key);
+    MessageBox.wire($('form.composer', root), key, (m) => sendToGroup(g.id, m.text, m.files, m.key));
     holdChatEnd($('#group-thread', root));
     // A team's chat opens its panel too: its members and its notes. Its name and members follow its team in Projects.
     $('#group-settings').onclick = () => setPanel('toggle');
@@ -852,7 +851,7 @@ function renderGroupChat() {
       renderGroupChat();
     }));
     // An answer to the group's open question is a message to the group: the member that asked has the first turn.
-    wireChoices(items, (t, k) => sendFrom(form, () => sendToGroup(g.id, t, [], k)));
+    wireChoices(items, (t, k) => MessageBox.sendFrom(form, () => sendToGroup(g.id, t, [], k)));
     markSearch();
   }
   // From a search match: that reply, also in a chat that is drawn already. One further back than the page holds
@@ -981,7 +980,7 @@ function redrawGroup(groupId) {
 const isGoOn = (text) => /^[\s*_`"'.!]*go\s+on[\s*_`"'.!]*$/i.test(String(text ?? ''));
 
 // The owner writes in the group: one message, and the server gives the turns. Rejects when it did not go, with
-// nothing added to the chat (wireComposer, sendFrom). The words "Go on", typed while the group is stopped at the
+// nothing added to the chat (message-box.js). The words "Go on", typed while the group is stopped at the
 // limit, are no message: the server answers `wentOn` and the messages that go on, and nothing is added.
 // From Send until botdot answers the message stands in the chat as the page's own bubble (groupTailHTML); the
 // answer puts the server's message in its place, and a send that failed takes it away. Nothing is drawn for
@@ -1073,13 +1072,8 @@ async function takeBackInGroup(id, messageId, button) {
   try {
     const back = await api(`/group-chats/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' });
     if (groupChat?.id === id) { groupChat.items.delete(messageId); redrawGroup(id); }
-    const text = typeof back?.text === 'string' ? back.text : '';
-    if (here()) form?._takeBack?.(text, back?.attachments);
-    else {
-      // The owner opened another group meanwhile: kept for this group's own box, as a send that failed there is.
-      const kept = failedSends.get(`group:${id}`);
-      failedSends.set(`group:${id}`, { text: withFailed(text, kept?.text || ''), held: [...readyFiles(back?.attachments), ...(kept?.held || [])], err: kept?.err || null, sent: null });
-    }
+    // When the owner opened another group meanwhile: kept for this group's own box, as a send that failed there is.
+    MessageBox.takeBack(here() ? form : null, `group:${id}`, back);
   } catch (e) {
     if (button) button.disabled = false;
     if (e.status === 409) showBoxNote(here() ? form : null, tr('It has already started.'));

@@ -444,12 +444,7 @@ async function takeBack(chat, queuedId, button) {
     setQueued(chat, queuedIn(chat).filter((q) => q.id !== queuedId)); // gone at once; the feed's list follows
     // Into the message box. The Chief's chats share one; a bot's is built again for each bot, so when the owner
     // opened another bot meanwhile the message is kept for its own chat's box, as a send that failed there is.
-    const text = typeof back?.text === 'string' ? back.text : '';
-    if (kind === 'chief' || chatOpenIs(chat)) form?._takeBack?.(text, back?.attachments);
-    else {
-      const kept = failedSends.get(chat);
-      failedSends.set(chat, { text: withFailed(text, kept?.text || ''), held: [...readyFiles(back?.attachments), ...(kept?.held || [])], err: kept?.err || null, sent: null });
-    }
+    MessageBox.takeBack(kind === 'chief' || chatOpenIs(chat) ? form : null, chat, back);
   } catch (e) {
     takenBack.delete(queuedId); // it stays, or it started
     if (button) button.disabled = false;
@@ -550,7 +545,7 @@ function drawStatusLine(thread, chat, color, stop, held = false, doing = '') {
 // ---------- the sent message, there at once ----------
 
 // The owner's message from Send until the botdot server answered, by chat: "bot:<id>", "chief:<chatId>" ("chief:"
-// for a chat that is not made yet) or "group:<id>". One message goes at a time in a chat (sendingIn), so a chat has
+// for a chat that is not made yet) or "group:<id>". One message goes at a time in a chat (MessageBox), so a chat has
 // at most one. The page draws the owner's own words and files, as a waiting message is drawn, and decides nothing
 // else: this is the one place where it draws before the server spoke.
 // key: the message's (messageKey). It ties the bubble to the answer of its own request, which puts the server's

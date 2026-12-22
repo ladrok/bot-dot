@@ -3,6 +3,12 @@ package dev.botdot.app.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /** The catch-up line (CatchUp, ADR 299): shown after 4 hours away and not after 3, kept until what it points to or the Chief's chat is opened, never back for the same thing. */
@@ -150,5 +157,57 @@ class CatchUpTest {
         service.changeCatchUp { CatchUp.came(it, 20 * h) }
         assertEquals(CatchUp.Kept(20 * h, true, line.key), screen.catchUp.first(), "the key opened is not forgotten")
         assertNull(CatchUp.shown(screen.catchUp.first(), line), "and the same line does not come back")
+    }
+
+    /** A botdot that answers `GET /api/chief` with [answer]: a status and a body. */
+    private fun botdot(answer: () -> Pair<Int, String>) = Api("https://botdot.test", MockEngine { req ->
+        val (status, body) = if (req.url.encodedPath == "/api/chief") answer() else 404 to "{}"
+        respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+    })
+
+    private val chiefWithALine = """{"chief":{},"chats":[],"busy":false,"unread":0,"catchUp":{"key":"k","text":"Coder waits for your OK","target":{"kind":"needs"}}}"""
+    private val chiefWithNone = """{"chief":{},"chats":[],"busy":false,"unread":0}"""
+
+    @Test fun comingBackAfterHoursReadsTheChiefAndALineStaysUntilItIsOpened() = runTest {
+        val settings = Settings(Memory())
+        settings.changeCatchUp { CatchUp.came(it, 0) }
+        var now = 5 * h
+        val store = Store(backgroundScope, MutableStateFlow(botdot { 200 to chiefWithALine }))
+        val visit = CatchUpVisit(backgroundScope, store.chief, { now }) { settings }
+        visit.front(true)
+        waitUntil("the Chief is read") { store.chief.value.value?.catchUp?.key == "k" }
+        assertTrue(settings.catchUp.first().on, "a line: it stays")
+        visit.opened(CatchUp.Opened.Bot("coder"))
+        runCurrent()
+        assertTrue(settings.catchUp.first().on, "not what the line points to")
+        visit.opened(CatchUp.Opened.Needs)
+        waitUntil("the line ends") { !settings.catchUp.first().on }
+        assertEquals("k", settings.catchUp.first().done)
+        now = 6 * h
+        visit.front(false)
+        waitUntil("when the app was left is kept") { settings.catchUp.first().front == 6 * h }
+    }
+
+    @Test fun aReadWithNoLineEndsItForTheVisitAndOneThatFailsIsTriedAgainAMinuteLater() = runTest {
+        val settings = Settings(Memory())
+        settings.changeCatchUp { CatchUp.came(it, 0) }
+        var works = false
+        val store = Store(backgroundScope, MutableStateFlow(botdot { if (works) 200 to chiefWithNone else 500 to "{}" }))
+        val visit = CatchUpVisit(backgroundScope, store.chief, { 5 * h }) { settings }
+        visit.front(true)
+        waitUntil("the read failed") { store.chief.error.value != null }
+        assertTrue(settings.catchUp.first().on, "a read that failed settles nothing")
+        works = true
+        waitUntil("the next minute's read settles it", advanceBy = CatchUp.TICK_MS / 4) { !settings.catchUp.first().on }
+        visit.front(false)
+    }
+
+    @Test fun withNothingKeptOnThePhoneAVisitDoesNothing() = runTest {
+        val store = Store(backgroundScope, MutableStateFlow(null))
+        val visit = CatchUpVisit(backgroundScope, store.chief, { 0 }) { null }
+        visit.front(true)
+        visit.opened(CatchUp.Opened.Chief)
+        runCurrent()
+        assertNull(store.chief.value.value)
     }
 }

@@ -1,11 +1,10 @@
 package dev.botdot.app.ui
 
 import dev.botdot.app.data.ListWidth
+import dev.botdot.app.data.CatchUp
 import dev.botdot.app.data.Keypad
 import dev.botdot.app.data.without
 import dev.botdot.app.data.CHIEF_COLOR
-import dev.botdot.app.data.botAsks
-import dev.botdot.app.data.botSub
 import dev.botdot.app.data.ListLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -86,9 +85,7 @@ import dev.botdot.app.data.Groups
 import dev.botdot.app.data.OpeningLine
 import dev.botdot.app.data.Run
 import dev.botdot.app.data.WhatsNew
-import dev.botdot.app.data.homeQuestion
 import dev.botdot.app.data.questionChat
-import dev.botdot.app.data.hasPinsShared
 import dev.botdot.app.data.jobWaits
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -135,24 +132,17 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     val scope = rememberCoroutineScope()
     // What the app keeps (Store): shown at once, and kept up to date from the live feed.
     val store = app.store
-    val bots by store.bots.value.collectAsState()
-    val error by store.bots.error.collectAsState()
+    // Everything Home says, decided once for both phones (HomeState, ADR 376): the rows and keys, what waits, where a tap leads.
+    val home by rememberHome(app)
+    val bots = home.bots
+    val error = home.error
     // The groups: none from a botdot server without them, and then nothing below draws or offers one.
-    val groupsNow by store.groups.value.collectAsState()
+    val groupsNow = home.groups
     val groups = groupsNow.orEmpty()
-    // Each bot in one space (#841): a project's team bots and team chats are drawn in that project, not here; the
-    // search still finds them.
-    val projectList by store.projectList.collectAsState()
-    val companyNow by store.company.value.collectAsState()
-    val featuresNow = store.version.value.collectAsState().value?.features
-    val projects = remember(featuresNow, projectList, companyNow) { dev.botdot.app.data.Spaces.projects(featuresNow, projectList, companyNow?.company) }
-    val spaceOfBot = remember(projects) { dev.botdot.app.data.Spaces.spaceOfBot(projects) }
-    val turnLines by store.turnLines.value.collectAsState() // what each member at work in a group said it is doing
     var refreshing by remember { mutableStateOf(false) }
 
-    val server by store.version.value.collectAsState() // for the app update banner
-    // The pinned bots and groups in one order (#276): a server from before it keeps the pinned groups after the bots.
-    val shared = hasPinsShared(server?.features)
+    val server = home.version // for the app update banner
+    val shared = home.shared
     // Feedback beside Settings (#216): shown when the front door says it goes to an admin page, asked once per server.
     var feedbackOn by remember(api) { mutableStateOf(false) }
     var feedbackShots by remember(api) { mutableStateOf(false) } // and takes screenshots (#223)
@@ -202,30 +192,26 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     if (feedbackOpen) FeedbackDialog(shotsOn = feedbackShots, developers = feedbackDevelopers, reports = if (feedbackReports) ({ api?.let { dev.botdot.app.data.FrontDoorDesk(it).myReports() } ?: Feedback.MyReports(emptyList(), tr("Can't reach botdot.")) }) else null, send = { kind, text, shots -> (api ?: throw ApiException(tr("Can't reach botdot."))).sendFeedback(kind, text, shots) }, onClose = { feedbackOpen = false })
     val context = androidx.compose.ui.platform.LocalContext.current
     // One small head per thing that waits, in the colour of the bot it's about (the Chief's for the rest).
-    val waiting by store.waiting.collectAsState(initial = emptyList())
+    val waiting = home.waiting
     val chiefWho = chiefNamed()
     val chiefName = chiefWho.name
     val needsWho = remember(waiting, chiefWho) { waiting.map { if (it.color == null) chiefWho else Named("", it.color, it.outfit) } }
     val needs = waitingCount(waiting) // the one count, for the list's row and for Home's tab
-    val chief by store.chief.value.collectAsState()
-    val chiefBusy = chief?.busy == true // the logo's dot pulses while it works
-    // The catch-up line under the Chief's row (CatchUp, ADR 299): the server's, while this app shows it. A tap opens what it points to, which ends it (MainActivity).
-    val kept by app.settings.catchUp.collectAsState(initial = dev.botdot.app.data.CatchUp.Kept())
-    val catchLine = dev.botdot.app.data.CatchUp.shown(kept, chief?.catchUp)
-    val catchUpRow: (@Composable () -> Unit)? = catchLine?.let { line ->
+    val chiefBusy = home.chiefBusy // the logo's dot pulses while it works
+    // The catch-up line under the Chief's row (CatchUp, ADR 299). A tap opens what it points to, which ends it (MainActivity).
+    val catchUpRow: (@Composable () -> Unit)? = home.catchUp?.let { line ->
         {
             CatchUpRow(line) {
-                val t = line.target
-                when {
-                    t.kind == "bot" && bots.orEmpty().any { it.id == t.id } -> onBot(t.id)
-                    t.kind == "needs" -> onNeedsYou()
-                    else -> onChief() // what it pointed to is gone
+                when (val to = home.catchUpOpens(line)) {
+                    is CatchUp.Opened.Bot -> onBot(to.id)
+                    CatchUp.Opened.Needs -> onNeedsYou()
+                    CatchUp.Opened.Chief -> onChief()
                 }
             }
         }
     }
-    val dash by store.dashboard.value.collectAsState()
-    val first = chief?.homeQuestion(dash, bots, groups, needs)
+    val dash = home.dashboard
+    val first = home.homeQuestion
     @Composable fun EmptyTeam() {
         if (first != null) HomeQuestion(first, Modifier.padding(Space.s16)) { onOpen("chief/$it") }
         else Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
@@ -257,7 +243,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     var searching by rememberSaveable { mutableStateOf(false) } // the search box shows only once you ask for it
     val q = if (figures) "" else dev.botdot.app.data.HomeSearch.query(query) // a list of figures has no search box
     var hits by remember { mutableStateOf<List<ChatHit>>(emptyList()) }
-    val searchesGroups = dev.botdot.app.data.hasGroups(featuresNow) // with the members' turns in the groups
+    val searchesGroups = dev.botdot.app.data.hasGroups(server?.features) // with the members' turns in the groups
     LaunchedEffect(q, api, searchesGroups) {
         SearchMarks.terms = SearchMarks.of(q) // marked in the chats you open from here
         hits = emptyList()
@@ -273,10 +259,10 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     var dragging by remember { mutableStateOf<String?>(null) }
     val haptic = LocalHapticFeedback.current
     // Categories you folded: only their heading shows (remembered on this phone).
-    val folded by app.settings.foldedGroups.collectAsState(initial = emptySet())
+    val folded = home.folded
     fun syncLayout() {
         if (dragging != null) return
-        val rows = ListLayout.rows(bots.orEmpty(), groups, folded, shared)
+        val rows = home.rows
         pins.clear()
         pins.addAll(rows.pins)
         layout.clear()
@@ -291,10 +277,6 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     // Worked out once per list of bots, not again for every row that's drawn.
     val byId = remember(bots) { bots.orEmpty().associateBy { it.id } }
     val groupById = remember(groupsNow) { groups.associateBy { ListLayout.groupRow(it.id) } }
-    val categoryBots = remember(bots) { bots.orEmpty().filter { it.pinned == 0 }.groupBy { it.group } }
-    // Each bot's last run that said something: its row shows that, and when.
-    val recent by store.recent.value.collectAsState()
-    val lastRun = remember(recent) { recent.orEmpty().filterNot { it.quiet }.groupBy { it.botId }.mapValues { it.value.first() } }
 
     val listState = rememberLazyListState()
     // The dragged row passes a row: they swap. Above the big figures it's pinned; past a heading it's in that category.
@@ -344,29 +326,12 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         pins.add(b, pins.removeAt(a))
         haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
-    // What a bot's row says under its name: what it's doing, or the last thing it said.
-    val lines by store.lines.lines.collectAsState() // what each working bot's line reads
-    fun sub(b: Bot): String = botSub(b, lastRun[b.id], lines["bot:${b.id}"])
-    fun asks(b: Bot): Boolean = botAsks(b, lastRun[b.id]) != null // its row reads "Asks: …", with the mark
-    // The bots a card in Needs you waits for: their keys say Needs you (#397).
-    val waitingBots = remember(waiting) { waiting.mapNotNull { it.bot?.takeIf(String::isNotEmpty) }.toSet() }
-    // The bots that ask in their own chat, and the run whose reply asks (docs/api.md, "A bot that asks").
-    val askingRuns = remember(bots) { bots.orEmpty().filter { dev.botdot.app.data.ProjectRules.question(it) != null }.associate { it.id to it.asks?.runId } }
-    // The team chats whose team waits on its project's page (a member's own ask too): their keys say Needs you as the chip does.
-    val teamKeysWaiting = remember(projects, waiting, groupsNow, bots) {
-        dev.botdot.app.data.Spaces.teamKeysWaiting(projects, waiting, groups, askingRuns.keys.toList())
-    }
-    // A key that says Needs you opens what waits (Keypad.waitTarget), not only the chat the key stands for: the question
-    // a bot asks, or a member put in a group, at its reply, marked for a moment; a card at the end of the chat it stands in. A
-    // key that waits for nothing found, or says anything else, opens its own chat.
+    // A key that says Needs you opens what waits (HomeState.opens), not only the chat the key stands for: the question a bot
+    // asks, or a member put in a group, at its reply, marked for a moment; a card at the end of the chat it stands in. A key
+    // that waits for nothing found, or says anything else, opens its own chat.
     val openKey = { k: Keypad.Key ->
-        val needs = when (k) {
-            is Keypad.Key.OfBot -> Keypad.botStatus(k.bot, lastRun[k.bot.id], waiting = k.bot.id in waitingBots).kind == Keypad.StatusKind.NEEDS
-            is Keypad.Key.OfGroup -> groupLine(k.group, bots.orEmpty(), turnLines).let { !it.working && (it.asks || k.group.id in teamKeysWaiting) }
-        }
-        val to = if (needs) Keypad.waitTarget(k, waiting, askingRuns, groups, projects) else null
         app.jump = null
-        when (to) {
+        when (val to = home.opens(k)) {
             is Keypad.Wait.Question -> {
                 if (to.runId != null) app.jump = if (to.group) ChatHit(runId = to.runId, group = GroupRef(to.id, "")) else ChatHit(runId = to.runId, bot = BotRef(id = to.id))
                 if (to.group) onGroup(to.id) else onBot(to.id)
@@ -383,7 +348,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     // A bot row you can press and hold, then drag.
     @Composable
     fun ReorderableCollectionItemScope.BotRow(b: Bot, lifted: Boolean) {
-        Contact(b.color, b.state, b.name, sub(b), listTime(lastRun[b.id]?.startedAt), active = b.id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = asks(b), modifier = Modifier.longPressDraggableHandle(
+        Contact(b.color, b.state, b.name, home.sub(b), listTime(home.lastRun(b.id)?.startedAt), active = b.id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = home.asks(b), modifier = Modifier.longPressDraggableHandle(
             onDragStarted = { dragging = b.id; haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
             onDragStopped = { dropped() },
         )) { openKey(Keypad.Key.OfBot(b)) }
@@ -392,7 +357,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
     // bot's name before it; while a member works, who it is and its opening line; "… asks" with the mark when one asks.
     @Composable
     fun GroupContact(g: Group, modifier: Modifier = Modifier, lifted: Boolean = false) {
-        val line = groupLine(g, bots.orEmpty(), turnLines)
+        val line = home.groupLine(g)
         val members = Groups.members(g, bots.orEmpty())
         Contact(line.color, if (line.working) "working" else "idle", g.name, line.text, listTime(g.last?.at), active = ListLayout.groupRow(g.id) == active, lifted = lifted,
             unread = g.unread, asks = line.asks, who = line.who, picture = { GroupPicture(members, 40) }, modifier = modifier) { openKey(Keypad.Key.OfGroup(g)) }
@@ -424,7 +389,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             AppUpdateBanner(api, server) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
         }
         // Needs you first: it is the one thing that waits for the owner (#1187); the Board's numbers under it.
-        if (needs > 0) NeedsRows(waiting, projectOf = { spaceOfBot[it] }, onReview = onNeedsYou, onChat = { w -> app.jump = w.question; w.group?.let(onGroup) ?: w.bot?.let(onBot) ?: onNeedsYou() }, onAnswer = { id, yes ->
+        if (needs > 0) NeedsRows(waiting, projectOf = { home.projectOf(it) }, onReview = onNeedsYou, onChat = { w -> app.jump = w.question; w.group?.let(onGroup) ?: w.bot?.let(onBot) ?: onNeedsYou() }, onAnswer = { id, yes ->
             scope.launch {
                 runCatching { (api ?: throw ApiException(tr("Can't reach botdot."))).answerAsk(id, yes) }
                     .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Couldn't answer"), android.widget.Toast.LENGTH_LONG).show() }
@@ -435,14 +400,13 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         RoomsRow(app) { onOpen("rooms") }
     }
     // The wide list's rows and a phone's sections: the list's own order cut into pages, each bot and group a row or a key that says what its row says.
-    val pages = remember(bots, groupsNow, panel, sections, shared) { if (panel || sections) Keypad.pages(bots.orEmpty(), groups, shared) else emptyList() }
+    val pages = remember(home, panel, sections) { if (panel || sections) home.keypad else emptyList() }
     // A working key's time moves on once a minute.
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
     fun look(k: Keypad.Key): KeyLook = when (k) {
         is Keypad.Key.OfBot -> k.bot.let { b ->
-            val r = lastRun[b.id]
+            val r = home.lastRun(b.id)
             val running = b.running || r?.isRunning == true
-            val status = Keypad.botStatus(b, r, waiting = b.id in waitingBots)
             // How long it has worked, from the run that is going; a run not in the list yet: no time. Else when its last run
             // started, which stands beside "Watching" as its "last" (ADR 187).
             val time = when {
@@ -451,21 +415,19 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 else -> ""
             }
             // A bot that asks shows its question alone: its pill says Needs you.
-            KeyLook(b.name, sub(b).removePrefix(tr("Asks:") + " "), b.color, b.state, outfit = b.outfit, unread = b.unread, asks = asks(b), status = status, time = time,
-                waits = Keypad.waits(needs = asks(b) || b.id in waitingBots, unread = b.unread))
+            KeyLook(b.name, home.keyLine(k), b.color, b.state, outfit = b.outfit, unread = b.unread, asks = home.asks(b), status = home.status(k), time = time, waits = home.waits(k))
         }
         is Keypad.Key.OfGroup -> {
-            val line = groupLine(k.group, bots.orEmpty(), turnLines)
+            val line = home.groupLine(k.group)
             KeyLook(k.group.name, line.text, line.color, if (line.working) "working" else "idle", who = line.who, unread = k.group.unread, asks = line.asks, members = Groups.members(k.group, bots.orEmpty()),
-                status = Keypad.groupStatus(k.group, working = line.working, asks = line.asks || k.group.id in teamKeysWaiting), time = listTime(k.group.last?.at),
-                waits = Keypad.waits(needs = line.asks || k.group.id in teamKeysWaiting, unread = k.group.unread))
+                status = home.status(k), time = listTime(k.group.last?.at), waits = home.waits(k))
         }
     }
     // "Waiting on me" (#2074): the rows and keys of what waits on the owner, and the open chat, so opening one (which
     // reads its replies) does not take it away. A search looks through every bot. Kept on this phone.
-    val waitingOnly by app.settings.listWaiting.collectAsState(initial = false)
-    val waitingCount = pages.sumOf { page -> page.keys.count { look(it).waits } }
-    val shownPages = if (waitingOnly) Keypad.only(pages) { look(it).waits || it.id == active } else pages
+    val waitingOnly = home.waitingOnly
+    val waitingCount = remember(home) { home.waitingCount }
+    val shownPages = remember(home, active, panel, sections) { if (panel || sections) home.sections(active) else emptyList() }
     val setWaiting = { on: Boolean -> scope.launch { app.settings.setListWaiting(on) }; Unit }
     var askSearch by remember { mutableIntStateOf(0) } // Ctrl+K: into the search box, shown or not
     // The rail's search (#840): into the search box, as Ctrl+K.
@@ -539,17 +501,17 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 // A row dragged to another place or page: saved as the list's drag saves a row.
                 onMove = { k, place -> saved(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) },
             ) {
-                if (error != null) item(key = "error") { Text(error!!, color = p.err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Space.s16)) }
+                if (error != null) item(key = "error") { Text(error, color = p.err, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Space.s16)) }
                 if (dev.botdot.app.data.AppUpdate.newer(server) != null) item(key = "update") {
                     Column(Modifier.padding(horizontal = Space.s12, vertical = Space.s8)) {
                         AppUpdateBanner(api, server) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }
                 }
                 // The top group, as the web page's: Home (the Board), the Chief and Needs you, the one thing that waits for the owner.
-                topGroup(active, chiefName, chiefBusy, chief?.unread ?: 0, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
+                topGroup(active, chiefName, chiefBusy, home.chiefUnread, needs, onBoard = onHome, onChief = onChief, onNeeds = onNeedsYou, catchUp = catchUpRow)
                 item(key = "rooms") { RoomsRow(app) { onOpen("rooms") } }
                 if (pages.isNotEmpty()) item(key = "waiting") { WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s8, vertical = Space.s4), onChange = setWaiting) }
-                if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
+                if (home.nothingWaits(active)) item(key = "nothing-waits") { NothingWaits { setWaiting(false) } }
                 if (first == null && bots?.isEmpty() == true && groups.isEmpty()) item(key = "empty") {
                     Text(tr("No bots yet. Ask the Chief of Staff to make one."), color = p.muted, modifier = Modifier.padding(Space.s16))
                 }
@@ -561,11 +523,11 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
             onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            KeypadSections(shownPages, ::look, onKey = openKey, onChief = onChief, aboveChief = { catchUpRow?.invoke() }, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = chief?.unread ?: 0, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
+            KeypadSections(shownPages, ::look, onKey = openKey, onChief = onChief, aboveChief = { catchUpRow?.invoke() }, modifier = Modifier.fillMaxSize().navigationBarsPadding(), chiefUnread = home.chiefUnread, chiefBusy = chiefBusy, folded = folded, onFold = foldPage,
                 onMove = if (waitingOnly) null else ({ k, place -> save(k.id, ListLayout.change(place, group = k is Keypad.Key.OfGroup, pinned = k.pinned)) })) {
                 AboveKeys()
                 if (pages.isNotEmpty()) WaitingSwitch(waitingOnly, waitingCount, Modifier.padding(horizontal = Space.s12).padding(top = Space.s8), onChange = setWaiting)
-                if (waitingOnly && pages.isNotEmpty() && Keypad.nothingWaits(shownPages, waitingCount)) NothingWaits { setWaiting(false) }
+                if (home.nothingWaits(active)) NothingWaits { setWaiting(false) }
                 if (bots != null && pages.isEmpty()) EmptyTeam()
             }
         }
@@ -576,7 +538,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         ) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
                 if (error != null) item {
-                    Text(error!!, color = p.err, style = if (figures) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(if (figures) Space.s8 else Space.s16))
+                    Text(error, color = p.err, style = if (figures) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(if (figures) Space.s8 else Space.s16))
                 }
                 if (dev.botdot.app.data.AppUpdate.newer(server) != null && !figures) item {
                     Column(Modifier.padding(horizontal = Space.s12, vertical = Space.s8)) {
@@ -594,9 +556,9 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                 val list = bots.orEmpty()
                 if (q.isNotEmpty()) {
                     // Searching: the bots that match, then the messages, instead of the usual list.
-                    if (dev.botdot.app.data.HomeSearch.chief(q, chiefName)) item(key = "chief") { Contact(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, "", outfit = FigureDef.CHIEF, unread = chief?.unread ?: 0, onClick = onChief) }
+                    if (dev.botdot.app.data.HomeSearch.chief(q, chiefName)) item(key = "chief") { Contact(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, "", outfit = FigureDef.CHIEF, unread = home.chiefUnread, onClick = onChief) }
                     items(dev.botdot.app.data.HomeSearch.bots(q, list), key = { it.id }) { b ->
-                        Contact(b.color, b.state, b.name, sub(b), listTime(lastRun[b.id]?.startedAt), outfit = b.outfit, unread = b.unread, asks = asks(b)) { openKey(Keypad.Key.OfBot(b)) }
+                        Contact(b.color, b.state, b.name, home.sub(b), listTime(home.lastRun(b.id)?.startedAt), outfit = b.outfit, unread = b.unread, asks = home.asks(b)) { openKey(Keypad.Key.OfBot(b)) }
                     }
                     items(dev.botdot.app.data.HomeSearch.groups(q, groups, list), key = { ListLayout.groupRow(it.id) }) { g -> GroupContact(g) }
                     if (hits.isNotEmpty()) item(key = "hits") {
@@ -619,23 +581,23 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                             val ground by animateColorAsState(pinsGround(p, dragRow, LocalGround.current), tween(200), label = "pins")
                             // A list of figures has no room for a row of them: one under the other, in the order they have.
                             if (figures) Column(Modifier.fillMaxWidth().padding(vertical = Space.s4).background(ground), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Pin(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, active = active == CHIEF, outfit = FigureDef.CHIEF, unread = chief?.unread ?: 0, onClick = onChief)
+                                Pin(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, active = active == CHIEF, outfit = FigureDef.CHIEF, unread = home.chiefUnread, onClick = onChief)
                                 for (id in pins) {
                                     val g = groupById[id]
                                     val b = byId[id]
                                     if (g != null) {
-                                        val line = groupLine(g, list, turnLines)
+                                        val line = home.groupLine(g)
                                         Pin(line.color, "idle", g.name, active = id == active, unread = g.unread, asks = line.asks, picture = { GroupPicture(Groups.members(g, list), 52) }) { openKey(Keypad.Key.OfGroup(g)) }
-                                    } else if (b != null) Pin(b.color, b.state, b.name, active = id == active, outfit = b.outfit, unread = b.unread, asks = asks(b)) { openKey(Keypad.Key.OfBot(b)) }
+                                    } else if (b != null) Pin(b.color, b.state, b.name, active = id == active, outfit = b.outfit, unread = b.unread, asks = home.asks(b)) { openKey(Keypad.Key.OfBot(b)) }
                                 }
                             }
                             else LazyRow(Modifier.fillMaxWidth().padding(horizontal = Space.s8, vertical = Space.s4).clip(Radius.card).background(ground), state = pinState) {
-                                item(key = CHIEF) { Pin(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, active = active == CHIEF, outfit = FigureDef.CHIEF, unread = chief?.unread ?: 0, onClick = onChief) }
+                                item(key = CHIEF) { Pin(CHIEF_COLOR, if (chiefBusy) "working" else "idle", chiefName, active = active == CHIEF, outfit = FigureDef.CHIEF, unread = home.chiefUnread, onClick = onChief) }
                                 items(pins, key = { it }) { id ->
                                     // A pinned group: its picture as a big figure, in its place among the pinned ones.
                                     groupById[id]?.let { g ->
                                         ReorderableItem(pinReorder, key = id) { lifted ->
-                                            val line = groupLine(g, list, turnLines)
+                                            val line = home.groupLine(g)
                                             val members = Groups.members(g, list)
                                             Pin(line.color, "idle", g.name, active = id == active, lifted = lifted, unread = g.unread, asks = line.asks, picture = { GroupPicture(members, 52) }, modifier = dragHandle(id)) { openKey(Keypad.Key.OfGroup(g)) }
                                         }
@@ -643,7 +605,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                                     }
                                     val b = byId[id] ?: return@items
                                     ReorderableItem(pinReorder, key = id) { lifted ->
-                                        Pin(b.color, b.state, b.name, active = id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = asks(b), modifier = Modifier.longPressDraggableHandle(
+                                        Pin(b.color, b.state, b.name, active = id == active, lifted = lifted, outfit = b.outfit, unread = b.unread, asks = home.asks(b), modifier = Modifier.longPressDraggableHandle(
                                             onDragStarted = { dragging = id; haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
                                             onDragStopped = { dropped() },
                                         )) { openKey(Keypad.Key.OfBot(b)) }
@@ -656,8 +618,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                         ListLayout.isHeading(row) -> ReorderableItem(reorder, key = row) {
                             // Tap to fold or open the category; folded, a green dot says one of its bots is working.
                             val category = ListLayout.categoryOf(row)
-                            val members = categoryBots[category].orEmpty()
-                            val isFolded = category in folded
+                            val isFolded = home.isFolded(category)
                             val turn by animateFloatAsState(if (isFolded) -90f else 0f, tween(200), label = "fold")
                             // A list of figures has no room for a category's name: a line stands where it begins.
                             if (figures) Box(Modifier.fillMaxWidth().padding(horizontal = Space.s16, vertical = Space.s8).height(1.dp).background(p.line))
@@ -666,7 +627,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
                                 Text(category.ifEmpty { tr("Other") }, color = p.muted, fontSize = Type.s14, fontWeight = FontWeight.Normal)
                                 Spacer(Modifier.size(6.dp))
                                 Text("▾", color = p.faint, fontSize = Type.s12, modifier = Modifier.graphicsLayer { rotationZ = turn })
-                                if (isFolded && members.any { it.running }) {
+                                if (home.foldedWorks(category)) {
                                     Spacer(Modifier.size(8.dp))
                                     Box(Modifier.size(7.dp).clip(Radius.pill).background(p.ok))
                                 }

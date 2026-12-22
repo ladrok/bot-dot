@@ -163,12 +163,12 @@ test("a fixed tile's name is drawn in the owner's language, by its id, once the 
 
 test('the chats send the tile, keep it on the waiting and the sent bubble, and clear it when the message went', () => {
   const bot = source('public/bot-chat.js');
-  assert.match(bot, /wireComposer\(form, \(text, files, key, card\) => runBotAbout\([^\n]*, card\),\s*\(\) => `bot:\$\{bot\.id\}`, bot\.id, \(\) => globalThis\.BoardEdit\?\.cardFor\('bot', bot\.id\)\)/);
+  assert.match(bot, /MessageBox\.wire\(form, `bot:\$\{bot\.id\}`, \(\{ text, files, key, card \}\) => runBotAbout\([^\n]*, card\)\)/);
   assert.match(bot, /\.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\)/);
   assert.match(bot, /globalThis\.BoardEdit\?\.sent\(card\)/);
   assert.match(bot, /globalThis\.BoardEdit\?\.aboutHTML\(r\.card\)/);
   const chief = source('public/chief.js');
-  assert.match(chief, /sendToChiefAbout\(text, attachments, key, card\).*globalThis\.BoardEdit\?\.cardFor\('chief', state\.chatId\)/);
+  assert.match(chief, /\(\{ text, files, key, card \}\) => sendToChiefAbout\(text, files, key, card\)/);
   assert.match(chief, /body: \{ text, attachments, key, \.\.\.\(card \? \{ card: card\.card, project: card\.project \} : \{\}\), \.\.\.\(voice \? \{ voice: true, \.\.\.\(unsaid \? \{ unsaid \} : \{\}\) \} : \{\}\) \}/);
   assert.match(chief, /globalThis\.BoardEdit\?\.aboutHTML\(m\.card\)/);
   const replies = source('public/replies.js');

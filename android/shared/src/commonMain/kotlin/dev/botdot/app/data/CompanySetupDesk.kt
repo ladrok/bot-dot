@@ -28,8 +28,9 @@ data class StarterRow(val key: String, val label: String, val on: Boolean, val g
 data class MadeBot(val name: String, val color: String?, val lead: Boolean)
 
 /**
- * What a project's setup shows (ADR 242: the iPhone draws it). [sources] are the start screen's, before Go; [scratch]:
- * Start from scratch is offered; [review]: Review first step is (a proposal waits); [approve] is the review's button.
+ * What a project's setup shows (ADR 242: the iPhone draws it all, Android its steps and review). [sources] are the
+ * start screen's, before Go; [scratch]: Start from scratch is offered; [review]: Review first step is (a proposal
+ * waits); [approve] is the review's button.
  */
 data class SetupState(
     val phase: SetupPhase,
@@ -47,6 +48,8 @@ data class SetupState(
     /** The review's bots as cards (#2450), as the Team step draws them, and the choices of their "Asks first". */
     val cards: List<SetupBotCard>,
     val asks: List<SetupOption>,
+    /** "Add a bot" on the review: the owner's bots that can join as they are (ADR 244); none: it asks the Chief. */
+    val joinable: List<Bot>,
     val teamChat: List<TeamLine>,
     val canUndo: Boolean,
     val starter: List<StarterRow>,
@@ -68,8 +71,8 @@ data class SetupState(
 
 /**
  * A project's setup for both phones (Android's CompanyUi, CompanyScreen's StartForm, ProjectCreationIntro and
- * TeamStep): what each screen shows ([state]) and what each tap sends, from the Store's company. Android draws the same
- * rules in its own screens; the iPhone draws [state].
+ * TeamStep): what each screen shows ([state]) and what each tap sends, from the Store's company. The iPhone draws all of
+ * [state]; Android its phase, its steps and its review, with a start screen and a conversation page of its own.
  */
 class CompanySetupDesk(private val store: Store, private val api: Api, private val scope: CoroutineScope) {
     private data class Local(
@@ -100,11 +103,13 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
 
     val state: StateFlow<SetupState> = combine(store.company.value, store.company.error, store.version.value, store.bots.value, both) { held, error, v, bots, (l, s) ->
         of(held, error, v?.features.orEmpty(), bots.orEmpty(), l, s)
-    }.stateIn(scope, SharingStarted.Eagerly, of(null, null, emptyList(), emptyList(), Local(), steps.held.value))
+    }.stateIn(scope, SharingStarted.Eagerly, of(store.company.value.value, store.company.error.value, store.version.value.value?.features.orEmpty(), store.bots.value.value.orEmpty(), Local(), steps.held.value))
 
     init {
-        // What the step on screen waits for, asked of botdot as it shows (Android's LaunchedEffects). Also when a save
-        // ends, which need not change the state: the next question's chips wait for it (#2383). The count of saves is
+        // The project already held is the steps' from the first state on, so a tap on it is kept.
+        company()?.let(steps::follow)
+        // What the step on screen waits for, asked of botdot as it shows. Also when a save ends, which need not
+        // change the state: the next question's chips wait for it (#2383). The count of saves is
         // read as it is now, not as the flow last carried it, so a change drawn before its save is counted waits too.
         // The project is read as it is now too: the state can still carry it from before an answer, and chips asked
         // on that would be built on the old answers (#2397). And when an ask for chips ends, which also need not
@@ -116,6 +121,7 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
                 steps.held.map { it.asking }.distinctUntilChanged(),
             ) { s, _, _ -> s }.collect { s ->
                 val c = company()?.takeIf { it.id == s.company?.id }
+                if (c != null) steps.follow(c)
                 if (s.phase == SetupPhase.STEPS && c != null) steps.react(c, s.steps?.at ?: "about", local.value.saving)
                 if (s.phase == SetupPhase.REVIEW && c != null) steps.reviewing(c)
             }
@@ -252,6 +258,9 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
         }
     }
 
+    /** Another project is shown, or one just made: its setup opens where it stands, not at the last one's step. */
+    fun startOver() = local.update { it.copy(step = null) }
+
     /** "Review first step": the proposal the Chief staged, its team's cards. */
     fun review() = local.update { it.copy(step = "team") }
 
@@ -263,16 +272,43 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
     /** Back from the review: to the conversation, or to About in a setup without it. */
     fun back() = local.update { it.copy(step = if (company()?.conversation == true) null else "about") }
 
+    /** A bot renamed in place; an empty name or the one it has changes nothing. */
     fun rename(key: String, name: String) {
         val c = company() ?: return
         val n = name.trim()
-        if (n.isEmpty()) return
+        if (n.isEmpty() || c.proposed()?.firstOrNull { it.key == key }?.name == n) return
         saveProposal(CompanySetup.edited(c.proposal.orEmpty(), key, mapOf("name" to JsonPrimitive(n))))
     }
 
     fun remove(key: String) {
         val c = company() ?: return
         saveProposal(CompanySetup.removed(c.proposal.orEmpty(), key))
+    }
+
+    /**
+     * "Add a bot" on the review: the owner's bots [picked] join the team as they are (ADR 244). It throws with botdot's
+     * words when refused, for a picker that stays open and shows them; Approve waits for it (docs/api.md).
+     */
+    @Throws(Exception::class)
+    suspend fun join(picked: List<String>) {
+        val c = company() ?: return
+        local.update { it.copy(saving = it.saving + 1) }
+        try {
+            store.tookProject(api.patchCompany(CompanySetup.patch(CompanySetup.joined(c.proposal.orEmpty(), store.bots.value.value.orEmpty(), picked))))
+        } finally {
+            local.update { it.copy(saving = it.saving - 1) }
+        }
+    }
+
+    /** [join] for a picker that closes at once (the iPhone's): whether they joined; a refusal is said. */
+    @Throws(Exception::class)
+    suspend fun joinOrSay(picked: List<String>): Boolean = try {
+        join(picked)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        say(e.message); false
     }
 
     private fun saveProposal(next: List<kotlinx.serialization.json.JsonObject>) = save(CompanySetup.patch(next)) { it.copy(proposal = next) }
@@ -308,14 +344,15 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
 
     /**
      * "Approve first step" (or "Create N bots" in a setup without the conversation): the team is made from the proposal
-     * reviewed; a refusal goes back to the review. Nothing goes while an edit is on its way (docs/api.md).
+     * reviewed; a refusal goes back to the review. Nothing goes while an edit is on its way (docs/api.md). [review]: the
+     * [Company.creationReview] of the proposal the screen shows, so botdot refuses one that changed under the tap.
      */
     @Throws(Exception::class)
-    suspend fun approve(): Boolean {
+    suspend fun approve(review: String?): Boolean {
         val c = company() ?: return false
         if (c.proposed().isNullOrEmpty()) return false
         if (!claim({ it.creating || (c.conversation && (it.saving > 0 || it.sending)) }) { it.copy(creating = true, step = "start") }) return false
-        val ok = try { call { it.createTeam(c.creationReview) } } finally { local.update { it.copy(creating = false) } }
+        val ok = try { call { it.createTeam(review) } } finally { local.update { it.copy(creating = false) } }
         if (!ok) local.update { it.copy(step = "team") }
         return ok
     }
@@ -353,13 +390,19 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
         }
     }
 
+    /**
+     * One call that answers the project; whether it went. What botdot refused may be what it no longer has: the project
+     * is read again.
+     */
     private suspend fun call(block: suspend (Api) -> Company): Boolean = try {
         store.tookProject(block(api))
         true
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        say(e.message); false
+        say(e.message)
+        scope.launch { runCatching { store.company.refresh() } }
+        false
     }
 
     private fun of(held: CompanyHeld?, error: String?, features: List<String>, bots: List<Bot>, l: Local, sl: SetupSteps.Local): SetupState {
@@ -393,6 +436,7 @@ class CompanySetupDesk(private val store: Store, private val api: Api, private v
             proposed = proposed,
             cards = c?.takeIf { phase == SetupPhase.REVIEW }?.let { steps.review(it, features, bots, sl) }.orEmpty(),
             asks = if (phase == SetupPhase.REVIEW) steps.asks() else emptyList(),
+            joinable = c?.takeIf { phase == SetupPhase.REVIEW && CompanySetup.EXISTING_FEATURE in features }?.let { CompanySetup.existing(bots, proposed) }.orEmpty(),
             teamChat = c?.teamChat.orEmpty(),
             canUndo = c?.canUndo == true,
             starter = starter?.let { s -> s.goals.map { StarterRow(it.key, ProjectStarter.label(it), it.on, true) } + s.cards.map { StarterRow(it.key, it.ask, it.on, false) } }.orEmpty(),

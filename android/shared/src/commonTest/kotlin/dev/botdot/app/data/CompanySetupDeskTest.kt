@@ -185,7 +185,7 @@ class CompanySetupDeskTest {
         assertEquals(listOf("Menu · 10", "Orders"), r.starter.map { it.label })
         assertEquals("Approve first step", r.approve)
         assertTrue(r.approveOn)
-        assertTrue(desk.approve())
+        assertTrue(desk.approve(desk.state.value.company?.creationReview))
         assertEquals("""{"review":"r1"}""", fake.asked().single { it.path == "/company/start" }.body, "the proposal reviewed")
         until("it runs") { desk.state.value.phase == SetupPhase.RUNNING }
     }
@@ -258,11 +258,11 @@ class CompanySetupDeskTest {
         desk.rename("a", " Ada Lovelace ")
         until("drawn at once") { desk.state.value.proposed.first().name == "Ada Lovelace" }
         until("an edit on its way: Approve is off") { !desk.state.value.approveOn }
-        assertFalse(desk.approve())
+        assertFalse(desk.approve(desk.state.value.company?.creationReview))
         held.complete(Unit)
         until("saved") { desk.state.value.approveOn }
         assertTrue(Api.JSON.parseToJsonElement(fake.asked().single { it.method == "PATCH" }.body).toString().contains("Ada Lovelace"))
-        assertFalse(desk.approve())
+        assertFalse(desk.approve(desk.state.value.company?.creationReview))
         until("refused: back on the review, saying why") { desk.state.value.phase == SetupPhase.REVIEW && desk.state.value.notice == "The proposal changed." }
         assertEquals("p1", store.company.value.value?.company?.id)
     }
@@ -324,7 +324,7 @@ class CompanySetupDeskTest {
         val change = async(Dispatchers.Default) { desk.changeTeam("Add a cook") }
         until("the change is on its way") { desk.state.value.sending }
         assertFalse(desk.state.value.approveOn)
-        assertFalse(desk.approve(), "not while the Chief changes the team")
+        assertFalse(desk.approve(desk.state.value.company?.creationReview), "not while the Chief changes the team")
         assertTrue(fake.asked().none { it.path == "/company/start" })
         held.complete(Unit)
         assertTrue(change.await())
@@ -619,8 +619,173 @@ class CompanySetupDeskTest {
         assertTrue(proposal.contains("\"routinesOn\":false") && proposal.contains("\"asksFirst\":\"every\""), proposal)
         desk.steps.asksFirst("a", "sometimes")
         assertEquals("https://auth.example/notion", desk.steps.connect("notion"), "its sign-in, to open")
-        assertTrue(desk.approve(), "Create 2 bots")
+        assertTrue(desk.approve(desk.state.value.company?.creationReview), "Create 2 bots")
         assertTrue(g.fake.asked().any { it.method == "POST" && it.path == "/company/start" })
+    }
+
+    // ---------- what Android's own screens did, now for both phones (#2356) ----------
+
+    @Test fun anOwnersBotAddedOnTheReviewJoinsAsItIsAndARefusalIsHandedToThePicker() = runTest {
+        var refuse = true
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "PATCH" && refuse -> 409 to """{"error":"This proposal is approved already."}"""
+                a.method == "PATCH" -> 200 to JsonObject(Api.JSON.parseToJsonElement(proposed).jsonObject + Api.JSON.parseToJsonElement(
+                    a.body.replace("\"existing\":true", "\"key\":\"c\",\"existing\":true")).jsonObject).toString()
+                else -> 200 to "{}"
+            }
+        }
+        val (store, desk) = desk(fake, features = talks + CompanySetup.EXISTING_FEATURE, c = proposed)
+        val hat = Api.JSON.parseToJsonElement("""{"hat":"cap"}""")
+        store.bots.set(listOf(Bot(id = "b8", name = "Otto", description = "Waters", color = "#378add", outfit = hat)))
+        runCurrent()
+        assertTrue(desk.state.value.joinable.isEmpty(), "not before the review")
+        desk.review()
+        until("the owner's bots offered") { desk.state.value.joinable.map { it.id } == listOf("b8") }
+        assertEquals("This proposal is approved already.", runCatching { desk.join(listOf("b8")) }.exceptionOrNull()?.message, "for a picker that stays open")
+        assertEquals(null, desk.state.value.notice, "the picker says it, not a notice too")
+        assertFalse(desk.joinOrSay(listOf("b8")))
+        until("said, for a picker that closed") { desk.state.value.notice == "This proposal is approved already." }
+        refuse = false
+        assertTrue(desk.joinOrSay(listOf("b8")))
+        until("Otto is in the team") { desk.state.value.cards.lastOrNull()?.name == "Otto" }
+        val otto = desk.state.value.cards.last()
+        assertTrue(otto.existing)
+        assertEquals("Waters", otto.description)
+        assertEquals(hat, otto.outfit, "with what it wears")
+        assertTrue(desk.state.value.joinable.isEmpty(), "and no longer offered")
+        until("Approve is on again") { desk.state.value.approveOn }
+
+        val (oldStore, old) = desk(fake, c = proposed)
+        oldStore.bots.set(listOf(Bot(id = "b8", name = "Otto")))
+        old.review()
+        until("the review") { old.state.value.phase == SetupPhase.REVIEW }
+        assertTrue(old.state.value.joinable.isEmpty(), "a botdot without it: Add a bot asks the Chief")
+    }
+
+    @Test fun approveSendsTheReviewTheScreenShowed() = runTest {
+        val fake = FakeBotdot { a -> if (a.path == "/company/start") 409 to """{"error":"The proposal changed. Review it again."}""" else 200 to "{}" }
+        val (store, desk) = desk(fake, c = proposed)
+        runCurrent()
+        desk.review()
+        val shown = desk.state.value.company?.creationReview
+        store.company.set(CompanyHeld(CompanySetup.of(proposed.replace("\"r1\"", "\"r2\""))))
+        assertFalse(desk.approve(shown))
+        assertEquals("""{"review":"r1"}""", fake.asked().single { it.path == "/company/start" }.body, "not the one that came under the tap")
+    }
+
+    @Test fun aRefusedCallReadsTheProjectAgain() = runTest {
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/company/proposal/undo" -> 409 to """{"error":"There is nothing to undo."}"""
+                a.method == "GET" && a.path == "/company" -> 200 to """{"company":${proposed.replace("Checks prices", "Checks prices daily")}}"""
+                a.path == "/version" -> 200 to """{"features":["${CompanySetup.FEATURE}","${CompanySetupDesk.CONVERSATION}"]}"""
+                else -> 200 to "{}"
+            }
+        }
+        val (store, desk) = desk(fake, c = proposed, reads = true)
+        store.company.set(CompanyHeld(CompanySetup.of(proposed)))
+        desk.undo()
+        until("why") { desk.state.value.notice == "There is nothing to undo." }
+        until("and what botdot has now") { desk.state.value.proposed.lastOrNull()?.description == "Checks prices daily" }
+    }
+
+    @Test fun aNameThatIsNotChangedSavesNothing() = runTest {
+        val fake = FakeBotdot { 200 to proposed }
+        val (_, desk) = desk(fake, c = proposed)
+        runCurrent()
+        desk.review()
+        desk.rename("a", " Ada ")
+        desk.rename("a", "  ")
+        desk.rename("b", "Bob")
+        until("the one changed saved") { fake.asked().any { it.method == "PATCH" } }
+        assertTrue("Bob" in fake.asked().single { it.method == "PATCH" }.body, "one save, of the name that changed")
+    }
+
+    @Test fun aVaultThatCouldNotBeReadOpensNoListAndAnEmptyOneAnEmptyList() = runTest {
+        var refuse = true
+        val fake = FakeBotdot { a -> if (a.path == "/vault") { if (refuse) 423 to """{"error":"The Vault is locked."}""" else 200 to """[{"id":"k","name":"A key","kind":"ssh-key"}]""" } else 200 to "{}" }
+        val (_, desk) = desk(fake, c = proposed)
+        runCurrent()
+        assertEquals(null, desk.steps.pickable(TeamReaches.LOGINS))
+        until("why") { desk.state.value.notice == "The Vault is locked." }
+        refuse = false
+        assertEquals(emptyList(), desk.steps.pickable(TeamReaches.LOGINS), "read, with no login in it")
+        assertEquals(listOf("k"), desk.steps.pickable(TeamReaches.SSH)?.map { it.id })
+    }
+
+    @Test fun aProjectLeftWhileTheChiefReadsItNeitherHoldsTheNextOnesReadNorShowsItsRefusalThere() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val g = Garden()
+        var reads = 0
+        val fake = FakeBotdot { a ->
+            if (a.path == "/company/read" && ++reads == 1) { held.await(); 502 to """{"error":"The Chief is busy."}""" }
+            else if (a.path == "/company/read") 200 to """{"id":"p3","name":"Shed","phase":"setup","about":[{"key":"who","open":true}]}"""
+            else 200 to g.now.toString()
+        }
+        val (store, desk) = desk(fake, features = steps, c = g.now.toString())
+        until("the first project read") { fake.asked().count { it.path == "/company/read" } == 1 }
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p3","name":"Shed","phase":"setup","start":"A shed"}""")))
+        until("the next one read meanwhile") { desk.state.value.company?.id == "p3" && desk.state.value.steps?.about?.screen == "question" }
+        held.complete(Unit)
+        until("the first one's refusal said") { desk.state.value.notice == "The Chief is busy." }
+        assertFalse(desk.steps.held.value.readFailed, "and not shown as the next one's")
+    }
+
+    @Test fun aProjectLeftForARunningOneIsAskedForAgainOnComingBack() = runTest {
+        var reads = 0
+        val g = Garden()
+        val fake = FakeBotdot { a ->
+            if (a.path == "/company/read") { if (++reads == 1) 502 to """{"error":"The Chief is busy."}""" else 200 to """{"id":"p2","name":"Garden","phase":"setup","about":[{"key":"who","open":true}]}""" }
+            else 200 to g.now.toString()
+        }
+        val unread = """{"id":"p2","name":"Garden","phase":"setup","start":"A garden app"}"""
+        val (store, desk) = desk(fake, features = steps, c = unread)
+        until("the refusal") { desk.state.value.steps?.about?.readFailed == true }
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p9","name":"Shop","phase":"running"}""")))
+        until("the running one") { desk.state.value.phase == SetupPhase.RUNNING }
+        until("nothing kept of the one left") { !desk.steps.held.value.readFailed }
+        store.company.set(CompanyHeld(CompanySetup.of(unread)))
+        until("read again by itself") { desk.state.value.steps?.about?.screen == "question" }
+    }
+
+    @Test fun theFirstStateIsTheProjectAlreadyHeldNotLoading() = runTest {
+        val fake = FakeBotdot { 200 to proposed }
+        val (store, _) = desk(fake, c = proposed)
+        val again = CompanySetupDesk(store, fake.api, backgroundScope)
+        assertEquals("Kitchen", again.state.value.company?.name, "a screen drawn again has its project from the first frame")
+    }
+
+    @Test fun anotherProjectStartsAtItsOwnStep() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","answer":"Kids"}]}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        desk.stepTo("team")
+        until("Team") { desk.state.value.steps?.at == "team" }
+        desk.startOver()
+        until("About") { desk.state.value.steps?.at == "about" }
+    }
+
+    @Test fun anOngoingProjectsReviewGoesBackPastTheDeliveryDateItHasNot() = runTest {
+        // #925: an ongoing project has no delivery date. Android's header went back to that screen all the same.
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"ongoing":true,"swot":{"strengths":["Fresh"]},"about":[{"key":"who","answer":"Kids"}],
+            "suggestions":{"goal":[],"never":[],"time":[]}}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        until("the review") { desk.state.value.steps?.about?.screen == "review" }
+        assertTrue(desk.state.value.steps!!.about!!.back)
+        desk.steps.back()
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+    }
+
+    @Test fun aProjectReadUnderItsNameSaysSoForWhatTheOwnerTypedToShowToo() = runTest {
+        val fake = FakeBotdot { CompletableDeferred<Unit>().await(); 200 to "{}" }
+        val (store, desk) = desk(fake, features = steps, c = """{"id":"p2","name":"Garden","phase":"setup","start":"A garden app"}""")
+        until("reading") { desk.state.value.steps?.about?.screen == "reading" }
+        assertTrue(desk.state.value.steps!!.about!!.named)
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p2","phase":"setup","start":"A garden app"}""")))
+        until("no name yet: what was typed is its title") { desk.state.value.steps?.about?.let { !it.named && it.title == "A garden app" } == true }
     }
 
     @Test fun theDeliveryPresetsAreDaysFromToday() {
@@ -630,12 +795,19 @@ class CompanySetupDeskTest {
         assertEquals(kotlinx.datetime.LocalDate(2026, 12, 31), ProjectDelivery.presetDay("year", today))
         assertEquals(kotlinx.datetime.LocalDate(2026, 2, 28), ProjectDelivery.presetDay("month", kotlinx.datetime.LocalDate(2026, 1, 31)))
         assertEquals("month", ProjectDelivery.presetOf("2026-11-30", today))
+        assertEquals("year", ProjectDelivery.presetOf("2026-12-31", today))
         assertEquals(null, ProjectDelivery.presetOf("2026-12-01", today))
+        assertEquals(null, ProjectDelivery.presetOf(ProjectDelivery.NONE, today))
+        assertEquals(null, ProjectDelivery.presetOf("", today))
         assertEquals("2026-11-30", ProjectDelivery.tapped("", "month", today))
         assertEquals("", ProjectDelivery.tapped("2026-11-30", "month", today), "the chip on, tapped off")
         assertEquals(ProjectDelivery.NONE, ProjectDelivery.tapped("2026-11-30", ProjectDelivery.NONE, today))
         assertEquals("", ProjectDelivery.tapped(ProjectDelivery.NONE, ProjectDelivery.NONE, today))
         val other = ProjectDelivery.chips("2026-12-01", today)
         assertEquals("2026-12-01", other.single { it.on }.day, "another day shows on Pick a date")
+        fun opens(deliverBy: String) = ProjectDelivery.chips(deliverBy, today).single { it.key == ProjectDelivery.PICK }.opens
+        assertEquals("2026-12-01", opens("2026-12-01"), "the calendar opens on the day set")
+        assertEquals("2026-11-30", opens("2026-11-30"), "a preset's day too")
+        assertEquals(null, opens(ProjectDelivery.NONE), "none set: today")
     }
 }

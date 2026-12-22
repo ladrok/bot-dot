@@ -270,13 +270,14 @@ struct SetupConversation: View {
 
 /// The review of the first step and the team the Chief proposed: each bot's card as the Team step draws it (its main
 /// assignment, tools and schedule, Owns, Connects with Connect, Access with the Vault's gaps, Routines, Asks first, the
-/// preview; rename, remove), Change the team… with the Chief's answers and Undo, the starter board to untick, Never
-/// without asking, and Approve.
+/// preview; rename, remove), Add a bot (the owner's join as they are, ADR 244; New bot asks the Chief), Change the team…
+/// with the Chief's answers and Undo, the starter board to untick, Never without asking, and Approve.
 struct SetupReview: View {
     let model: CompanySetupModel
     let state: SetupState
     let figure: FigureDef?
     @State private var draft = ""
+    @State private var picking = false
 
     var body: some View {
         List {
@@ -290,13 +291,26 @@ struct SetupReview: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
+                Chip(text: tr("Add a bot"), on: false, icon: "plus") { if state.joinable.isEmpty { askForABot() } else { picking = true } }
+                    .accessibilityIdentifier("setup-add-bot")
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             Section { change }
             starter
             never
         }
         .safeAreaInset(edge: .bottom) { foot }
+        .sheet(isPresented: $picking) {
+            BotPickerView(title: tr("Add a bot"), bots: state.joinable, figure: figure, max: Int(CompanySetup.shared.JOIN_MOST), onNewBot: askForABot) { ids in
+                Task { await model.join(ids) }
+            }
+        }
     }
+
+    /// A new bot: the Chief is asked in Change the team….
+    private func askForABot() { draft = tr("Add a bot that ") }
 
     @ViewBuilder
     private var change: some View {
@@ -353,7 +367,7 @@ struct SetupReview: View {
         HStack {
             Button(tr("Back")) { model.back() }
             Spacer()
-            Button { Task { _ = await model.approve() } } label: {
+            Button { let review = state.company?.creationReview; Task { _ = await model.approve(review) } } label: {
                 if state.creating { ProgressView() } else { Text(state.approve).bold() }
             }
             .buttonStyle(.borderedProminent)
@@ -389,12 +403,13 @@ struct SetupCreating: View {
 struct BotHead: View {
     let figure: FigureDef?
     let color: String?
+    var outfit: Kotlinx_serialization_jsonJsonElement? = nil
     let size: CGFloat
 
     var body: some View {
         Group {
             if let figure {
-                FigureView(drawing: FigurePaint.shared.small(def: figure, color: color, outfit: nil, dark: Look.dark))
+                FigureView(drawing: FigurePaint.shared.small(def: figure, color: color, outfit: outfit, dark: Look.dark))
             } else {
                 Circle().fill(ContactRow.tint(color))
             }

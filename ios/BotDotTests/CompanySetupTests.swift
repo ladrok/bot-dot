@@ -30,11 +30,11 @@ final class CompanySetupTests: XCTestCase {
     """
 
     /// A review of the first step, as CompanySetupDesk hands it: the Chief's proposal of two bots, Approve on.
-    private func review(made: [MadeBot] = [], cards: [SetupBotCard] = []) -> SetupState {
+    private func review(made: [MadeBot] = [], cards: [SetupBotCard] = [], joinable: [Bot] = []) -> SetupState {
         let c = CompanySetup.shared.of(answer: proposed)
         return SetupState(phase: .review, company: c, name: "Kitchen", error: nil, conversation: true, scratch: false,
                           sources: [], going: false, start: c.start, firstStep: c.firstStep, review: true, proposed: c.proposed() ?? [],
-                          cards: cards, asks: asks, teamChat: [], canUndo: false, starter: [], never: c.never, facts: 0, approve: "Approve first step", approveOn: true,
+                          cards: cards, asks: asks, joinable: joinable, teamChat: [], canUndo: false, starter: [], never: c.never, facts: 0, approve: "Approve first step", approveOn: true,
                           creating: false, sending: false, folder: false, made: made, steps: nil, bar: [], notice: nil, noticeId: 0)
     }
 
@@ -74,15 +74,15 @@ final class CompanySetupTests: XCTestCase {
     func testTheAboutAndTeamStepsDraw() {
         let model = CompanySetupModel(home: home())
         let chips = [SetupChip(text: "Kids", label: "Kids", on: true), SetupChip(text: "Gardeners", label: "Gardeners", on: false)]
-        let delivery = [DeliveryChip(key: "month", label: "In 1 month", on: false, day: nil),
-                        DeliveryChip(key: ProjectDelivery.shared.PICK, label: "Pick a date", on: true, day: "2027-03-04"),
-                        DeliveryChip(key: ProjectDelivery.shared.NONE, label: "Indefinite", on: false, day: nil)]
+        let delivery = [DeliveryChip(key: "month", label: "In 1 month", on: false, day: nil, opens: nil),
+                        DeliveryChip(key: ProjectDelivery.shared.PICK, label: "Pick a date", on: true, day: "2027-03-04", opens: "2027-03-04"),
+                        DeliveryChip(key: ProjectDelivery.shared.NONE, label: "Indefinite", on: false, day: nil, opens: nil)]
         let row = ReviewLine(key: "deliverBy", label: "Delivery", value: nil, day: "2027-03-04", wanted: false, open: true, editor: "delivery",
                              chips: [], multi: false, delivery: delivery, question: "", answer: "", waiting: false)
         let goal = ReviewLine(key: "goal", label: "Goal", value: nil, day: nil, wanted: true, open: true, editor: "chips",
                               chips: chips, multi: false, delivery: [], question: "", answer: "", waiting: true)
         for screen in ["reading", "question", "stories", "delivery", "review"] {
-            let about = AboutStepState(screen: screen, ticks: 8, tick: 2, back: true, title: "Who is it for?", start: "A garden app", sources: [],
+            let about = AboutStepState(screen: screen, ticks: 8, tick: 2, back: true, title: "Who is it for?", named: true, start: "A garden app", sources: [],
                                        readFailed: screen == "reading", previous: "Kids", titleWaiting: false, chipsWaiting: false, chips: chips,
                                        nextOn: true, who: "users", whoLabel: "users", choosingWho: true, whoChips: chips, ideas: ["Plant seeds"],
                                        stories: [StoryGroupView(who: "users", label: "users", items: [Story(text: "Plant seeds", start: true)])],
@@ -96,10 +96,10 @@ final class CompanySetupTests: XCTestCase {
                                connects: [SetupTag(text: "Notion", off: true)], routines: "Every morning", routinesOn: true,
                                access: [SetupTag(text: "Seed shop", off: true)], computer: true, asksFirst: "rules", previewLabel: "Week one",
                                preview: "Drafted the beds", previewShown: true, connect: [SetupOption(key: "notion", label: "Connect Notion")],
-                               gaps: [SetupGap(kind: "logins", need: "Seed shop", label: "Login for Seed shop")])
+                               gaps: [SetupGap(kind: "logins", need: "Seed shop", label: "Login for Seed shop")], outfit: nil)
         let team = TeamStepState(proposing: false, wait: "", failed: "", cards: [ada],
                                  asks: [SetupOption(key: "rules", label: "Project rules"), SetupOption(key: "every", label: "Every action")],
-                                 adding: true, existing: [ExistingBot(id: "b9", name: "Bo", description: "Checks", color: nil, added: true)], facts: "2 facts")
+                                 adding: true, existing: [ExistingBot(id: "b9", name: "Bo", description: "Checks", color: nil, outfit: nil, added: true)], facts: "2 facts")
         let s = review()
         XCTAssertNotNil(ImageRenderer(content: TeamStepView(model: model, state: s, team: team, figure: nil).frame(width: 390, height: 1200)).cgImage)
         XCTAssertNotNil(ImageRenderer(content: StepBar(tabs: [StepTab(key: "about", label: "About", done: true, on: false, tappable: true),
@@ -121,11 +121,11 @@ final class CompanySetupTests: XCTestCase {
                                asksFirst: "rules", previewLabel: "Week one", preview: "Drafted next week's menu with three new dishes",
                                previewShown: true, connect: [SetupOption(key: "notion", label: "Connect Notion")],
                                gaps: [SetupGap(kind: "logins", need: "Supplier", label: "Login for Supplier"),
-                                      SetupGap(kind: "ssh", need: "Kitchen server", label: "SSH key for Kitchen server")])
+                                      SetupGap(kind: "ssh", need: "Kitchen server", label: "SSH key for Kitchen server")], outfit: nil)
         let bo = SetupBotCard(key: "b", existing: false, name: "Bo", description: "Checks prices", color: "#1d9e75",
                               assignment: "Checks prices", tools: [], schedule: nil, owns: [], connects: [], routines: "", routinesOn: false,
                               access: [], computer: false, asksFirst: "every", previewLabel: "Week one", preview: "—", previewShown: false,
-                              connect: [], gaps: [])
+                              connect: [], gaps: [], outfit: nil)
         return [ada, bo]
     }
 
@@ -144,6 +144,30 @@ final class CompanySetupTests: XCTestCase {
             XCTAssertGreaterThan(image.size.height, 100)
             if let dir = ProcessInfo.processInfo.environment["SETUP_SHOTS"], let data = image.pngData() {
                 try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("review-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
+    }
+
+    /// #2356: "Add a bot" on the review picks the owner's bots, ten at most, as on Android (ADR 244); drawn to
+    /// SETUP_SHOTS as above.
+    func testAddABotOnTheReviewPicksTheOwnersBots() throws {
+        let bots = (1...12).map { i in
+            Api.companion.JSON.decodeFromString(deserializer: Bot.companion.serializer(), string: #"{"id":"b\#(i)","name":"Bot \#(i)"}"#) as! Bot
+        }
+        let s = review(cards: detailed(), joinable: bots)
+        let picker = BotPickerView(title: "Add a bot", bots: s.joinable, figure: nil, max: Int(CompanySetup.shared.JOIN_MOST), onNewBot: {}) { _ in }
+        let ten = bots.map(\.id).reduce([String]()) { picker.toggled($1, in: $0) }
+        XCTAssertEqual(ten, (1...10).map { "b\($0)" }, "the eleventh isn't ticked")
+        XCTAssertEqual(picker.toggled("b3", in: ten).count, 9, "a ticked one still unticks")
+        let views: [(String, AnyView)] = [
+            ("add-review", AnyView(NavigationStack { SetupReview(model: CompanySetupModel(home: home()), state: s, figure: HomeModel.bundledFigure) })),
+            ("add-picker", AnyView(picker)),
+        ]
+        for (name, view) in views {
+            let image = shot(view, scheme: .light)
+            XCTAssertGreaterThan(image.size.height, 100)
+            if let dir = ProcessInfo.processInfo.environment["SETUP_SHOTS"], let data = image.pngData() {
+                try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
             }
         }
     }

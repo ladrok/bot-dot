@@ -52,7 +52,7 @@ internal fun SetupMenu(ui: CompanyUi, c: Company) {
 @Composable
 private fun DeleteSheet(ui: CompanyUi, c: Company, onClose: () -> Unit) {
     val p = LocalPaper.current
-    fun delete(dropFolder: Boolean) { onClose(); deleteProject(ui, c, dropFolder) { ui.step = null } }
+    fun delete(dropFolder: Boolean) { onClose(); deleteProject(ui, c, dropFolder) { ui.setup?.startOver() } }
     @Composable
     fun Wide(label: String, danger: Boolean, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = Radius.pill, elevation = null,
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) p.err else p.fill, contentColor = if (danger) p.inkText else p.text)) {

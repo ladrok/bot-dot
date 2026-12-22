@@ -586,6 +586,8 @@ object CompanySetup {
 
     /** The server takes the owner's bots into the proposal as they are (ADR 244). */
     const val EXISTING_FEATURE = "setup-existing-bots"
+    /** The most of them picked at once. */
+    const val JOIN_MOST = 10
 
     /** The proposal with [picked] bots joining as they are, in the proposal's first team. */
     fun joined(proposal: List<JsonObject>, bots: List<Bot>, picked: List<String>): List<JsonObject> {

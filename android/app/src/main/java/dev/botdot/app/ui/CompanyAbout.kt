@@ -1,7 +1,5 @@
 package dev.botdot.app.ui
 
-import dev.botdot.app.data.I18n
-import dev.botdot.app.data.delivered
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,8 +30,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,86 +44,47 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.botdot.app.data.AboutCard
-import dev.botdot.app.data.AboutScreen
-import dev.botdot.app.data.Company
-import dev.botdot.app.data.CompanySetup
-import dev.botdot.app.data.SetupWords
+import dev.botdot.app.data.AboutStepState
+import dev.botdot.app.data.ReviewLine
+import dev.botdot.app.data.SetupSteps
+import dev.botdot.app.data.Swot
 import dev.botdot.app.data.tr
-import kotlinx.coroutines.launch
-
-private fun ideaQuestion(c: Company, key: String): String = SetupWords.ideaQuestion(c, key)
-private fun rowLabel(c: Company, key: String): String = SetupWords.rowLabel(c, key)
-private fun questionOf(c: Company, a: AboutCard): String = SetupWords.questionOf(c, a)
-internal fun whoWord(w: String): String = SetupWords.whoWord(w)
 
 /**
- * The About step (#670; web: public/company-about.js). botdot first asks the Chief to read the company: a site gets
- * its About cards and the review; an idea the questions the server sends for it (#805), with chips, one per screen,
- * then "I want my <who> to…" stories where it has them, the delivery date (#800), then the review: the SWOT where it
- * has one and one list of what was answered. Each answer is saved as it is given, so the setup goes on where it was.
+ * The About step (#670; web: public/company-about.js), drawn from the shared [SetupSteps] ([a]), as the iPhone does.
+ * botdot first asks the Chief to read the company: a site gets its About cards and the review; an idea the questions
+ * the server sends for it (#805), with chips, one per screen, then "I want my <who> to…" stories where it has them, the
+ * delivery date (#800), then the review: the SWOT where it has one and one list of what was answered. Each answer is
+ * saved as it is given, so the setup goes on where it was.
  */
 @Composable
-internal fun AboutStep(ui: CompanyUi, c: Company) {
-    if (c.about.isEmpty()) return Reading(ui, c)
-    if (ui.screen == null || c.site) ui.screen = CompanySetup.startScreen(c)
-    when (val s = ui.screen) {
-        is AboutScreen.Question -> Question(ui, c, s.index)
-        AboutScreen.Stories -> Stories(ui, c)
-        AboutScreen.Delivery -> DeliveryQuestion(ui, c)
-        else -> Review(ui, c)
-    }
-}
-
-/**
- * Fresh chips for [key] once the answers they build on are saved (#787): asked once per [basis]. True while they are
- * on their way, when the chips there are are not shown; a failure leaves the ones drafted at the start.
- */
-@Composable
-private fun refresh(ui: CompanyUi, key: String, stale: Boolean, basis: String): Boolean {
-    val at = "$key:$basis"
-    val idle = ui.saving == 0
-    LaunchedEffect(key, basis, stale, idle) { if (stale && idle && "suggest:$key" !in ui.asking && ui.tried.add(at)) suggest(ui, key) }
-    return "suggest:$key" in ui.asking || (stale && at !in ui.tried)
-}
-
-/** The Chief's call for chips; its answer arrives as the company, a failure leaves no chips. */
-private fun suggest(ui: CompanyUi, key: String) {
-    val id = "suggest:$key"
-    if (id in ui.asking) return
-    ui.asking.add(id)
-    ui.scope.launch {
-        runCatching { ui.api?.suggestForCompany(key) }.onSuccess { it?.let(ui::took) }
-        ui.asking.remove(id)
-    }
+internal fun AboutStep(steps: SetupSteps, a: AboutStepState) = when (a.screen) {
+    "reading" -> Reading(steps, a)
+    "question" -> Question(steps, a)
+    "stories" -> Stories(steps, a)
+    "delivery" -> DeliveryQuestion(steps, a)
+    else -> Review(steps, a)
 }
 
 /** The Chief reads the site, or names the idea: what the owner gave, until it has. */
 @Composable
-private fun Reading(ui: CompanyUi, c: Company) {
+private fun Reading(steps: SetupSteps, a: AboutStepState) {
     val p = LocalPaper.current
-    LaunchedEffect(c.id, ui.readFailed) {
-        if (ui.reading || ui.readFailed) return@LaunchedEffect
-        ui.reading = true
-        val a = ui.api
-        runCatching { a!!.readCompany() }.onSuccess { ui.took(it); ui.readFailed = false }.onError { ui.tell(it.message); ui.readFailed = true }
-        ui.reading = false
-    }
     StepPage(null) {
-        CoTitle(c.name.ifEmpty { c.start })
-        if (c.name.isNotEmpty()) Text(c.start, color = p.muted, fontSize = Type.s16)
-        SourceList(c.sources)
-        if (ui.readFailed) GoButton(tr("Try again")) { ui.readFailed = false } else ChiefAtWork()
+        CoTitle(a.title)
+        if (a.named) Text(a.start, color = p.muted, fontSize = Type.s16)
+        SourceList(a.sources)
+        if (a.readFailed) GoButton(tr("Try again"), onClick = steps::retryRead) else ChiefAtWork()
     }
 }
 
-/** The ticks under the step bar (#800): one a screen of a new idea's, the ones done grey, the one on screen white. */
+/** The ticks under the step bar (#800): one a screen of a new idea's, the ones done grey, the one on screen white; none on a site's. */
 @Composable
-private fun Ticks(c: Company, s: AboutScreen) {
+private fun Ticks(a: AboutStepState) {
     val p = LocalPaper.current
-    val at = CompanySetup.tick(c, s)
+    if (a.ticks == 0) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-        repeat(CompanySetup.count(c)) { i -> Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (i == at) p.text else if (i < at) p.muted else p.line2)) }
+        repeat(a.ticks) { i -> Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (i == a.tick) p.text else if (i < a.tick) p.muted else p.line2)) }
     }
 }
 
@@ -169,114 +126,65 @@ private fun NextFoot(enabled: Boolean, onSkip: () -> Unit, onNext: () -> Unit) =
 
 /** One of a new idea's questions, the answer before it over it (#800). */
 @Composable
-private fun Question(ui: CompanyUi, c: Company, i: Int) {
-    val delivery = hasDelivery(ui)
-    val key = CompanySetup.questions(c).getOrNull(i) ?: return run { ui.screen = CompanySetup.startScreen(c) }
-    val a = c.card(key) ?: AboutCard(key, ideaQuestion(c, key))
-    val basis = CompanySetup.basis(c, key)
-    val waiting = refresh(ui, key, a.basis != basis, basis)
-    val picked = ui.picked[key] ?: CompanySetup.split(a.answer)
-    fun answer(text: String) {
-        ui.picked.remove(key)
-        val next = CompanySetup.answered(c.about, key, text, a.question.ifEmpty { ideaQuestion(c, key) })
-        val then = CompanySetup.after(c, AboutScreen.Question(i), delivery)
-        if (CompanySetup.startsSwot(then)) leave(ui, c, then) else ui.screen = then
-        ui.save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
+private fun Question(steps: SetupSteps, a: AboutStepState) {
+    StepPage({ NextFoot(a.nextOn, onSkip = steps::skip, onNext = steps::next) }) {
+        Ticks(a)
+        a.previous?.let { Previous(it) }
+        if (a.titleWaiting) SkeletonTitle() else CoTitle(a.title)
+        if (a.chipsWaiting) SkeletonChips()
+        ChipQuestion("question:${a.tick}", a.chips, onPick = steps::pick, onWrite = steps::write)
     }
-    StepPage({ NextFoot(picked.isNotEmpty(), onSkip = { answer("") }) { answer(picked.joinToString(CompanySetup.SEP)) } }) {
-        Ticks(c, AboutScreen.Question(i))
-        CompanySetup.previous(c, key)?.let { Previous(it) }
-        // A question the Chief wrote is held until it is written again from the answers before it (#1298).
-        if (waiting && CompanySetup.questionScreen(c, key)?.draft == true) SkeletonTitle() else CoTitle(ideaQuestion(c, key))
-        if (waiting) SkeletonChips()
-        ChipQuestion(ui, key, if (waiting) emptyList() else a.chips.orEmpty(), picked, multi = true) { ui.picked[key] = it }
-    }
-}
-
-/** Leaves the stories: on to the delivery date when the server has it, else the review. */
-private fun afterStories(ui: CompanyUi, c: Company, delivery: Boolean) = leave(ui, c, CompanySetup.after(c, AboutScreen.Stories, delivery))
-
-/** Goes on to [to] past the questions and stories: the Chief starts the SWOT meanwhile, where the setup has one. */
-private fun leave(ui: CompanyUi, c: Company, to: AboutScreen) {
-    ui.screen = to
-    if (CompanySetup.hasSwot(c) && c.swot == null && !ui.swotting) {
-        ui.swotting = true
-        ui.scope.launch { runCatching { ui.api?.companySwot() }.onSuccess { it?.let { r -> ui.took(CompanySetup.withSwot(ui.company(), r)) } }; ui.swotting = false }
-    }
-}
-
-@Composable
-private fun hasDelivery(ui: CompanyUi): Boolean {
-    val server by ui.app.store.version.value.collectAsState()
-    // An ongoing project (#925) has no delivery date.
-    return CompanySetup.DELIVERY in server?.features.orEmpty() && ui.company()?.ongoing != true
 }
 
 /** "I want my <who> to…": the stories, by group; the Chief suggests some for each group, and a group that is missing. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Stories(ui: CompanyUi, c: Company) {
+private fun Stories(steps: SetupSteps, a: AboutStepState) {
     val p = LocalPaper.current
-    val delivery = hasDelivery(ui)
-    val who = ui.who ?: c.stories.firstOrNull()?.who ?: "users"
-    LaunchedEffect(who) {
-        ui.who = who
-        if (who in ui.ideas) return@LaunchedEffect
-        ui.ideas[who] = emptyList()
-        runCatching { ui.api?.storyIdeas(who) }.onSuccess { r -> if (r != null) { ui.ideas[who] = r.stories; if (r.group.isNotEmpty()) ui.missing = r.group } }
-    }
-    var typed by remember(who) { mutableStateOf("") }
-    fun add(text: String) {
-        val next = CompanySetup.addStory(c.stories, who, text) ?: return
-        ui.save(CompanySetup.patchStories(next)) { it.copy(stories = next) }
-    }
-    StepPage({ NextFoot(true, onSkip = { afterStories(ui, c, delivery) }) { afterStories(ui, c, delivery) } }) {
-        Ticks(c, AboutScreen.Stories)
-        CompanySetup.split(c.card(CompanySetup.questions(c).lastOrNull().orEmpty())?.answer.orEmpty()).firstOrNull()?.let { Previous(it) }
+    var typed by remember(a.who) { mutableStateOf("") }
+    StepPage({ NextFoot(true, onSkip = steps::storiesDone, onNext = steps::storiesDone) }) {
+        Ticks(a)
+        a.previous?.let { Previous(it) }
         FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-            CoTitle(tr("I want my"))
-            Row(Modifier.clip(Radius.small).background(p.raise2).clickable { ui.choosingWho = !ui.choosingWho }.padding(horizontal = Space.s8),
+            CoTitle(a.title)
+            Row(Modifier.clip(Radius.small).background(p.raise2).clickable(onClick = steps::chooseWho).padding(horizontal = Space.s8),
                 verticalAlignment = Alignment.CenterVertically) {
-                CoTitle(whoWord(who))
+                CoTitle(a.whoLabel)
                 Icon(Icons.Filled.ArrowDropDown, null, tint = p.muted)
             }
             CoTitle(tr("to…"))
         }
-        if (ui.choosingWho) ChipQuestion(ui, "who", CompanySetup.whoWords(c.stories, who, ui.missing), emptyList(), label = ::whoWord) { list ->
-            list.firstOrNull()?.let { ui.who = it; ui.choosingWho = false }
+        if (a.choosingWho) ChipQuestion("who", a.whoChips, onPick = { steps.pickWho(it) }, onWrite = { steps.pickWho(it, typed = true) })
+        AskField(typed, { typed = it.take(200) }, label = tr("I want my") + " " + a.whoLabel + " " + tr("to…"), button = tr("Add")) { steps.addStory(typed); typed = "" }
+        if (a.ideas.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            a.ideas.forEach { t -> CoChip(t, icon = Icons.Filled.Add) { steps.addStory(t) } }
         }
-        AskField(typed, { typed = it.take(200) }, label = tr("I want my") + " " + whoWord(who) + " " + tr("to…"), button = tr("Add")) { add(typed); typed = "" }
-        val ideas = CompanySetup.ideas(ui.ideas[who].orEmpty(), c.stories, who)
-        if (ideas.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-            ideas.forEach { t -> CoChip(t, icon = Icons.Filled.Add) { add(t) } }
-        }
-        c.stories.forEachIndexed { gi, g ->
+        a.stories.forEachIndexed { gi, g ->
             Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                Text(whoWord(g.who), color = p.muted, fontSize = Type.s12, fontWeight = FontWeight.Normal)
+                Text(g.label, color = p.muted, fontSize = Type.s12, fontWeight = FontWeight.Normal)
                 g.items.forEachIndexed { si, s ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${si + 1}", color = p.faint, fontSize = Type.s12, modifier = Modifier.width(22.dp))
                         Text(s.text, color = p.text, fontSize = Type.s16, modifier = Modifier.weight(1f))
                         Text(if (s.start) tr("Start") else tr("Later"), color = if (s.start) p.inkText else p.muted, fontSize = Type.s12,
-                            modifier = Modifier.clip(Radius.pill).background(if (s.start) p.ink else p.sunk)
-                                .clickable { val next = CompanySetup.flipStart(c.stories, gi, si); ui.save(CompanySetup.patchStories(next)) { it.copy(stories = next) } }
+                            modifier = Modifier.clip(Radius.pill).background(if (s.start) p.ink else p.sunk).clickable { steps.flipStory(gi, si) }
                                 .padding(horizontal = Space.s12, vertical = Space.s8))
-                        RoundButton(Icons.Filled.Close, tr("Remove"), size = 36.dp) { val next = CompanySetup.dropStory(c.stories, gi, si); ui.save(CompanySetup.patchStories(next)) { it.copy(stories = next) } }
+                        RoundButton(Icons.Filled.Close, tr("Remove"), size = 36.dp) { steps.dropStory(gi, si) }
                     }
                 }
             }
         }
-        if (!ui.choosingWho) CoChip(tr("I want my…"), dashed = false, icon = Icons.Filled.Add) { ui.choosingWho = true }
+        if (!a.choosingWho) CoChip(tr("I want my…"), dashed = false, icon = Icons.Filled.Add, onClick = steps::chooseWho)
     }
 }
 
 /** The delivery date as its own question (#800): the presets, a day, or Indefinite. */
 @Composable
-private fun DeliveryQuestion(ui: CompanyUi, c: Company) {
-    StepPage({ NextFoot(c.deliverBy.isNotEmpty(), onSkip = { ui.screen = AboutScreen.Review }) { ui.screen = AboutScreen.Review } }) {
-        Ticks(c, AboutScreen.Delivery)
-        CoTitle(tr("When should it be delivered?"))
-        DeliveryChips(c.deliverBy) { v -> ui.save(CompanySetup.patchText("deliverBy", v)) { it.copy(deliverBy = v) } }
+private fun DeliveryQuestion(steps: SetupSteps, a: AboutStepState) {
+    StepPage({ NextFoot(a.nextOn, onSkip = steps::deliveryDone, onNext = steps::deliveryDone) }) {
+        Ticks(a)
+        CoTitle(a.title)
+        DeliveryChips(a.delivery, onTap = steps::deliver, onDay = steps::deliverOn)
     }
 }
 
@@ -285,97 +193,53 @@ private fun DeliveryQuestion(ui: CompanyUi, c: Company) {
  * on a row opens it to change it. "Build my team" goes on to Team.
  */
 @Composable
-private fun Review(ui: CompanyUi, c: Company) {
+private fun Review(steps: SetupSteps, a: AboutStepState) {
     val p = LocalPaper.current
-    val delivery = hasDelivery(ui)
-    // A new idea's review chips build on all five answers (#787); a site's come with its read.
-    val basis = CompanySetup.basis(c, "goal")
-    val stale = if (c.site) c.suggestions == null else c.suggestions?.basis != basis
-    val waiting = listOfNotNull("goal", "never", if (c.site) null else "time").associateWith { refresh(ui, it, stale, basis) }
-    StepPage({ Foot({}) { GoButton(tr("Build my team"), arrow = true) { ui.editing = null; ui.step = "team" } } }) {
-        if (!c.site) Ticks(c, AboutScreen.Review)
-        CoTitle(c.name.ifEmpty { c.start })
-        if (!c.site && CompanySetup.hasSwot(c)) SwotGrid(ui, c)
+    StepPage({ Foot({}) { GoButton(tr("Build my team"), arrow = true, onClick = steps::buildTeam) } }) {
+        Ticks(a)
+        CoTitle(a.title)
+        if (a.swotShown) SwotGrid(a.swot)
         Column(Modifier.fillMaxWidth().raised(Radius.card)) {
-            CompanySetup.reviewKeys(c, delivery).forEachIndexed { n, key ->
+            a.rows.forEachIndexed { n, row ->
                 if (n > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
-                ReviewRow(ui, c, key, waiting[key] == true)
+                ReviewRow(steps, row)
             }
         }
     }
 }
 
-/** What a review row shows: the answer as one line, or null while not answered. */
-private fun rowValue(c: Company, key: String): String? = when (key) {
-    "stories" -> c.stories.filter { it.items.isNotEmpty() }.joinToString("\n") { g -> I18n.upperFirst(whoWord(g.who)) + ": " + g.items.joinToString(" · ") { it.text } }
-    "goal" -> c.goal
-    "never" -> c.never.joinToString(", ")
-    "time" -> c.time
-    "deliverBy" -> Delivery.value(c.deliverBy)
-    else -> c.card(key.removePrefix("about:"))?.answer
-}?.takeIf { it.isNotEmpty() }
-
 /** One row of the review: its label over its answer; a tap opens what changes it, a tap on its label closes it. */
 @Composable
-private fun ReviewRow(ui: CompanyUi, c: Company, key: String, waiting: Boolean) {
+private fun ReviewRow(steps: SetupSteps, row: ReviewLine) {
     val p = LocalPaper.current
-    val value = rowValue(c, key)
-    val card = if (key.startsWith("about:")) c.card(key.removePrefix("about:")) else null
-    // What the owner has yet to answer on a site's review, as the setup asked before (#670).
-    val wanted = c.site && value == null && (card?.open == true || key == "goal" || key == "never")
-    val open = ui.editing == key
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change")) {
-        if (key == "stories") ui.screen = AboutScreen.Stories else ui.editing = if (open) null else key
-    }.padding(horizontal = Space.s16, vertical = Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-        Text(rowLabel(c, key), color = if (wanted) p.warnText else p.muted, fontSize = Type.s12)
-        if (!open) Text(value ?: "—", color = if (value == null) p.faint else p.text, fontSize = Type.s16)
+    val value = row.day?.let(Delivery::value) ?: row.value
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change")) { steps.openRow(row.key) }.padding(horizontal = Space.s16, vertical = Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+        Text(row.label, color = if (row.wanted) p.warnText else p.muted, fontSize = Type.s12)
+        if (!row.open) Text(value ?: "—", color = if (value == null) p.faint else p.text, fontSize = Type.s16)
     }
-    if (open) Column(Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s16, bottom = Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-        RowEditor(ui, c, key, card, waiting)
+    if (row.open) Column(Modifier.fillMaxWidth().padding(start = Space.s16, end = Space.s16, bottom = Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+        RowEditor(steps, row)
     }
 }
 
 /** What changes a row: the Chief's chips for the goal, the rules and the time, the presets for the date, a field for an answer. */
 @Composable
-private fun RowEditor(ui: CompanyUi, c: Company, key: String, card: AboutCard?, waiting: Boolean) {
-    val s = c.suggestions
-    fun chips(list: List<String>?) = if (waiting) emptyList() else list.orEmpty()
-    if (waiting) SkeletonChips()
-    when (key) {
-        "goal" -> ChipQuestion(ui, "goal", chips(s?.goal), listOfNotNull(c.goal.ifEmpty { null }), plus = true) { list ->
-            val v = list.firstOrNull().orEmpty(); ui.save(CompanySetup.patchText("goal", v)) { it.copy(goal = v) }
+private fun RowEditor(steps: SetupSteps, row: ReviewLine) {
+    if (row.waiting) SkeletonChips()
+    when (row.editor) {
+        "delivery" -> DeliveryChips(row.delivery, onTap = steps::deliver, onDay = steps::deliverOn)
+        "field" -> {
+            var typed by remember(row.key) { mutableStateOf(row.answer) }
+            AskField(typed, { typed = it.take(300) }, label = row.question, button = tr("Save"), focus = true) { steps.answerRow(row.key, typed) }
         }
-        "never" -> ChipQuestion(ui, "never", chips(s?.never), c.never, multi = true, plus = true) { list -> ui.save(CompanySetup.patchLines("never", list)) { it.copy(never = list) } }
-        "time" -> ChipQuestion(ui, "time", chips(s?.time), listOfNotNull(c.time.ifEmpty { null }), plus = true) { list ->
-            val v = list.firstOrNull().orEmpty(); ui.save(CompanySetup.patchText("time", v)) { it.copy(time = v) }
-        }
-        "deliverBy" -> DeliveryChips(c.deliverBy) { v -> ui.save(CompanySetup.patchText("deliverBy", v)) { it.copy(deliverBy = v) } }
-        else -> {
-            val k = key.removePrefix("about:")
-            val question = card?.let { questionOf(c, it) } ?: ideaQuestion(c, k)
-            fun answer(text: String) {
-                ui.editing = null
-                val next = CompanySetup.answered(c.about, k, text, card?.question?.ifEmpty { null } ?: question)
-                ui.save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
-            }
-            if (card?.answer.isNullOrEmpty() && !card?.chips.isNullOrEmpty()) ChipQuestion(ui, key, card!!.chips.orEmpty(), emptyList(), plus = true) { list -> list.firstOrNull()?.let(::answer) }
-            else {
-                var typed by remember(key) { mutableStateOf(card?.answer.orEmpty()) }
-                AskField(typed, { typed = it.take(300) }, label = question, button = tr("Save"), focus = true) {
-                    val t = typed.replace(Regex("\\s+"), " ").trim()
-                    if (t.isNotEmpty()) answer(t) else ui.editing = null
-                }
-            }
-        }
+        else -> ChipQuestion(row.key, row.chips, plus = true, onPick = { steps.rowPick(row.key, it) }, onWrite = { steps.rowWrite(row.key, it) })
     }
 }
 
 /** The SWOT of a new idea: four cells, each its word in its colour over what it holds, then the one first test; while the Chief writes it, four empty cells. */
 @Composable
-private fun SwotGrid(ui: CompanyUi, c: Company) {
+private fun SwotGrid(w: Swot?) {
     val p = LocalPaper.current
-    val w = c.swot
-    if (w == null && !ui.swotting) return
     @Composable
     fun Cell(label: String, list: List<String>, tint: Color, modifier: Modifier) {
         Column(modifier.raised(Radius.card).padding(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s8)) {

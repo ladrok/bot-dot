@@ -40,7 +40,7 @@ object ProjectDelivery {
         val preset = presetOf(deliverBy, today)
         val other = day != null && preset == null
         return PRESETS.map { DeliveryChip(it, presetName(it), preset == it) } +
-            DeliveryChip(PICK, tr("Pick a date"), other, if (other) day.toString() else null) +
+            DeliveryChip(PICK, tr("Pick a date"), other, if (other) day.toString() else null, opens = day?.toString()) +
             DeliveryChip(NONE, tr("Indefinite"), deliverBy == NONE)
     }
 
@@ -54,5 +54,8 @@ object ProjectDelivery {
     const val PICK = "pick"
 }
 
-/** One delivery chip: [key] a preset, [ProjectDelivery.PICK] or [ProjectDelivery.NONE]; [day] the day picked on the calendar. */
-data class DeliveryChip(val key: String, val label: String, val on: Boolean, val day: String? = null)
+/**
+ * One delivery chip: [key] a preset, [ProjectDelivery.PICK] or [ProjectDelivery.NONE]; [day] the day picked on the
+ * calendar; [opens], of Pick a date, the day its calendar opens on: the date set, a preset's too, or null for today.
+ */
+data class DeliveryChip(val key: String, val label: String, val on: Boolean, val day: String? = null, val opens: String? = null)

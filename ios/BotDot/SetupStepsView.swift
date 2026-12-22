@@ -96,7 +96,7 @@ struct AboutStepView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(about.title).font(.title2.bold())
-                if about.title != about.start { Text(about.start).foregroundStyle(.secondary) }
+                if about.named { Text(about.start).foregroundStyle(.secondary) }
                 ForEach(about.sources, id: \.id) { (s: CompanySource) in
                     Label(s.name, systemImage: s.kind == "link" ? "link" : "doc").font(.subheadline).lineLimit(1)
                 }
@@ -272,7 +272,7 @@ struct DeliveryChips: View {
             ForEach(chips, id: \.key) { c in
                 Chip(text: label(c), on: c.on, icon: icon(c.key)) {
                     if c.key == ProjectDelivery.shared.PICK {
-                        day = c.day.flatMap(ISODay.date) ?? Date()
+                        day = c.opens.flatMap(ISODay.date) ?? Date()
                         picking = true
                     } else {
                         steps.deliver(key: c.key)
@@ -420,7 +420,7 @@ struct TeamStepView: View {
         } left: {
             Button(tr("Back")) { model.back() }
         } right: {
-            Button { Task { _ = await model.approve() } } label: {
+            Button { let review = state.company?.creationReview; Task { _ = await model.approve(review) } } label: {
                 if state.creating { ProgressView() } else { Text(state.approve).bold() }
             }
             .buttonStyle(.borderedProminent)
@@ -433,7 +433,7 @@ struct TeamStepView: View {
     private var existing: some View {
         ForEach(team.existing, id: \.id) { (b: ExistingBot) in
             HStack(spacing: 12) {
-                BotHead(figure: figure, color: b.color, size: 28)
+                BotHead(figure: figure, color: b.color, outfit: b.outfit, size: 28)
                 VStack(alignment: .leading) {
                     Text(b.name).font(.subheadline.weight(.semibold))
                     if !b.description_.isEmpty { Text(b.description_).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
@@ -476,7 +476,7 @@ struct SetupBotCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                BotHead(figure: figure, color: card.color, size: 40)
+                BotHead(figure: figure, color: card.color, outfit: card.outfit, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Text(card.name).font(.headline)
@@ -560,7 +560,8 @@ struct SetupBotCardView: View {
             ForEach(card.gaps, id: \.label) { (g: SetupGap) in
                 Button(g.label) {
                     Task {
-                        entries = await model.pickable(g.kind)
+                        guard let found = await model.pickable(g.kind) else { return }
+                        entries = found
                         gap = g
                     }
                 }

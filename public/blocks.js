@@ -108,7 +108,8 @@ function kitChart(b, c, tint = (x) => x, { axes = true } = {}) {
       for (const r of runs) {
         const line = r.map(([x, yy]) => `${x.toFixed(2)},${yy.toFixed(2)}`).join(' ');
         if (b.style === 'area' || series.length === 1) marks += `<polygon class="fill" points="${r[0][0].toFixed(2)},${H} ${line} ${r[r.length - 1][0].toFixed(2)},${H}" style="fill:${s.color}"/>`;
-        marks += `<polyline points="${line}" style="stroke:${s.color}" vector-effect="non-scaling-stroke"/>`;
+        // A stretch of one point is written twice: SVG draws nothing for a line of one point, and a round dot for one with no length (#2561).
+        marks += `<polyline points="${r.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}" vector-effect="non-scaling-stroke"/>`;
       }
     }
   }

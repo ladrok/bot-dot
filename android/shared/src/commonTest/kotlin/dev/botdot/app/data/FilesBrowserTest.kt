@@ -26,16 +26,29 @@ class FilesBrowserTest {
     @Test fun thePlacesFollowTheComputerAndAProjectsFolderHasItsOne() {
         val bot = Bot("news", "News", computer = "linux")
         val projects = listOf(Project("Website", listOf("news")), Project("Other", listOf("home")))
-        assertEquals("linux", FilesExplorer.computerOf("news", bot))
-        assertEquals("none", FilesExplorer.computerOf(UploadedFiles.CHIEF, bot))
-        assertEquals("linux", FilesExplorer.computerOf(UploadedFiles.FOLDER + "Website", null))
-        assertEquals("none", FilesExplorer.computerOf("gone", null))
+        assertEquals("linux", FilesExplorer.computerOf("news", bot, files))
+        assertEquals("none", FilesExplorer.computerOf(UploadedFiles.CHIEF, bot, files))
+        assertEquals("linux", FilesExplorer.computerOf(UploadedFiles.FOLDER + "Website", null, files))
+        assertEquals("none", FilesExplorer.computerOf("gone", null, files))
         assertEquals(listOf("server", "computer", "project/Website"), FilesExplorer.placesOf("news", "linux", projects))
         assertEquals(listOf("server"), FilesExplorer.placesOf("news", "none", projects))
         assertEquals(listOf("project/Website"), FilesExplorer.placesOf(UploadedFiles.FOLDER + "Website", "linux", projects))
         assertEquals("server", FilesExplorer.firstPlace("news"))
         assertEquals("computer", FilesExplorer.firstPlace("news", "computer"))
         assertEquals("project/Website", FilesExplorer.firstPlace(UploadedFiles.FOLDER + "Website"))
+    }
+
+    @Test fun aBotOnTheBoatPcHasItsFolderThereOnlyFromAServerThatReachesIt() {
+        val bot = Bot("news", "News", computer = "boat")
+        val projects = listOf(Project("Website", listOf("news")))
+        fun places(features: List<String>?) = FilesExplorer.placesOf("news", FilesExplorer.computerOf("news", bot, features), projects)
+        assertEquals(listOf("server", "computer"), places(files + FilesExplorer.BOAT_FILES), "its folder there, and no project's")
+        assertEquals(listOf("server"), places(files), "an older server refuses it: not offered")
+        assertEquals(listOf("server"), places(null))
+        // Its folder takes uploads as any other, and a machine that is off offers Start.
+        assertTrue(FilesExplorer.writesHere(null, "computer", WorkspaceListing(root = "computer")))
+        assertEquals(FilesExplorer.Pane.COMPUTER_OFF, FilesExplorer.pane(null, "computer", ApiException("off", 409, said = true, state = "computer-off"), null, emptyList()))
+        assertFalse(FilesExplorer.makesProjects("news", "boat", files + Projects.FEATURE))
     }
 
     @Test fun aFileOfTheBoardsTileOpensOverItsFolderInTheProjectsFiles() {

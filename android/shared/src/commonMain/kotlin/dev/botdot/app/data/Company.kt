@@ -432,20 +432,21 @@ object CompanySetup {
 
     /**
      * Where a new idea starts on the About step: the first question neither answered nor skipped; then the review
-     * once the SWOT is written (or, in a setup without one, the delivery date is set); else the screen after the questions.
+     * once the SWOT is written (or, in a setup without one, the delivery date is set); else the screen after the
+     * questions. [delivery] false: the project is asked for no delivery date (an ongoing one, #925, or an older server).
      */
-    fun startScreen(c: Company): AboutScreen {
+    fun startScreen(c: Company, delivery: Boolean): AboutScreen {
         if (c.site) return AboutScreen.Review
         val i = questions(c).indexOfFirst { c.card(it)?.open == true }
         if (i >= 0) return AboutScreen.Question(i)
         if (if (hasSwot(c)) c.swot != null else c.deliverBy.isNotEmpty()) return AboutScreen.Review
-        return after(c, AboutScreen.Question(questions(c).size - 1), delivery = true)
+        return after(c, AboutScreen.Question(questions(c).size - 1), delivery)
     }
 
     /** How many ticks a new idea's screens have under the step bar (#800): one a screen. */
     fun count(c: Company): Int = screens(c).size
 
-    /** Which tick [s] is: 0 to [count] - 1. */
+    /** Which tick [s] is: 0 to [count] - 1, the review the last one (an ongoing project's screens have no delivery date). */
     fun tick(c: Company, s: AboutScreen): Int {
         val q = questions(c).size
         val stories = if (hasStories(c)) 1 else 0
@@ -453,7 +454,7 @@ object CompanySetup {
             is AboutScreen.Question -> s.index
             AboutScreen.Stories -> q
             AboutScreen.Delivery -> q + stories
-            AboutScreen.Review -> q + stories + 1
+            AboutScreen.Review -> count(c) - 1
         }
     }
 
@@ -537,11 +538,13 @@ object CompanySetup {
         else groups.map { if (it.who == who) it.copy(items = it.items + Story(text, it.items.size < 3)) else it }
     }
 
-    fun flipStart(groups: List<StoryGroup>, gi: Int, si: Int): List<StoryGroup> =
-        groups.mapIndexed { x, g -> if (x != gi) g else g.copy(items = g.items.mapIndexed { y, s -> if (y == si) s.copy(start = !s.start) else s }) }
+    /** [who]'s story [text] to Start or not. */
+    fun setStart(groups: List<StoryGroup>, who: String, text: String, start: Boolean): List<StoryGroup> =
+        groups.map { g -> if (g.who != who) g else g.copy(items = g.items.map { if (it.text == text) it.copy(start = start) else it }) }
 
-    fun dropStory(groups: List<StoryGroup>, gi: Int, si: Int): List<StoryGroup> =
-        groups.mapIndexed { x, g -> if (x != gi) g else g.copy(items = g.items.filterIndexed { y, _ -> y != si }) }.filter { it.items.isNotEmpty() }
+    /** [who]'s story [text] taken off, its group too when it was the last. */
+    fun dropStory(groups: List<StoryGroup>, who: String, text: String): List<StoryGroup> =
+        groups.map { g -> if (g.who != who) g else g.copy(items = g.items.filter { it.text != text }) }.filter { it.items.isNotEmpty() }
 
     /** The Chief's ideas for [who] that are not written yet. */
     fun ideas(ideas: List<String>, groups: List<StoryGroup>, who: String): List<String> {
@@ -592,7 +595,8 @@ object CompanySetup {
     /** The proposal with [picked] bots joining as they are, in the proposal's first team. */
     fun joined(proposal: List<JsonObject>, bots: List<Bot>, picked: List<String>): List<JsonObject> {
         val team = proposal.firstNotNullOfOrNull { (it["team"] as? JsonPrimitive)?.content?.takeIf(String::isNotEmpty) }.orEmpty()
-        return proposal + picked.mapNotNull { id -> bots.firstOrNull { it.id == id } }.map { b ->
+        val there = proposal.mapNotNull { (it["bot"] as? JsonPrimitive)?.content }
+        return proposal + (picked - there.toSet()).mapNotNull { id -> bots.firstOrNull { it.id == id } }.map { b ->
             buildJsonObject { put("existing", true); put("bot", b.id); put("name", b.name); put("description", b.description); put("team", team) }
         }
     }

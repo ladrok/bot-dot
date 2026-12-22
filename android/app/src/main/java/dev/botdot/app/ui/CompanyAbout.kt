@@ -181,7 +181,7 @@ private fun Stories(steps: SetupSteps, a: AboutStepState) {
 /** The delivery date as its own question (#800): the presets, a day, or Indefinite. */
 @Composable
 private fun DeliveryQuestion(steps: SetupSteps, a: AboutStepState) {
-    StepPage({ NextFoot(a.nextOn, onSkip = steps::deliveryDone, onNext = steps::deliveryDone) }) {
+    StepPage({ NextFoot(a.nextOn, onSkip = steps::skipDelivery, onNext = steps::deliveryDone) }) {
         Ticks(a)
         CoTitle(a.title)
         DeliveryChips(a.delivery, onTap = steps::deliver, onDay = steps::deliverOn)

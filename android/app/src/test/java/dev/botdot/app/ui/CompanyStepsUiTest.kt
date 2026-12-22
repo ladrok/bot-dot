@@ -119,7 +119,9 @@ class CompanyStepsUiTest {
 
     private fun there(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun see(text: String) = until(text) { there(text) }
-    private fun until(what: String, done: () -> Boolean) = try { rule.waitUntil(20_000) { done() } } catch (e: Throwable) { throw AssertionError("never: $what; asked $asked", e) }
+    // The app's main thread runs while this waits, as on a phone: a save's answer is taken there (the Store's scope), and
+    // a wait that asks only the fake botdot would leave it lying until the time is up.
+    private fun until(what: String, done: () -> Boolean) = try { rule.waitUntil(20_000) { rule.waitForIdle(); done() } } catch (e: Throwable) { throw AssertionError("never: $what; asked $asked", e) }
     private fun tap(text: String) { see(text); rule.onAllNodesWithText(text).onFirst().performClick(); rule.waitForIdle() }
     private fun sent(path: String, method: String = "POST") = asked.filter { it.path == path && it.method == method }
     private fun patched(what: String, vararg parts: String) = until(what) { sent("/company", "PATCH").any { a -> parts.all { it in a.body } } }

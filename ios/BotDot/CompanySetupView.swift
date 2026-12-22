@@ -271,7 +271,8 @@ struct SetupConversation: View {
 /// The review of the first step and the team the Chief proposed: each bot's card as the Team step draws it (its main
 /// assignment, tools and schedule, Owns, Connects with Connect, Access with the Vault's gaps, Routines, Asks first, the
 /// preview; rename, remove), Add a bot (the owner's join as they are, ADR 244; New bot asks the Chief), Change the team…
-/// with the Chief's answers and Undo, the starter board to untick, Never without asking, and Approve.
+/// with the Chief's answers and Undo, the starter board to untick, Never without asking, the project's memory, and
+/// Approve.
 struct SetupReview: View {
     let model: CompanySetupModel
     let state: SetupState
@@ -300,6 +301,7 @@ struct SetupReview: View {
             Section { change }
             starter
             never
+            Section(tr("Project memory")) { Text(trn(Int(state.facts), "{n} fact", "{n} facts")).accessibilityIdentifier("setup-facts") }
         }
         .safeAreaInset(edge: .bottom) { foot }
         .sheet(isPresented: $picking) {

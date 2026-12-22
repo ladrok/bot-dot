@@ -187,7 +187,7 @@ struct AboutStepView: View {
             Text(about.title).font(.title2.bold())
             DeliveryChips(chips: about.delivery, steps: steps)
         } left: {
-            Button(tr("Skip")) { steps.deliveryDone() }
+            Button(tr("Skip")) { steps.skipDelivery() }
         } right: {
             NextButton(on: about.nextOn) { steps.deliveryDone() }
         }

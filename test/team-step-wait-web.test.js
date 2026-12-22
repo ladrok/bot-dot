@@ -29,3 +29,11 @@ test('Android and iPhone: the Team step says the same while the Chief proposes',
   assert.match(source('android/app/src/main/java/dev/botdot/app/ui/CompanyTeam.kt'), /ChiefAtWork\(team\.wait\)/);
   assert.match(source('ios/BotDot/SetupStepsView.swift'), /Text\(team\.wait\)/);
 });
+
+test('Android and iPhone: Skip on the delivery date clears it, and the review ends with the project memory', () => {
+  const source = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', file), 'utf8');
+  assert.match(source('android/app/src/main/java/dev/botdot/app/ui/CompanyAbout.kt'), /onSkip = steps::skipDelivery, onNext = steps::deliveryDone/);
+  assert.match(source('ios/BotDot/SetupStepsView.swift'), /tr\("Skip"\)\) \{ steps\.skipDelivery\(\) \}/);
+  assert.match(source('android/app/src/main/java/dev/botdot/app/ui/CompanyTeam.kt'), /CoPanel\(tr\("Project memory"\)\) \{ Text\(trn\(s\.facts, "\{n\} fact", "\{n\} facts"\)/);
+  assert.match(source('ios/BotDot/CompanySetupView.swift'), /Section\(tr\("Project memory"\)\) \{ Text\(trn\(Int\(state\.facts\), "\{n\} fact", "\{n\} facts"\)\)/);
+});

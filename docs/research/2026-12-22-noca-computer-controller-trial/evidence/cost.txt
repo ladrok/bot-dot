@@ -1,0 +1,20 @@
+gVisor release-20261102.0, desktop image ghcr.io/ladrok/bot-dot-desktop@sha256:ac277d3b… (arm64), NOCA v0.0.1, 2026-12-22. As the scripts printed it.
+
+== latency.py, one at a time, then measure.sh (a tick is 10 ms)
+cua look: median 21 ms, p90 24 ms
+cua click: median 1 ms, p90 1 ms
+cua click, with the picture after it: median 22 ms, p90 24 ms
+cua type 40 characters: median 13 ms
+noca-window look: median 32 ms, p90 37 ms
+noca-window click: median 26 ms, p90 29 ms
+noca-window click, with the picture after it: median 25 ms, p90 27 ms
+noca-window type 40 characters: median 33 ms
+noca-display look: median 39 ms, p90 42 ms
+noca-display click: median 30 ms, p90 31 ms
+noca-display click, with the picture after it: median 29 ms, p90 32 ms
+noca-display type 40 characters: median 43 ms
+cua: 1 processes, idle 135 MB and 7 ticks in 10 s; 439 looks in 10 s: 135 MB and 931 ticks
+noca-window: 3 processes, idle 358 MB and 22 ticks in 10 s; 303 looks in 10 s: 368 MB and 693 ticks
+45	/opt/noca/computer_controller
+404	/opt/computer-server/venv
+noca, start to /health/ready, timed by hand: 2935 ms

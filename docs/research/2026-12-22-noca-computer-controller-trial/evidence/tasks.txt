@@ -1,0 +1,47 @@
+gVisor release-20261102.0, desktop image ghcr.io/ladrok/bot-dot-desktop@sha256:ac277d3b… (arm64), NOCA v0.0.1, 2026-12-22. As the scripts printed it.
+
+== tasks.py 1 cua 10
+cua button {"got": {"ok": 10}, "calls": 2, "median_s": 0.07}
+cua form text {"got": {"ok": 10}, "calls": 3, "median_s": 0.09}
+cua non-ASCII text {"got": {"got 'Zażółć gęślą jaźń ĄĘŹ ß ñ ñ 日本本 🙂'": 10}, "calls": 3, "median_s": 1.58}
+cua select-all and replace {"got": {"ok": 10}, "calls": 5, "median_s": 0.06}
+cua menu {"got": {"ok": 10}, "calls": 4, "median_s": 0.53}
+cua dialog {"got": {"ok": 10}, "calls": 4, "median_s": 0.74}
+cua drag {"got": {"ok": 10}, "calls": 3, "median_s": 0.07}
+cua scroll 5 {"got": {"ok": 9, "4 {'down'}": 1}, "calls": 3, "median_s": 0.23}
+cua STALE window moved {"got": {"hit Save (WRONG)": 10}, "calls": 2, "median_s": 0.87}
+cua STALE window covered {"got": {"hit Cover (WRONG)": 10}, "calls": 2, "median_s": 0.87}
+cua STALE buttons swapped {"got": {"hit Delete (WRONG)": 10}, "calls": 2, "median_s": 0.87}
+cua STALE window gone {"got": {"hit nothing": 10}, "calls": 2, "median_s": 0.87}
+== tasks.py 1 cua 20 'scroll 5' (again, on a quieter machine)
+cua scroll 5 {"got": {"ok": 20}, "calls": 3, "median_s": 0.25}
+== tasks.py 2 noca-window 10 (screen 2's controller had been killed and started again before: see restart.sh)
+noca-window button {"got": {"ok": 10}, "calls": 3, "median_s": 0.08}
+noca-window form text {"got": {"ok": 10}, "calls": 4, "median_s": 0.15}
+noca-window non-ASCII text {"got": {"REFUSED not_dispatched: null": 10}, "calls": 4, "median_s": 0.09}
+noca-window select-all and replace {"got": {"ok": 10}, "calls": 6, "median_s": 0.15}
+noca-window menu {"got": {"ok": 10}, "calls": 6, "median_s": 0.58}
+noca-window dialog {"got": {"ok": 10}, "calls": 6, "median_s": 0.79}
+noca-window drag {"got": {"ok": 10}, "calls": 3, "median_s": 0.41}
+noca-window scroll 5 {"got": {"ok": 10}, "calls": 3, "median_s": 0.29}
+noca-window STALE window moved {"got": {"REFUSED refused": 10}, "calls": 3, "median_s": 0.51}
+noca-window STALE window covered {"got": {"REFUSED refused": 10}, "calls": 3, "median_s": 0.5}
+noca-window STALE buttons swapped {"got": {"hit Delete (WRONG)": 10}, "calls": 3, "median_s": 0.93}
+== tasks.py 2 noca-window 10 'STALE window gone' (after the script showed the window before the second one opens; before that, 5 of 10 found no window to look at)
+noca-window STALE window gone {"got": {"REFUSED refused": 10}, "calls": 3, "median_s": 0.49}
+== tasks.py 3 noca-window 10 'non-ASCII text' 'scroll 5' (a controller never restarted)
+noca-window non-ASCII text {"got": {"ok": 10}, "calls": 4, "median_s": 0.15}
+noca-window scroll 5 {"got": {"ok": 10}, "calls": 3, "median_s": 0.29}
+== tasks.py 3 noca-display 10
+noca-display button {"got": {"ok": 10}, "calls": 3, "median_s": 0.08}
+noca-display form text {"got": {"ok": 10}, "calls": 4, "median_s": 0.15}
+noca-display non-ASCII text {"got": {"ok": 10}, "calls": 4, "median_s": 0.12}
+noca-display select-all and replace {"got": {"ok": 10}, "calls": 6, "median_s": 0.16}
+noca-display menu {"got": {"ok": 10}, "calls": 6, "median_s": 0.61}
+noca-display dialog {"got": {"ok": 10}, "calls": 6, "median_s": 0.82}
+noca-display drag {"got": {"ok": 10}, "calls": 3, "median_s": 0.43}
+noca-display scroll 5 {"got": {"ok": 10}, "calls": 3, "median_s": 0.3}
+noca-display STALE window moved {"got": {"hit Save (WRONG)": 10}, "calls": 3, "median_s": 0.93}
+noca-display STALE window covered {"got": {"hit Cover (WRONG)": 10}, "calls": 3, "median_s": 1.0}
+noca-display STALE buttons swapped {"got": {"hit Delete (WRONG)": 10}, "calls": 3, "median_s": 0.94}
+noca-display STALE window gone {"got": {"hit nothing": 10}, "calls": 3, "median_s": 0.92}

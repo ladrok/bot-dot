@@ -1,0 +1,35 @@
+gVisor release-20261102.0, desktop image ghcr.io/ladrok/bot-dot-desktop@sha256:ac277d3b… (arm64), NOCA v0.0.1, 2026-12-22. As the scripts printed it.
+
+== more.py semantic
+GTK semantic snapshot ms 36 bytes 6948
+GTK nodes for Save [({'status': 'present', 'value': 'Save'}, 'button', ['focus', 'press'])]
+semantic press on Save after the buttons swapped: pressed ['Save']
+field [({'status': 'present', 'value': 'Name field'}, 'text', ['focus', 'invoke', 'set_text'])]
+semantic set_text -> Zażółć € 日本語
+== more.py app
+ThunarThumbnailer: Failed to retrieve supported types: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.thumbnails.Thumbnailer1 was not provided by any .service files
+thunar windows by accessibility ['workspace - Thunar']
+things found for 'Home' [('button', ['focus', 'press']), ('panel', [])]
+== more.py expiry
+click 31 s after looking: 410 state_expired: The requested state has expired. []
+== browser_alone.py
+_NET_CLIENT_LIST_STACKING:  not found.
+_NET_CLIENT_LIST(WINDOW): window id # 0x1400003
+20971521
+20971537
+20971523
+
+camoufox alone, window view: no window root
+camoufox alone, display view: refused: {"code": "visual_focus_precondition_failed", "message": "The captured root does not own current focus.", "retryable": false, "details": {}}
+[('window', None, 'semantic_action'), ('application', None, 'semantic_action')]
+== more.py across
+screen 4's state on screen 3: 404 state_not_found: The requested state was not found.
+screen 4's token on screen 3: 401 invalid_bearer: bearer authentication failed
+titles screen 3 sees ['', 'Trial cover', 'Trial target']
+== more.py who
+desktop None None pid None 
+window None {'x': -1000.0, 'y': -1000.0, 'width': 5.0, 'height': 5.0} pid 1185 xfwm4
+application None None pid 1185 xfwm4
+firefox/camoufox processes  2661 browser  camoufox-browse
+ 2886 browser  camoufox-bin
+

@@ -274,22 +274,24 @@ test('ten minutes without an answer: the bot is told, the card stays as no longe
   assert.deepEqual([card.held, card.then, card.rows], [false, { who: 'bot', text: 'It carries on when you allow it.' }, ROWS]);
   assert.ok(Date.parse(card.stoppedAt) >= asked && Date.parse(card.stoppedAt) <= Date.now(), 'when the wait ended');
   assert.deepEqual([(await r.now()).waitingFor, (await r.now()).status], [undefined, 'running'], 'the run goes on, and no longer waits');
-  const events = f.events.filter((e) => e.type === 'run_waits' && e.data.runId === r.run.id).map((e) => e.data.waitingFor);
-  assert.deepEqual(events, ['ok', undefined], 'the feed said both');
-  const listed = f.events.filter((e) => e.type === 'asks').at(-1).data.list.find((a) => a.id === card.id);
+  // What the feed says comes on a connection of its own, maybe after the call's answer: waited for, not read at once.
+  await f.wait('run_waits', (d) => d.runId === r.run.id && !d.waitingFor);
+  const waits = () => f.events.filter((e) => e.type === 'run_waits' && e.data.runId === r.run.id).map((e) => e.data.waitingFor);
+  assert.deepEqual(waits(), ['ok', undefined], 'the feed said both');
+  const listed = (await f.wait('asks', (d) => d.list.some((a) => a.id === card.id && a.held === false))).data.list.find((a) => a.id === card.id);
   assert.deepEqual([listed.held, listed.stoppedAt, listed.then], [false, card.stoppedAt, card.then]);
   assert.equal(await stateOf(quick, bot), 'needs_you', 'the card still needs the owner');
   // The same call again in this run: answered at once, with the same words, on the same card.
-  const second = Date.now();
-  const again = await r.send();
-  assert.ok(Date.now() - second < WAIT_MS - 100, 'not held again');
-  assert.equal(said(again), told);
+  assert.equal(said(await r.send()), told);
   assert.deepEqual((await r.cards()).map((a) => [a.id, a.held]), [[card.id, false]]);
   assert.equal(app.executed.length, before);
   // The wait has ended and the run goes on: the owner's message still waits, and starts when the run ends.
   assert.equal((await quick.api(`/runs/${behind.id}?events=0`)).data.status, 'queued');
   quick.unhold();
   const ended = await r.end();
+  // The feed says things in order: a second wait of the run would stand before its end, however fast the machine is (#2565).
+  await f.wait('run_finished', (d) => d.id === r.run.id);
+  assert.deepEqual(waits(), ['ok', undefined], 'the second call was not held');
   const next = await quick.finished(behind.id);
   assert.deepEqual([next.status, next.prompt, next.startedAt >= ended.endedAt], ['success', 'After the wait', true]);
   assert.deepEqual((await r.cards()).map((a) => [a.id, a.held, a.stoppedAt]), [[card.id, false, card.stoppedAt]], 'the card stays after the run');

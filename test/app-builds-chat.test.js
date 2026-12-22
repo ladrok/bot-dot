@@ -43,6 +43,11 @@ async function tools(t, rec) {
   const env = JSON.parse(fs.readFileSync(rec.args[rec.args.indexOf('--mcp-config') + 1], 'utf8')).mcpServers.botdot.env;
   return { env, rpc: rpcClient(t, 'mcp-server.js', { ...env, BOT_DOT_URL: srv.base }) };
 }
+// The build of an ask that ended without publishing: its failed card, which stays. One app builds at a time, so a test that
+// released its build waits for this before the next test begins: a build still going then would take the next test's
+// fail.txt, be built again by itself (a failure that passes, #2249) and stand, held, before every build asked for after it (#2544).
+const buildFailed = (text, what = 'the build to end') => waitFor(async () => (await building()).find((c) => c.state === 'failed' && c.ask === text), { what });
+const dismiss = async (card) => assert.equal((await srv.api(`/app-builds/${card.id}`, { method: 'DELETE' })).status, 200);
 const buildRun = (text, what = 'the build run') => srv.nextRun((x) => isApp(x) && (!text || x.stdin.includes(text)), what);
 
 test('the server says it builds apps, and the Chief has the tools', async () => {
@@ -183,6 +188,7 @@ test('an ask that is clear gets no questions: it builds at once', async () => {
     assert.ok(card);
     srv.release(run);
   });
+  await dismiss(await buildFailed('a tip calculator: bill, percent, split by people'));
   assert.equal(chat.messages.at(-1).questions, undefined, 'no card');
   assert.equal(chat.messages.at(-1).appAsk, undefined);
 });
@@ -197,6 +203,7 @@ test('a call for questions that fails builds from the ask alone, and the owner i
       srv.release(await buildRun('notes app with tags'));
     });
     assert.equal(chat.messages.at(-1).questions, undefined);
+    await dismiss(await buildFailed('a notes app with tags'));
   } finally { fs.rmSync(path.join(srv.out, 'app-fails'), { force: true }); }
 });
 
@@ -204,6 +211,7 @@ test('a build that fails stays on the Board as a failed card with its line, says
   questions({ title: 'Broken', questions: [] });
   fs.writeFileSync(path.join(srv.out, 'fail.txt'), 'overloaded');
   let chatId;
+  let card;
   try {
     const { chat } = await turn('Build me a broken app', async ({ headers }) => {
       const r = await ask(headers, { ask: 'something that cannot be built' });
@@ -212,8 +220,8 @@ test('a build that fails stays on the Board as a failed card with its line, says
       srv.release(run);
     });
     chatId = chat.id;
+    card = await buildFailed('something that cannot be built', 'the failed card'); // built twice, both with fail.txt there
   } finally { fs.rmSync(path.join(srv.out, 'fail.txt'), { force: true }); }
-  const card = await waitFor(async () => (await building()).find((c) => c.state === 'failed' && c.ask === 'something that cannot be built'), { what: 'the failed card' });
   assert.ok(card.error, 'a line says why');
   const chat = await waitFor(async () => { const c = await chatOf(chatId); return c.messages.some((m) => /couldn't be built/.test(m.text || '')) ? c : null; }, { what: 'the chat to say it' });
   assert.match(chat.messages.at(-1).text, /Broken/);
@@ -315,6 +323,7 @@ test('a new app of a title that is taken is a page of its own, one publish puts 
   questions({ title: 'Shopping list', questions: [] });
   fs.writeFileSync(path.join(srv.out, 'fail.txt'), 'overloaded');
   let rec;
+  const mine = async () => (await building()).filter((c) => c.ask === 'a second shopping list, for the cabin');
   try {
     await turn('Build me another shopping list', async ({ headers }) => {
       assert.equal((await ask(headers, { ask: 'a second shopping list, for the cabin' })).data.state, 'building');
@@ -326,12 +335,11 @@ test('a new app of a title that is taken is a page of its own, one publish puts 
       assert.equal(both.filter((x) => x.status === 'fulfilled' && /^Published/.test(x.value)).length, 1, 'one of two calls at once publishes');
       srv.release(rec);
     });
+    await waitFor(async () => (await mine()).length === 0 || null, { what: 'the Building card to go' }); // it ended in the error: fail.txt is still there
   } finally { fs.rmSync(path.join(srv.out, 'fail.txt'), { force: true }); }
   const tiles = (await srv.api('/dashboard')).data.tiles.filter((x) => x.kind === 'page');
   assert.deepEqual(tiles.map((x) => x.page.slug).filter((x) => /^shopping-list/.test(x)).sort(), ['shopping-list', 'shopping-list-2'], 'the first app is not touched');
   assert.equal((await srv.api('/bots/chief/pages/shopping-list-2?view=1')).data.interactive.current, 1, 'a first version, not a second of the old one');
   assert.equal((await srv.api('/bots/chief/pages/shopping-list?view=1')).data.interactive.current, 2);
-  const mine = async () => (await building()).filter((c) => c.ask === 'a second shopping list, for the cabin');
-  await waitFor(async () => (await mine()).length === 0 || null, { what: 'the Building card to go' });
   assert.deepEqual(await mine(), [], 'it published: no card, and no failed one either');
 });

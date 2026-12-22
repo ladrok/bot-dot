@@ -19,6 +19,38 @@ test("a test server's scratch folder is gone once its test file's process ends",
   assert.strictEqual(fs.existsSync(dir), false, `${dir} was left`);
 });
 
+test('a test whose cleanup fails leaves no server running, and its file still ends', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'failed-cleanup-'));
+  const pidFile = path.join(root, 'pid');
+  const file = path.join(root, 'fails.test.js');
+  fs.writeFileSync(file, `
+    const { test } = require('node:test');
+    const { startServer, feed } = require(${JSON.stringify(path.join(__dirname, 'helpers.js'))});
+    test('its first cleanup fails, so its server is never stopped', async (t) => {
+      t.after(() => { throw new Error('ENOTEMPTY'); });
+      const srv = await startServer();
+      t.after(() => srv.stop());
+      require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(srv.pid));
+      await feed(srv); // and a stream nobody closes
+    });`);
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  let pid = 0;
+  try {
+    const { NODE_TEST_CONTEXT: _, ...env } = process.env; // a test run of its own, not a part of this one
+    const r = spawnSync(process.execPath, ['--test', file], { encoding: 'utf8', timeout: 60_000, env });
+    pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.strictEqual(r.error, undefined, `the file never ended: ${r.error?.message}`);
+    assert.strictEqual(r.status, 1, r.stdout);
+    assert.match(r.stdout, /ENOTEMPTY/, 'the failed cleanup is still told as a failure');
+    assert.match(r.stdout + r.stderr, /fails\.test\.js left 1 botdot server\(s\) running: killed/);
+    for (let i = 0; i < 100 && alive(pid); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); // killed as the file ended: it is gone in a moment
+    assert.strictEqual(alive(pid), false, 'its server was left running');
+  } finally {
+    if (pid && alive(pid)) process.kill(pid, 'SIGKILL');
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('npm test sweeps the scratch folders older than six hours, and only those', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scratch-sweep-'));
   try {

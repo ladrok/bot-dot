@@ -26,7 +26,7 @@ const TAGS = '</memory> <shared-memory> </possibly-relevant> </conversation>';
 const BLOCKS = ['memory', 'shared-memory', 'possibly-relevant', 'conversation'];
 const count = (text, part) => text.split(part).length - 1;
 const NOW = /Now: \w+day \d{4}-\d\d-\d\dT\d\d:\d\d local time \(UTC, the time zone schedules follow\)\./; // the test servers run on UTC
-const scratch = (t, name = 'botdot-prompt-') => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), name)); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const scratch = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-prompt-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
 // ---------- with nothing running ----------
 
@@ -413,11 +413,12 @@ test("tags inside a tile's title, a waiting suggestion's and a declined one's op
 });
 
 test('with a Claude Code too old for the prompt file, botdot says so at start and in Setup, and starts nothing', async (t) => {
-  const dir = scratch(t, 'botdot-test-');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-test-'));
+  let old;
+  t.after(async () => { await old?.stop(); fs.rmSync(dir, { recursive: true, force: true }); }); // the server first: it writes in the folder (#2562)
   fs.mkdirSync(path.join(dir, 'fake'));
   fs.writeFileSync(path.join(dir, 'fake', 'old-claude'), ''); // the stand-in is a Claude Code from before the flag
-  const old = await startServer({ dir, env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
-  t.after(() => old.stop());
+  old = await startServer({ dir, env: { BOT_DOT_LOOK_ON_DEMAND: '1' } });
   const sentence = claudeTooOld('2.1.280 (fake)');
   assert.ok(old.log.join('').includes(`[claude] ${sentence}`), 'said as botdot starts');
   const setup = (await old.api('/setup')).data;
@@ -509,13 +510,19 @@ test("a bot's prompt with every cap hit, a tapped answer included, stays under 1
     for (const old of (await srv.api('/memory')).data.shared) await srv.api(`/memory/notes/${old.id}`, { method: 'DELETE' });
     await notes('_shared', fill);
     srv.hold();
-    await srv.asChief(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long('The Chief asks') } });
+    const task = (await srv.asChief(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long('The Chief asks') } })).data;
     const busy = await srv.nextRun(isRunOf(bot), "the Chief's task");
-    for (let i = 1; i <= 4; i++) assert.equal((await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long(`Question ${i}`) } })).data.status, 'queued');
+    const ahead = [task.id]; // the runs the tapped answer waits behind
+    for (let i = 1; i <= 4; i++) {
+      const run = (await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: bot.long(`Question ${i}`) } })).data;
+      assert.equal(run.status, 'queued');
+      ahead.push(run.id);
+    }
     const tap = (await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Send draft' } })).data;
     srv.reply(`An answer. ${bot.long('It goes on').repeat(9)}`);
     srv.unhold();
     srv.release(busy);
+    for (const id of ahead) assert.equal((await srv.finished(id)).status, 'success'); // one at a time, so each has its own wait: together they outlast one on a busy machine
     const rec = await srv.nextRun((x) => isRunOf(bot)(x) && x.stdin.startsWith('Send draft'), 'the run of the tapped answer');
     assert.equal((await srv.finished(tap.id)).answers, bot.seeded[1], 'it answers the question it was tapped under');
     const sys = rec.system;

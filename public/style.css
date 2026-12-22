@@ -339,7 +339,8 @@ a.more-btn { text-decoration: none; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .view.page { overflow-y: auto; padding: var(--sp-32) var(--sp-48) var(--sp-64); }
-.view.page > * { max-width: 1100px; width: 100%; margin-left: auto; margin-right: auto; }
+.view.page { --page-w: 1100px; }
+.view.page > * { max-width: var(--page-w); width: 100%; margin-left: auto; margin-right: auto; }
 
 /* The chat and, right of it, the panel with that chat's settings (panel.js). Each is a column of its
    own for what is inside it: the rules written for a narrow main column hold in a narrow chat or panel. */
@@ -550,8 +551,11 @@ a.more-btn { text-decoration: none; }
 [data-expand] { cursor: pointer; }
 .bubble.from-bot { max-width: 76%; background: var(--raise-2); border-radius: var(--r-14) var(--r-14) var(--r-14) var(--r-8); box-shadow: var(--lift); }
 .bubble.from-bot.problem { background: var(--warn-soft); box-shadow: none; }
-/* A failed run in a chat: no frame, a red rule at its left, as Home shows it, and its Details always in sight (#1187). */
-.chat-thread .bubble.from-bot.problem { max-width: 100%; padding: 0 0 0 var(--sp-12); background: none; border: 0; border-left: 2px solid var(--err); border-radius: 0; box-shadow: none; }
+/* A failed run in a chat: plain words like any reply, no frame and no stripe; what to do about it stands under it (.run-fail). */
+.chat-thread .bubble.from-bot.problem { max-width: 100%; padding: 0 var(--sp-4); background: none; border: 0; border-radius: 0; box-shadow: none; }
+.run-fail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); padding: var(--sp-4) var(--sp-4) 0; }
+.run-fail .link-btn { color: var(--muted); font-size: var(--fs-14); padding: var(--sp-4); }
+.run-fail .link-btn:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .chat-thread .bubble-row:has(.bubble.problem) .on-hover, .run-block:has(.bubble.problem) .on-hover { opacity: 1; }
 /* In a chat a reply has no bubble (#635): plain text, as wide as the chat, its links underlined. A problem keeps its tint. */
 /* An answer's lines stop at about 62 characters, so they read on a wide screen; tables, code and cards keep the width. */
@@ -1122,7 +1126,7 @@ label.field .hint { font-weight: 400; color: var(--faint); }
 .feedback-shot { position: relative; display: block; border: 1px solid var(--line); border-radius: var(--r-8); overflow: hidden; line-height: 0; }
 .feedback-shot img { width: 88px; height: 66px; object-fit: cover; }
 .feedback-shot button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .65); color: #fff; font-size: var(--fs-14); line-height: 22px; cursor: pointer; padding: 0; }
-input[type=text], input[type=number], input[type=password], .conn-filters input[type=search], .req-others input[type=search], .provider-catalog input[type=search], .setup-provider input[type=url], input.pick-search, input.vault-search, select, textarea { width: 100%; background: var(--sunk); border: 0; box-shadow: var(--sink); border-radius: var(--r-14); padding: var(--sp-8) var(--sp-12); color: var(--text); }
+input[type=text], input[type=number], input[type=password], input[type=url], .conn-filters input[type=search], .req-others input[type=search], .provider-catalog input[type=search], .setup-provider input[type=url], input.pick-search, input.vault-search, select, textarea { width: 100%; background: var(--sunk); border: 0; box-shadow: var(--sink); border-radius: var(--r-14); padding: var(--sp-8) var(--sp-12); color: var(--text); }
 /* A field on a raised surface sinks below it, into the page's black. The Projects screens keep their fields until their own tickets (#720). */
 :is(#view-company, .company-side, .dock) :is(input, select, textarea) { box-shadow: none; }
 :is(.card, dialog, .tile, .fx-dialog, .ask-pop) :is(input[type=text], input[type=number], input[type=password], input[type=search], input[type=color], input[type=date], select, textarea) { background: var(--bg); }
@@ -1743,17 +1747,24 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .key-row > .btn { flex: none; }
 .own-pc-line { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: var(--fs-12); background: var(--sunk); border-radius: var(--r-8); padding: var(--sp-8) var(--sp-12); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .conn-setup + .page-sub { margin-top: var(--sp-24); }
-.app-card { padding: var(--sp-16) var(--sp-16); display: flex; flex-direction: column; gap: var(--sp-12); }
-.app-top { display: flex; align-items: center; gap: var(--sp-12); }
 .conn-label { font-size: var(--fs-14); color: var(--muted); overflow-wrap: anywhere; }
-.app-logo { width: 36px; height: 36px; border-radius: var(--r-8); object-fit: contain; background: #fff; padding: var(--sp-4); flex: none; }
-.skill-pick .app-logo { width: 26px; height: 26px; border-radius: var(--r-8); padding: var(--sp-4); }
-.app-logo.ph { display: grid; place-items: center; background: var(--sunk); color: var(--muted); font-weight: 600; padding: 0; }
-.app-actions { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; margin-top: auto; }
-.app-grid .skill-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
 .conn-filters { display: flex; gap: var(--sp-8); flex-wrap: wrap; margin-bottom: var(--sp-16); }
 .conn-filters input { flex: 1 1 240px; width: auto; }
-.conn-filters select { flex: 0 1 220px; width: auto; }
+/* Apps (connectors.js): one list, each app a row, its buttons at the right and, under its name, its account and its bots. */
+.bs-row.app-row { align-items: center; flex-wrap: wrap; row-gap: var(--sp-4); }
+.app-main { flex: 1 1 12ch; min-width: 0; }
+.app-main > b { display: block; overflow-wrap: anywhere; }
+.app-main > .chips, .app-main > .conn-label, .app-main > .conn-url { line-height: 1.45; }
+.app-main > .chips { padding-bottom: var(--sp-4); }
+.conn-url { overflow-wrap: anywhere; }
+.app-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-8); }
+.app-acts .faint { max-width: 22ch; line-height: 1.3; }
+.app-list + .conn-setup, .conn-filters + .conn-setup { margin-top: var(--sp-16); }
+.conn-filters + .set-list { margin-top: 0; }
+.conn-setup + .conn-filters { margin-top: var(--sp-16); }
+.app-acts .btn { line-height: 1.4; }
+/* Back: a plain link at the left of the page's column, not the width of the page (.view.page > * stretches a child). */
+.view.page > .sub-back, .view.page > .page-back { width: auto; margin-left: max(0%, calc((100% - var(--page-w)) / 2)); margin-right: auto; }
 
 /* Bitwarden */
 .bw-bar { align-items: center; gap: var(--sp-8); }
@@ -1773,7 +1784,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--text); }
 .vault-cat + .set-list { margin-top: var(--sp-4); }
 #bw-connect .bs-body .bs-row { padding: 0; }
 /* a field on the raised list sinks into the page's black, as in a dialog */
-:is(#bw-connect, .key-row) :is(input[type=text], input[type=password], select) { background: var(--bg); }
+:is(#bw-connect, .key-row) :is(input[type=text], input[type=password], input[type=url], select) { background: var(--bg); }
 a.bs-link, a.bs-link:hover { color: inherit; text-decoration: none; }
 .section-head + .set-list, .section-head + .vault-group { margin-top: 0; }
 .vault-placed .bs-row { align-items: center; }
@@ -2178,6 +2189,8 @@ details.bs-row { display: block; }
 #chief-chats .active .grow { font-weight: 600; }
 .sub-back, .page-back { align-self: flex-start; } /* a pill at the left, not the page's width */
 .sub-back { margin-bottom: var(--sp-16); }
+.btn.sub-back { background: none; padding: var(--sp-4) var(--sp-8) var(--sp-4) 0; color: var(--muted); }
+.btn.sub-back:hover { background: none; color: var(--text); }
 
 /* ---------- groups: one chat with two to six bots (groups.js) ---------- */
 

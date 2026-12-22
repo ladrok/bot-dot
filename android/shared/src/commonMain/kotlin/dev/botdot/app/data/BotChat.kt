@@ -683,6 +683,20 @@ class BotChat(
         }
     }
 
+    /** Try again on the run [runId] that did not finish: its bot starts the same request again, and the chat reads what came. */
+    fun retryRun(runId: String) {
+        scope.launch {
+            try {
+                api.retryRun(runId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(e.message ?: tr("Couldn't start it"))
+            }
+            refresh()
+        }
+    }
+
     private suspend fun findStarted() {
         refresh()
         val a = apiOf()

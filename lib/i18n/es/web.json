@@ -781,32 +781,13 @@
   "All bots": "Todos los bots",
   "Set up for everyone on this botdot": "Configurado para todos en este botdot",
   "Replace": "Reemplazar",
-  "Your apps": "Tus apps",
   "Connect again": "Reconectar",
   "unknown": "desconocido",
   "Bots…": "Bots…",
   "Add account": "Añadir cuenta",
   "Disconnect": "Desconectar",
-  "No apps connected yet. Pick one below.": "Aún no hay apps conectadas. Elige una abajo.",
   "Always allowed for all bots": "Siempre permitido para todos los bots",
-  "Marketplace": "Catálogo",
-  "{n} matches": {
-    "one": "{n} resultado",
-    "many": "{n} resultados",
-    "other": "{n} resultados"
-  },
-  "{n} apps": {
-    "one": "{n} app",
-    "many": "{n} apps",
-    "other": "{n} apps"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Buscar apps, p. ej. gmail, calendar, notion",
-  "All categories": "Todas las categorías",
-  "{n} actions": {
-    "one": "{n} acción",
-    "many": "{n} acciones",
-    "other": "{n} acciones"
-  },
   "Give to bots": "Dar a bots",
   "no sign-in needed": "sin inicio de sesión",
   "Finish connecting": "Terminar de conectar",
@@ -2240,5 +2221,8 @@
   "Sign in with Mistral": "Iniciar sesión con Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "El trabajo con Mistral Vibe quedará en espera hasta que vuelvas a iniciar sesión o elijas otro modelo.",
   "Add card": "Añadir tarjeta",
-  "App settings": "Ajustes de la app"
+  "App settings": "Ajustes de la app",
+  "Ask the Chief to fix it": "Pedir al Jefe que lo arregle",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} no pudo terminar “{task}”. ¿Qué lo detuvo y puedes arreglarlo?",
+  "Add by address": "Añadir por dirección"
 }

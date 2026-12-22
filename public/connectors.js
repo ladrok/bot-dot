@@ -1,9 +1,8 @@
 // ---------- connectors (apps through Composio) ----------
 
-const conn = { data: null, catalog: [], next: null, total: 0, search: '', category: '', categories: [], loading: false };
+const conn = { data: null, catalog: [], next: null, total: 0, search: '', loading: false, askKey: null, addOpen: false };
 const CONN_STATUS = { ACTIVE: ['ok', tr('connected')], INITIATED: ['warn', tr('waiting for sign-in')], INITIALIZING: ['warn', tr('waiting for sign-in')], EXPIRED: ['err', tr('expired, connect again')], FAILED: ['err', tr('failed')], INACTIVE: ['warn', tr('switched off')] };
 
-const appLogo = (a) => (a?.logo ? `<img class="app-logo" src="${esc(a.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="app-logo ph">${esc((a?.name || '?')[0])}</span>`);
 
 // Where the owner makes a Composio API key: botdot makes no Composio account of its own.
 const COMPOSIO_KEYS = 'https://platform.composio.dev';
@@ -19,9 +18,8 @@ async function renderConnectors(force = false) {
   if (!conn.data && state.view === 'connectors') root.innerHTML = connHead(); // its title at once, not a blank page while Composio answers
   try { conn.data = await api('/connectors'); } catch (e) { conn.data = { configured: false, error: e.message, connections: [] }; }
   const works = conn.data.configured && !conn.data.keyRejected;
-  if (!works) { conn.catalog = []; conn.categories = []; conn.replacing = false; }
+  if (!works) { conn.catalog = []; conn.next = null; conn.replacing = false; }
   if (works && !conn.catalog.length) await loadCatalog(true);
-  if (works && !conn.categories.length) conn.categories = await api('/connectors/categories').catch(() => []);
   // The owner's own MCP servers (ADR 266): drawn also without a Composio key. null: this botdot has none of it.
   conn.servers = state.features?.includes('custom-mcp-servers') ? ((await api('/connectors/servers').catch(() => null))?.servers ?? null) : null;
   // The actions every bot may do without asking ("Always allow" for all bots on a card, ADR 201), each with Revoke.
@@ -36,7 +34,7 @@ async function loadCatalog(reset) {
   if (conn.loading) return;
   conn.loading = true;
   try {
-    const q = new URLSearchParams({ ...(conn.search ? { search: conn.search } : {}), ...(conn.category ? { category: conn.category } : {}), ...(!reset && conn.next ? { offset: conn.next } : {}) });
+    const q = new URLSearchParams({ ...(conn.search ? { search: conn.search } : {}), ...(!reset && conn.next ? { offset: conn.next } : {}) });
     const d = await api(`/connectors/catalog?${q}`);
     conn.catalog = reset ? d.items : [...conn.catalog, ...d.items];
     conn.next = d.nextOffset;
@@ -44,98 +42,93 @@ async function loadCatalog(reset) {
   } catch (e) { toast(e.message, true); } finally { conn.loading = false; }
 }
 
+// The apps a page offers before any Composio key is there: the catalog needs the key, so these few stand in for it, and the
+// first Connect asks for the key.
+const POPULAR_APPS = [['gmail', 'Gmail'], ['googlecalendar', 'Google Calendar'], ['googledrive', 'Google Drive'], ['notion', 'Notion'], ['github', 'GitHub'], ['slack', 'Slack'], ['linear', 'Linear']];
+
+// The page: a search, one list (the apps connected, the servers added, then the apps to connect, each with its button), and
+// "Add by address", which opens the form of an MCP server (ADR 266). The key is asked for by the first Connect when there is
+// none, and lives at the end of the page once there is one.
 function drawConnectors() {
   const root = $('#view-connectors');
   if (state.view !== 'connectors' || !conn.data) return;
   const d = conn.data;
-  const head = connHead();
-  if (!d.configured || d.keyRejected) {
-    // No key yet, or Composio refuses it (#409): nothing on the page works until one is pasted.
-    const keyState = !d.configured ? tr('Not connected') : d.account === 'own' ? tr('Key {key} refused', { key: esc(d.keyHint || '') }) : tr('Key refused');
-    root.innerHTML = `${head}
-      <div class="set-list conn-setup">
-        <div class="bs-row"><b>Composio</b><span class="bs-val bs-warn">${keyState}</span></div>
-        ${keyForm(d.configured ? tr('New Composio API key') : tr('Composio API key'), tr('Save'))}
-        ${getKey}
-      </div>
-      ${d.error && !d.keyRejected ? `<div class="req-note">${esc(d.error)}</div>` : ''}
-      ${serversHTML()}`;
-    bindServers(root);
-    $('#conn-key').onsubmit = async (e) => {
-      e.preventDefault();
-      const input = e.target.key;
-      try { await api('/connectors/key', { method: 'PUT', body: { key: input.value } }); input.value = ''; conn.catalog = []; toast(tr('Saved')); renderConnectors(true); } catch (err) { toast(err.message, true); }
-    };
-    return;
-  }
+  const works = d.configured && !d.keyRejected;
   const botName = (id) => { const b = state.bots.find((x) => x.id === id); return b ? `<span class="chip">${botLabel(b)}</span>` : ''; };
-  // The bots of an app (ADR 231: every bot, unless the owner took it away): "All bots" when it is every one, else the
+  // The bots of an app (ADR 231: every bot, unless the owner took it away): said only when it is not every one: the
   // first few and "+N", which shows the rest in place.
   const FEW = 4;
-  const botsOf = (ids, none = '') => {
+  const botsOf = (ids) => {
     const known = ids.filter((id) => state.bots.some((b) => b.id === id));
-    if (!known.length) return none;
-    if (state.bots.length > 1 && known.length === state.bots.length) return `<span class="chip">${tr('All bots')}</span>`;
+    if (!known.length) return `<span class="faint">${tr('No bot uses it yet')}</span>`;
+    if (state.bots.length > 1 && known.length === state.bots.length) return '';
     if (known.length <= FEW + 1) return known.map(botName).join('');
     return `${known.slice(0, FEW).map(botName).join('')}<button type="button" class="chip chip-more" data-more-bots="${esc(known.slice(FEW).join(','))}">+${known.length - FEW}</button>`;
   };
-  const connectedSlugs = new Set(d.connections.filter((c) => c.status === 'ACTIVE').map((c) => c.toolkit));
-  const pending = new Set(d.connections.filter((c) => c.status !== 'ACTIVE').map((c) => c.toolkit));
-  root.innerHTML = `${head}
-    <div class="set-list conn-setup">${conn.replacing ? `${keyForm(tr('New Composio API key'), tr('Save'))}<button type="button" class="bs-row bs-link" id="conn-cancel"><b>${tr('Cancel')}</b></button>`
-      : `<div class="bs-row key-row"><b>Composio</b><span class="bs-val">${d.machine ? tr('Set up for everyone on this botdot') : esc(d.keyHint || '')}</span>${d.machine && !advanced() ? '' : `<button class="btn sm" id="conn-replace">${tr('Replace')}</button><button class="btn sm danger" id="conn-forget">${tr('Remove')}</button>`}</div>`}</div>
-    ${d.error ? `<div class="req-note">${esc(d.error)}</div>` : ''}
-    <h3 class="page-sub">${tr('Your apps')}</h3>
-    ${d.connections.length || d.reconnect?.length ? `<div class="grid">${(d.reconnect || []).map((a) => `
-      <article class="card app-card">
-        <div class="app-top">${appLogo(a)}<div class="grow"><b>${esc(a.name)}</b></div></div>
-        <div class="chips">${botsOf(a.usedBy)}</div>
-        <div class="app-actions">
-          <button class="btn sm primary" data-connect="${esc(a.slug)}">${tr('Connect again')}</button>
-          <button class="btn sm" data-forget-app="${esc(a.slug)}">${tr('Remove')}</button>
-        </div>
-      </article>`).join('')}${d.connections.map((c) => {
+  const row = (name, actions, below = '') => `<div class="bs-row app-row"><div class="app-main"><b>${name}</b>${below}</div><div class="app-acts">${actions}</div></div>`;
+  const connectedSlugs = new Set((d.connections || []).filter((c) => c.status === 'ACTIVE').map((c) => c.toolkit));
+  const pending = new Set((d.connections || []).filter((c) => c.status !== 'ACTIVE').map((c) => c.toolkit));
+  const q = conn.search.toLowerCase();
+  // The key: asked for where the first Connect was pressed, or at once when Composio refused the one there is.
+  const keyState = d.keyRejected ? (d.account === 'own' ? tr('Key {key} refused', { key: esc(d.keyHint || '') }) : tr('Key refused')) : '';
+  const keyRows = works ? '' : `<div class="set-list conn-setup">${keyState ? `<div class="bs-row"><b>Composio</b><span class="bs-val bs-warn">${keyState}</span></div>` : ''}${keyForm(d.configured ? tr('New Composio API key') : tr('Composio API key'), tr('Save'))}${getKey}</div>`;
+  const keyAsked = !works && (d.configured || conn.askKey);
+  // Connected first: an app to reconnect, each account of an app, the servers added.
+  const connected = works ? [
+    ...(d.reconnect || []).map((a) => row(esc(a.name), `<button class="btn sm primary" data-connect="${esc(a.slug)}">${tr('Connect again')}</button><button class="btn sm" data-forget-app="${esc(a.slug)}">${tr('Remove')}</button>`, botsOf(a.usedBy) && `<div class="chips">${botsOf(a.usedBy)}</div>`)),
+    ...d.connections.map((c) => {
       const [tone, label] = CONN_STATUS[c.status] || ['', c.status ? String(c.status).toLowerCase() : tr('unknown')]; // an unmapped status is an identifier: lowercased the same in every language
-      // Each account of an app is a card of its own, named by its label (ADR 174); the app's newest one adds another.
+      // Each account of an app is a row of its own, named by its label (ADR 174); the app's newest one adds another.
       const newest = !d.connections.some((x) => x.toolkit === c.toolkit && x.status === 'ACTIVE' && String(x.createdAt || '') > String(c.createdAt || ''));
       const many = (c.accounts || 1) > 1;
-      return `<article class="card app-card" data-conn="${esc(c.id)}">
-        <div class="app-top">${appLogo(c.app)}<div class="grow"><b>${esc(c.app?.name || c.toolkit)}</b>${c.label ? `<div class="conn-label">${esc(c.label)}</div>` : ''}<div><span class="pill ${tone}">${esc(label)}</span></div></div></div>
-        <div class="chips">${botsOf(c.usedBy, `<span class="faint" style="font-size:12.5px">${tr('No bot uses it yet')}</span>`)}</div>
-        <div class="app-actions">
-          ${c.status === 'ACTIVE' ? `<button class="btn sm" data-app-bots="${esc(c.toolkit)}"${many ? ` data-account="${esc(c.id)}"` : ''}>${tr('Bots…')}</button>${newest ? `<button class="btn sm" data-another="${esc(c.toolkit)}">${tr('Add account')}</button>` : ''}` : `<button class="btn sm primary" data-connect="${esc(c.toolkit)}">${tr('Connect again')}</button>`}
-          <button class="btn sm danger" data-disconnect="${esc(c.id)}">${tr('Disconnect')}</button>
-        </div>
-      </article>`;
-    }).join('')}</div>` : `<div class="card empty" style="padding:26px 20px">${tr('No apps connected yet. Pick one below.')}</div>`}
-    ${conn.everyBot?.length ? `<h3 class="page-sub">${tr('Always allowed for all bots')}</h3>
+      const used = c.status === 'ACTIVE' ? botsOf(c.usedBy) : '';
+      const actions = c.status === 'ACTIVE'
+        ? `<span class="pill ${tone}">${esc(label)}</span><button class="btn sm" data-app-bots="${esc(c.toolkit)}"${many ? ` data-account="${esc(c.id)}"` : ''}>${tr('Bots…')}</button>${newest ? `<button class="btn sm" data-another="${esc(c.toolkit)}">${tr('Add account')}</button>` : ''}`
+        : `<span class="pill ${tone}">${esc(label)}</span><button class="btn sm primary" data-connect="${esc(c.toolkit)}">${tr('Connect again')}</button>`;
+      return row(esc(c.app?.name || c.toolkit), `${actions}<button class="btn sm danger" data-disconnect="${esc(c.id)}">${tr('Disconnect')}</button>`, `${c.label ? `<div class="conn-label">${esc(c.label)}</div>` : ''}${used ? `<div class="chips">${used}</div>` : ''}`);
+    }),
+  ] : [];
+  const servers = (conn.servers || []).map((x) => row(esc(x.name), `<button class="btn sm" data-server-bots="${esc(x.id)}">${tr('Bots…')}</button><button class="btn sm danger" data-server-remove="${esc(x.id)}">${tr('Remove')}</button>`,
+    `<div class="faint conn-url">${esc(x.url)}</div><div class="chips">${x.hasKey ? '' : `<span class="faint">${tr('No key')}</span>`}${serverChips(x.usedBy || [])}</div>`));
+  // Then the apps to connect: the catalog's, or without a key the few above.
+  const offered = works
+    ? conn.catalog.filter((t) => !connectedSlugs.has(t.slug) && (advanced() || !['developer', 'key'].includes(t.connect)))
+    : POPULAR_APPS.filter(([, name]) => !q || name.toLowerCase().includes(q)).map(([slug, name]) => ({ slug, name, connect: 'oauth' }));
+  const apps = offered.map((t) => row(esc(t.name),
+    t.noAuth ? `<button class="btn" data-app-bots="${esc(t.slug)}">${tr('Give to bots')}</button><span class="faint">${tr('no sign-in needed')}</span>`
+      : t.connect !== 'developer' ? `<button class="btn" data-connect="${esc(t.slug)}">${pending.has(t.slug) ? tr('Finish connecting') : tr('Connect')}</button>${t.connect === 'key' ? `<span class="faint">${tr('asks for your {app} API key', { app: esc(t.name) })}</span>` : ''}`
+      : `<button class="btn" data-connect="${esc(t.slug)}">${tr('Connect')}</button><span class="faint">${tr('needs your own developer app in Composio')}</span>`));
+  const rows = [...connected, ...servers, ...apps];
+  const none = conn.search ? tr('No apps match "{search}". Try another word.', { search: esc(conn.search) }) : tr('No apps match. Try another word.');
+  root.innerHTML = `${connHead()}
+    ${d.error && !d.keyRejected ? `<div class="req-note">${esc(d.error)}</div>` : ''}
+    ${keyAsked ? keyRows : ''}
+    <div class="conn-filters"><input type="search" id="conn-search" placeholder="${esc(tr('Search apps, e.g. gmail, calendar, notion'))}" aria-label="${esc(tr('Search apps, e.g. gmail, calendar, notion'))}" value="${esc(conn.search)}"></div>
+    ${rows.length ? `<div class="set-list app-list">${rows.join('')}</div>` : `<div class="faint">${none}</div>`}
+    ${conn.next ? `<div style="text-align:center;margin:16px 0"><button class="btn" id="conn-more">${tr('Show more')}</button></div>` : ''}
+    ${addByAddressHTML()}
+    ${works && conn.everyBot?.length ? `<h3 class="page-sub">${tr('Always allowed for all bots')}</h3>
     <div class="set-list">${conn.everyBot.map((g) => `<div class="bs-row"><b>${esc(g.label)}</b><button class="btn sm" data-every-revoke="${esc(g.action)}">${tr('Revoke')}</button></div>`).join('')}</div>` : ''}
-    ${serversHTML()}
-    <h3 class="page-sub">${tr('Marketplace')} <span class="faint">· ${conn.search || conn.category ? trn(conn.total, '{n} match', '{n} matches') : trn(conn.total, '{n} app', '{n} apps')}</span></h3>
-    <div class="conn-filters">
-      <input type="search" id="conn-search" placeholder="${esc(tr('Search apps, e.g. gmail, calendar, notion'))}" value="${esc(conn.search)}">
-      <select id="conn-cat"><option value="">${tr('All categories')}</option>${conn.categories.map((c) => `<option value="${esc(c.id)}" ${c.id === conn.category ? 'selected' : ''}>${esc(c.name)} (${c.count})</option>`).join('')}</select>
-    </div>
-    <div class="grid app-grid">${conn.catalog.filter((t) => advanced() || connectedSlugs.has(t.slug) || !['developer', 'key'].includes(t.connect)).map((t) => `
-      <article class="card app-card">
-        <div class="app-top">${appLogo(t)}<div class="grow"><b>${esc(t.name)}</b><div class="faint" style="font-size:12px">${esc([...t.categories.slice(0, 2), t.toolsCount ? trn(t.toolsCount, '{n} action', '{n} actions') : ''].filter(Boolean).join(' · '))}</div></div></div>
-        <p class="skill-desc">${esc(t.description)}</p>
-        <div class="app-actions">
-          ${connectedSlugs.has(t.slug) ? `<span class="pill ok">${tr('connected')}</span>`
-            : t.noAuth ? `<button class="btn sm" data-app-bots="${esc(t.slug)}">${tr('Give to bots')}</button><span class="faint" style="font-size:12px">${tr('no sign-in needed')}</span>`
-            : t.connect !== 'developer' ? `<button class="btn sm primary" data-connect="${esc(t.slug)}">${pending.has(t.slug) ? tr('Finish connecting') : tr('Connect')}</button>${t.connect === 'key' ? `<span class="faint" style="font-size:12px">${tr('asks for your {app} API key', { app: esc(t.name) })}</span>` : ''}`
-            : `<button class="btn sm" data-connect="${esc(t.slug)}">${tr('Connect')}</button><span class="faint" style="font-size:12px">${tr('needs your own developer app in Composio')}</span>`}
-        </div>
-      </article>`).join('') || `<div class="faint">${conn.search ? tr('No apps match "{search}". Try another word.', { search: esc(conn.search) }) : tr('No apps match. Try another word.')}</div>`}</div>
-    ${conn.next ? `<div style="text-align:center;margin:16px 0"><button class="btn" id="conn-more">${tr('Show more')}</button></div>` : ''}`;
+    ${works ? `<div class="set-list conn-setup">${conn.replacing ? `${keyForm(tr('New Composio API key'), tr('Save'))}<button type="button" class="bs-row bs-link" id="conn-cancel"><b>${tr('Cancel')}</b></button>`
+      : `<div class="bs-row key-row"><b>Composio</b><span class="bs-val">${d.machine ? tr('Set up for everyone on this botdot') : esc(d.keyHint || '')}</span>${d.machine && !advanced() ? '' : `<button class="btn sm" id="conn-replace">${tr('Replace')}</button><button class="btn sm danger" id="conn-forget">${tr('Remove')}</button>`}</div>`}</div>` : ''}`;
 
   bindServers(root);
+  // The first Connect with no key asks for it: the key's row opens at the top, and once it is saved the owner presses Connect again (a sign-in window opened after a wait is blocked).
+  const keyFormEl = $('#conn-key', root);
+  if (keyFormEl && !works) {
+    keyFormEl.onsubmit = async (e) => {
+      e.preventDefault();
+      const input = e.target.key;
+      try { await api('/connectors/key', { method: 'PUT', body: { key: input.value } }); input.value = ''; conn.catalog = []; conn.askKey = null; toast(tr('Saved')); renderConnectors(true); } catch (err) { toast(err.message, true); }
+    };
+    if (conn.askKey && !d.configured) keyFormEl.querySelector('input')?.focus();
+  }
   let t;
   $('#conn-search').oninput = (e) => {
     clearTimeout(t);
     t = setTimeout(async () => {
       conn.search = e.target.value.trim();
-      await loadCatalog(true);
+      if (works) await loadCatalog(true);
       const pos = e.target.selectionStart;
       drawConnectors();
       const box = $('#conn-search');
@@ -143,10 +136,13 @@ function drawConnectors() {
       box.setSelectionRange(pos, pos);
     }, 250);
   };
-  $('#conn-cat').onchange = async (e) => { conn.category = e.target.value; await loadCatalog(true); drawConnectors(); };
   const more = $('#conn-more');
   if (more) more.onclick = async () => { more.disabled = true; await loadCatalog(false); drawConnectors(); };
-  $$('[data-connect]', root).forEach((b) => (b.onclick = () => connectApp(b.dataset.connect)));
+  $$('[data-connect]', root).forEach((b) => (b.onclick = () => {
+    if (works) return connectApp(b.dataset.connect);
+    conn.askKey = b.dataset.connect;
+    drawConnectors();
+  }));
   $$('[data-every-revoke]', root).forEach((b) => (b.onclick = async () => {
     try { conn.everyBot = (await api('/connector-actions', { method: 'DELETE', body: { action: b.dataset.everyRevoke } })).grants; toast(tr('Revoked')); drawConnectors(); } catch (e) { toast(e.message, true); }
   }));
@@ -167,7 +163,7 @@ function drawConnectors() {
   if (replace) replace.onclick = () => { conn.replacing = true; drawConnectors(); $('#conn-key input').focus(); };
   const cancel = $('#conn-cancel');
   if (cancel) cancel.onclick = () => { conn.replacing = false; drawConnectors(); };
-  const ownKey = $('#conn-key');
+  const ownKey = works ? $('#conn-key') : null;
   if (ownKey) ownKey.onsubmit = async (e) => {
     e.preventDefault();
     if (d.account === 'botdot' && d.connections.length && !(await askFirst(tr('Use your own Composio account? Apps connected so far need connecting again there.'), tr('Use my account'), { danger: false }))) return;
@@ -178,7 +174,6 @@ function drawConnectors() {
     if (!(await askFirst(tr('Remove your Composio key? Apps stop working until you add another.'), tr('Remove')))) return;
     try { await api('/connectors/key', { method: 'DELETE' }); } catch (err) { return toast(err.message, true); }
     conn.catalog = [];
-    conn.categories = [];
     renderConnectors(true);
   };
 }
@@ -192,31 +187,26 @@ function serverChips(ids) {
   if (state.bots.length > 1 && known.length === state.bots.length) return `<span class="chip">${tr('All bots')}</span>`;
   return known.map((id) => `<span class="chip">${botLabel(state.bots.find((b) => b.id === id))}</span>`).join('');
 }
-// The section: the servers added, and the form that adds one. A server the Chief proposed in a card (Needs you) fills the
-// form; the key is typed here, never in a chat. conn.draft keeps what was typed when the page is drawn again.
-function serversHTML() {
+// "Add by address": a row of its own under the list, which opens the form of an MCP server. A server the Chief proposed in a
+// card (Needs you) opens it filled in; the key is typed here, never in a chat. conn.draft keeps what was typed when the page
+// is drawn again. Nothing on a botdot that has no custom servers (conn.servers null).
+function addByAddressHTML() {
   if (!conn.servers) return '';
   const proposal = (Array.isArray(state.asks) ? state.asks : []).find((a) => a?.kind === 'connect-app' && a.mode === 'server' && !conn.servers.some((x) => x.url === a.serverUrl));
+  const open = conn.addOpen || !!conn.draft || !!proposal;
   const pre = conn.draft || (proposal ? { name: proposal.name || '', url: proposal.serverUrl || '' } : { name: '', url: '' });
-  return `<h3 class="page-sub">${tr('Your MCP servers')}</h3>
-    ${conn.servers.length ? `<div class="grid">${conn.servers.map((x) => `
-      <article class="card app-card" data-server="${esc(x.id)}">
-        <div class="app-top"><span class="app-logo ph">${esc((x.name || '?')[0])}</span><div class="grow"><b>${esc(x.name)}</b><div class="faint" style="font-size:12px;overflow-wrap:anywhere">${esc(x.url)}</div>${x.hasKey ? '' : `<div class="faint" style="font-size:12px">${tr('No key')}</div>`}</div></div>
-        <div class="chips">${serverChips(x.usedBy || [])}</div>
-        <div class="app-actions">
-          <button class="btn sm" data-server-bots="${esc(x.id)}">${tr('Bots…')}</button>
-          <button class="btn sm danger" data-server-remove="${esc(x.id)}">${tr('Remove')}</button>
-        </div>
-      </article>`).join('')}</div>` : `<div class="card empty" style="padding:20px">${tr('No MCP servers yet. Add one below: a remote server whose address starts with https://.')}</div>`}
-    <form id="mcp-add" class="set-list conn-setup" autocomplete="off">
+  return `<div class="set-list conn-setup"><button type="button" class="bs-row bs-link" id="mcp-open" aria-expanded="${open}"><b>${tr('Add by address')}</b><span class="bs-chev" aria-hidden="true">${open ? '⌄' : '›'}</span></button>
+    ${open ? `<form id="mcp-add" class="bs-group" autocomplete="off">
       ${proposal && !conn.draft ? `<div class="req-note">${tr('Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.')}</div>` : ''}
       <div class="bs-row key-row"><input type="text" name="name" maxlength="60" placeholder="${esc(tr('Name, e.g. Linear'))}" aria-label="${esc(tr('Name'))}" value="${esc(pre.name)}"></div>
       <div class="bs-row key-row"><input type="url" name="url" placeholder="https://…/mcp" aria-label="${esc(tr('Address'))}" required value="${esc(pre.url)}"></div>
       <div class="bs-row key-row"><input type="password" name="key" placeholder="${esc(tr('Key, if it needs one'))}" aria-label="${esc(tr('API key'))}" autocomplete="off"><button class="btn primary">${tr('Add')}</button></div>
-    </form>`;
+    </form>` : ''}</div>`;
 }
 function bindServers(root) {
   if (!conn.servers) return;
+  const opener = $('#mcp-open', root);
+  if (opener) opener.onclick = () => { conn.addOpen = !conn.addOpen; if (!conn.addOpen) conn.draft = null; drawConnectors(); if (conn.addOpen) $('#mcp-add input[name=url]')?.focus(); };
   const form = $('#mcp-add', root);
   if (form) {
     const keep = () => { conn.draft = { name: form.name.value, url: form.url.value }; };
@@ -230,6 +220,7 @@ function bindServers(root) {
         await api('/connectors/servers', { method: 'POST', body: { name: form.name.value, url: form.url.value, key: form.key.value } });
         form.key.value = '';
         conn.draft = null;
+        conn.addOpen = false;
         toast(tr('Added'));
         await refresh();
         renderConnectors(true);

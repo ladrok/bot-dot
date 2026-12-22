@@ -193,7 +193,7 @@ test('web: a running run draws no bubble: no typing dots, no Details, only what 
   const follow = app.slice(app.indexOf('function followBotRun'), app.indexOf('function watchRun('));
   assert.doesNotMatch(follow, /stepsHTML|\.activity|\.steps/);
   assert.match(follow, /live\.insertAdjacentHTML\('beforeend', html\)/, 'a file it attaches shows at once');
-  assert.match(app, /\$\{r\.kind === 'reminder' \? '' : ` <button data-details="\$\{esc\(r\.id\)\}">\$\{tr\('Details'\)\}<\/button>`\}\$\{copyBtn\(body\)\}/, 'a finished reply keeps Details, a reminder that went off has none (#343)');
+  assert.match(app, /\$\{r\.kind === 'reminder' \|\| acts \? '' : ` <button data-details="\$\{esc\(r\.id\)\}">\$\{tr\('Details'\)\}<\/button>`\}\$\{copyBtn\(body\)\}/, 'a finished reply keeps Details, a reminder that went off has none (#343), and the Details of a failure stand in its buttons (failActionsHTML)');
 });
 
 test('web: Stop stops the line\'s run, and a Stop that fails leaves the chat and says why', async () => {

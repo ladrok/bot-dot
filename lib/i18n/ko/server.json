@@ -1025,5 +1025,8 @@
   "Its rule: “{rule}”.": "규칙: “{rule}”",
   "Does this once, in this run. Its rule stays.": "이번 실행에서 한 번만 해요. 규칙은 그대로예요.",
   "Does this in every run without asking, until you take it back in its settings.": "묻지 않고 모든 실행에서 해요. 설정에서 철회할 때까지 이어져요.",
-  "{bot} won’t do it.": "{bot}은(는) 하지 않아요."
+  "{bot} won’t do it.": "{bot}은(는) 하지 않아요.",
+  "Only the owner presses Try again": "다시 시도는 소유자만 누를 수 있어요.",
+  "This run can't be tried again.": "이 실행은 다시 시도할 수 없어요.",
+  "Too much waits for this bot: try again in a moment.": "이 봇에 대기 중인 작업이 너무 많아요. 잠시 후 다시 시도해 주세요."
 }

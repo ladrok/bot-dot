@@ -846,5 +846,8 @@
   "Select the words to quote.": "Выделите слова, которые хотите процитировать.",
   "Sign in with Mistral": "Войти через Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Работа с Mistral Vibe подождёт, пока вы снова не войдёте или не выберете другую модель.",
-  "Add card": "Добавить карточку"
+  "Add card": "Добавить карточку",
+  "Ask the Chief to fix it": "Попросить Шефа исправить",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} не смог закончить «{task}». Что его остановило, и можешь ли ты это исправить?",
+  "Add by address": "Добавить по адресу"
 }

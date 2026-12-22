@@ -1,7 +1,30 @@
 package dev.botdot.app.data
 
+import kotlinx.serialization.json.booleanOrNull
+
 /** The feature of a botdot that keeps who ended a run and words the sentence from it (docs/api.md). */
 const val ENDED_BY = "ended-by"
+
+/** The feature of a botdot that offers Try again on a run that did not finish (`POST /runs/:id/retry`, docs/api.md). */
+const val RUN_RETRY = "run-retry"
+
+/**
+ * What a run that did not finish says in its chat (`failure` of the run): [text], the sentence without what Claude Code said
+ * (that stays in the run's error, shown in Details), and whether the server offers [retry]. null for a run without it.
+ */
+data class RunFailure(val text: String, val retry: Boolean) {
+    companion object {
+        fun of(v: kotlinx.serialization.json.JsonElement?): RunFailure? {
+            val o = v as? kotlinx.serialization.json.JsonObject ?: return null
+            val text = (o["text"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+            if (text.isEmpty()) return null
+            return RunFailure(text, (o["retry"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true)
+        }
+    }
+}
+
+/** Whether a run's chat offers Try again under it: the server says it may be tried (`failure.retry`) and this botdot has [RUN_RETRY]. */
+fun offersRetry(r: Run, features: Collection<String>?): Boolean = r.status == "error" && r.failure?.retry == true && features != null && RUN_RETRY in features
 
 /** What the bubble of a run that did not finish says: the app's own muted "Stopped.", or a problem in the problem bubble. */
 sealed interface Ended {
@@ -16,8 +39,9 @@ sealed interface Ended {
  * is, and the app's own "Stopped." stands only for a stopped run without one. Against a botdot from before, a
  * stopped run reads "Stopped." as it did. Any other end: the problem, the raw error, or its status.
  */
-fun endedWords(r: Run, features: Collection<String>?): Ended {
-    val problem = r.problem?.trim()?.ifEmpty { null }
+fun endedWords(r: Run, features: Collection<String>?, plain: Boolean = false): Ended {
+    // [plain]: the run's block has Details under it (FailActions), so the sentence leaves out what Claude Code said.
+    val problem = ((if (plain) r.failure?.text else null) ?: r.problem)?.trim()?.ifEmpty { null }
     if (r.status == "stopped") return if (problem != null && features != null && ENDED_BY in features) Ended.Problem(problem) else Ended.Stopped()
     return Ended.Problem(problem ?: r.error?.ifBlank { null } ?: tr("It didn't finish ({status}).", "status" to r.status))
 }

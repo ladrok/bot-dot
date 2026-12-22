@@ -743,26 +743,13 @@
   "All bots": "Semua bot",
   "Set up for everyone on this botdot": "Disiapkan untuk semua orang di botdot ini",
   "Replace": "Ganti",
-  "Your apps": "Aplikasimu",
   "Connect again": "Hubungkan lagi",
   "unknown": "tidak diketahui",
   "Bots…": "Bot…",
   "Add account": "Tambah akun",
   "Disconnect": "Putuskan",
-  "No apps connected yet. Pick one below.": "Belum ada aplikasi yang terhubung. Pilih salah satu di bawah.",
   "Always allowed for all bots": "Selalu diizinkan untuk semua bot",
-  "Marketplace": "Katalog",
-  "{n} matches": {
-    "other": "{n} hasil"
-  },
-  "{n} apps": {
-    "other": "{n} aplikasi"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Cari aplikasi, mis. gmail, calendar, notion",
-  "All categories": "Semua kategori",
-  "{n} actions": {
-    "other": "{n} aksi"
-  },
   "Give to bots": "Berikan ke bot",
   "no sign-in needed": "tanpa login",
   "Finish connecting": "Selesaikan koneksi",
@@ -2118,5 +2105,8 @@
   "Sign in with Mistral": "Masuk dengan Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Pekerjaan dengan Mistral Vibe akan menunggu sampai kamu masuk lagi atau memilih model lain.",
   "Add card": "Tambah kartu",
-  "App settings": "Pengaturan aplikasi"
+  "App settings": "Pengaturan aplikasi",
+  "Ask the Chief to fix it": "Minta Kepala Staf memperbaikinya",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} tidak bisa menyelesaikan “{task}”. Apa yang menghentikannya, dan bisakah kamu memperbaikinya?",
+  "Add by address": "Tambah lewat alamat"
 }

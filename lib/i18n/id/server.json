@@ -1025,5 +1025,8 @@
   "Its rule: “{rule}”.": "Aturannya: “{rule}”.",
   "Does this once, in this run. Its rule stays.": "Melakukan ini sekali, di proses ini. Aturannya tetap berlaku.",
   "Does this in every run without asking, until you take it back in its settings.": "Melakukan ini di setiap proses tanpa bertanya, sampai kamu menariknya di pengaturannya.",
-  "{bot} won’t do it.": "{bot} tidak akan melakukannya."
+  "{bot} won’t do it.": "{bot} tidak akan melakukannya.",
+  "Only the owner presses Try again": "Hanya pemilik yang menekan Coba lagi.",
+  "This run can't be tried again.": "Proses ini tidak bisa dicoba lagi.",
+  "Too much waits for this bot: try again in a moment.": "Terlalu banyak yang menunggu bot ini: coba lagi sebentar lagi."
 }

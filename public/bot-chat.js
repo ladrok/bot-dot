@@ -247,7 +247,7 @@ function runParts(bot, r, last, newest, canReply = false, quote = '') {
     // Its question is open while the owner can still answer it here: its card stands under it, else it is text. Answers
     // put away end the question, yet "Answers hidden · Undo" stands where they were (choicesHTML), open or not.
     const open = ((Array.isArray(bot.asks?.open) ? bot.asks.open.some((x) => x.runId === r.id) : r.id === bot.asks?.runId) || (last && !r.asks)) && !failed;
-    const body = failed ? r.problem || friendlyProblem(r, r.result) : !open && r.questions?.length ? replyText(r, false) : r.result || tr('Done. (No written reply.)'); // a closed card's questions stand at its end
+    const body = failed ? r.failure?.text || r.problem || friendlyProblem(r, r.result) : !open && r.questions?.length ? replyText(r, false) : r.result || tr('Done. (No written reply.)'); // a closed card's questions stand at its end
     const meta = [msgTime(r.endedAt || r.startedAt), r.durationMs != null ? dur(r.durationMs) : null].filter(Boolean);
     // Between bots (a run another bot or the Chief started) the reply folds as the message above it does: one line,
     // whom it answered and its first words, that opens to what it sent its teammates and the reply. A problem stays open,
@@ -264,16 +264,48 @@ function runParts(bot, r, last, newest, canReply = false, quote = '') {
           <div class="note">${bubble}</div>
         </details>`
       : bubble; // whom it messaged is in its step line (stepLineHTML)
+    // A failure of the newest run offers what to do about it, where its Details stand too (failActionsHTML).
+    const acts = failed && newest && r.status === 'error';
     // Its questions are never folded: under the reply, above the block's footer.
     reply = `
       <div class="bubble-row from-bot"><div class="stack">
         ${shown}
+        ${acts ? failActionsHTML(r) : ''}
         ${failed ? '' : globalThis.goToCardHTML?.(r) || ''}
         ${open || r.choicesDismissed ? choicesHTML(r.choices, r.yes, bot.color, r.id, { url: `/runs/${encodeURIComponent(r.id)}/choices-dismissed`, dismissed: r.choicesDismissed }) : ''}${open ? questionsHTML(r.questions, r.questionChoices, r.id) : ''}
-        <div class="bubble-meta block-foot on-hover">${meta.map(esc).join(' · ')}${r.kind === 'reminder' ? '' : ` <button data-details="${esc(r.id)}">${tr('Details')}</button>`}${copyBtn(body)}${canReply ? replyBtnHTML(r) : ''}</div>
+        <div class="bubble-meta block-foot on-hover">${meta.map(esc).join(' · ')}${r.kind === 'reminder' || acts ? '' : ` <button data-details="${esc(r.id)}">${tr('Details')}</button>`}${copyBtn(body)}${canReply ? replyBtnHTML(r) : ''}</div>
       </div></div>`;
   }
   return { asked, steered, reply, mine, stop };
+}
+
+// What a run that could not finish offers, under what stopped it: Try again (when the server says it may be tried, `failure.retry`),
+// the Chief, who looks into what stopped it, and its Details, where what Claude Code said stands.
+function failActionsHTML(r) {
+  const retry = r.failure?.retry === true && state.features.includes('run-retry');
+  return `<div class="run-fail">${retry ? `<button type="button" class="btn primary" data-retry-run="${esc(r.id)}">${tr('Try again')}</button>` : ''}<button type="button" class="btn" data-fix-run="${esc(r.id)}">${tr('Ask the Chief to fix it')}</button><button type="button" class="link-btn" data-details="${esc(r.id)}">${tr('Details')}</button></div>`;
+}
+
+// Try again (POST /runs/:id/retry): the bot starts the same request again, told what the failed run did. Its new run
+// takes the buttons' place; a refusal says why (it was tried already, or it is too old).
+async function retryRun(btn) {
+  btn.disabled = true;
+  try { await api(`/runs/${encodeURIComponent(btn.dataset.retryRun)}/retry`, { method: 'POST' }); } catch (e) { toast(e.message, true); btn.disabled = false; return; }
+  refresh();
+}
+
+// Ask the Chief to fix it: the Chief's message box opens with what stopped it asked, for the owner to send.
+function askChiefToFix(bot, r) {
+  const task = String(r.prompt || '').replace(/\s+/g, ' ').trim();
+  const text = tr('{name} couldn\'t finish “{task}”. What stopped it, and can you fix it?', { name: bot.name, task: task.length > 120 ? `${task.slice(0, 119)}…` : task });
+  setView('chief');
+  requestAnimationFrame(() => {
+    const box = $('#view-chief form.composer textarea');
+    if (!box) return;
+    box.value = box.value.trim() ? `${box.value.trimEnd()}\n\n${text}` : text; // what the owner already typed stays
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.focus();
+  });
 }
 
 // "Run now" under the notes that wait (#225): the bot starts with them, or once it is free.
@@ -544,6 +576,8 @@ function renderBotChat(root = $('#view-bot'), botId = state.botId, docked = null
     $$('[data-reply-run]', thread).forEach((el) => (el.onclick = () => pickReply(bot.id, el.dataset.replyRun, root)));
     $$('[data-answer-of]', thread).forEach((el) => (el.onclick = () => showAnswered(thread, el.dataset.answerOf)));
     $$('[data-stop-run]', thread).forEach((el) => (el.onclick = () => { el.disabled = true; stopRun(el.dataset.stopRun); }));
+    $$('[data-retry-run]', thread).forEach((el) => (el.onclick = () => retryRun(el)));
+    $$('[data-fix-run]', thread).forEach((el) => (el.onclick = () => { const r = runs.find((x) => x.id === el.dataset.fixRun); if (r) askChiefToFix(bot, r); }));
     foldLongReplies(thread);
     $$('[data-run-notes]', thread).forEach((el) => (el.onclick = () => runNotes(el.dataset.runNotes, el)));
     $$('[data-stop-watch]', thread).forEach((el) => (el.onclick = () => stopWatch(el.dataset.bot, el.dataset.stopWatch, el)));

@@ -469,6 +469,9 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
 
     suspend fun stopRun(runId: String) { send("POST", "/runs/${enc(runId)}/stop") }
 
+    /** "Try again" on a run that did not finish (`run-retry`): its bot starts the same request again. 409 when nothing can be tried again. */
+    suspend fun retryRun(runId: String) { send("POST", "/runs/${enc(runId)}/retry") }
+
     /** "Take back" on a message that waits for a bot: it is gone from the server, and its text and files come back. 409 once it has started. */
     suspend fun takeBack(botId: String, queuedId: String): TakenBack = TakenBack.of(send("DELETE", "/bots/${enc(botId)}/queued/${enc(queuedId)}"))
 

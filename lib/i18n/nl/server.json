@@ -1034,5 +1034,8 @@
   "Its rule: “{rule}”.": "Zijn regel: “{rule}”.",
   "Does this once, in this run. Its rule stays.": "Doet dit één keer, in deze uitvoering. Zijn regel blijft gelden.",
   "Does this in every run without asking, until you take it back in its settings.": "Doet dit in elke uitvoering zonder te vragen, tot je het intrekt in zijn instellingen.",
-  "{bot} won’t do it.": "{bot} doet het niet."
+  "{bot} won’t do it.": "{bot} doet het niet.",
+  "Only the owner presses Try again": "Alleen de eigenaar drukt op Opnieuw proberen.",
+  "This run can't be tried again.": "Deze run kan niet opnieuw worden geprobeerd.",
+  "Too much waits for this bot: try again in a moment.": "Er wacht te veel op deze bot: probeer het zo nog eens."
 }

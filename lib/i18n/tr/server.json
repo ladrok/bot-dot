@@ -1074,5 +1074,8 @@
   "Its rule: “{rule}”.": "Kuralı: “{rule}”.",
   "Does this once, in this run. Its rule stays.": "Bunu bu çalışmada bir kez yapar. Kuralı geçerli kalır.",
   "Does this in every run without asking, until you take it back in its settings.": "Bunu her çalışmada sormadan yapar; sen ayarlarından geri alana kadar sürer.",
-  "{bot} won’t do it.": "{bot} bunu yapmayacak."
+  "{bot} won’t do it.": "{bot} bunu yapmayacak.",
+  "Only the owner presses Try again": "Tekrar dene düğmesine yalnızca sahibi basabilir.",
+  "This run can't be tried again.": "Bu çalıştırma tekrar denenemez.",
+  "Too much waits for this bot: try again in a moment.": "Bu bot için çok fazla iş bekliyor: biraz sonra tekrar dene."
 }

@@ -1094,5 +1094,8 @@
   "Its rule: “{rule}”.": "Seine Regel: „{rule}“.",
   "Does this once, in this run. Its rule stays.": "Tut das einmal, in diesem Durchlauf. Seine Regel bleibt.",
   "Does this in every run without asking, until you take it back in its settings.": "Tut das in jedem Durchlauf ohne Nachfrage, bis du es in seinen Einstellungen zurücknimmst.",
-  "{bot} won’t do it.": "{bot} tut das nicht."
+  "{bot} won’t do it.": "{bot} tut das nicht.",
+  "Only the owner presses Try again": "Nur der Besitzer drückt auf Erneut versuchen.",
+  "This run can't be tried again.": "Dieser Lauf kann nicht erneut versucht werden.",
+  "Too much waits for this bot: try again in a moment.": "Bei diesem Bot wartet zu viel: Versuche es gleich noch einmal."
 }

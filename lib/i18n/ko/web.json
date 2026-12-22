@@ -743,26 +743,13 @@
   "All bots": "모든 봇",
   "Set up for everyone on this botdot": "이 botdot의 모든 사용자에게 설정됨",
   "Replace": "바꾸기",
-  "Your apps": "내 앱",
   "Connect again": "다시 연결",
   "unknown": "알 수 없음",
   "Bots…": "봇…",
   "Add account": "계정 추가",
   "Disconnect": "연결 해제",
-  "No apps connected yet. Pick one below.": "아직 연결된 앱이 없어요. 아래에서 골라 보세요.",
   "Always allowed for all bots": "모든 봇에 항상 허용",
-  "Marketplace": "마켓플레이스",
-  "{n} matches": {
-    "other": "{n}개 일치"
-  },
-  "{n} apps": {
-    "other": "앱 {n}개"
-  },
   "Search apps, e.g. gmail, calendar, notion": "앱 검색(예: gmail, calendar, notion)",
-  "All categories": "모든 카테고리",
-  "{n} actions": {
-    "other": "작업 {n}개"
-  },
   "Give to bots": "봇에게 주기",
   "no sign-in needed": "로그인 필요 없음",
   "Finish connecting": "연결 마치기",
@@ -2118,5 +2105,8 @@
   "Sign in with Mistral": "Mistral로 로그인",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "다시 로그인하거나 다른 모델을 선택할 때까지 Mistral Vibe를 사용하는 작업은 대기해요.",
   "Add card": "카드 추가",
-  "App settings": "앱 설정"
+  "App settings": "앱 설정",
+  "Ask the Chief to fix it": "비서실장에게 고쳐 달라고 하기",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}이(가) “{task}”을(를) 끝내지 못했어요. 무엇 때문에 멈췄는지, 고칠 수 있나요?",
+  "Add by address": "주소로 추가"
 }

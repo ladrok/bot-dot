@@ -762,29 +762,13 @@
   "All bots": "Alle Bots",
   "Set up for everyone on this botdot": "Für alle auf diesem botdot eingerichtet",
   "Replace": "Ersetzen",
-  "Your apps": "Deine Apps",
   "Connect again": "Neu verbinden",
   "unknown": "unbekannt",
   "Bots…": "Bots …",
   "Add account": "Konto hinzufügen",
   "Disconnect": "Trennen",
-  "No apps connected yet. Pick one below.": "Noch keine Apps verbunden. Wähle unten eine aus.",
   "Always allowed for all bots": "Für alle Bots immer erlaubt",
-  "Marketplace": "Katalog",
-  "{n} matches": {
-    "one": "{n} Treffer",
-    "other": "{n} Treffer"
-  },
-  "{n} apps": {
-    "one": "{n} App",
-    "other": "{n} Apps"
-  },
   "Search apps, e.g. gmail, calendar, notion": "Apps suchen, z. B. gmail, calendar, notion",
-  "All categories": "Alle Kategorien",
-  "{n} actions": {
-    "one": "{n} Aktion",
-    "other": "{n} Aktionen"
-  },
   "Give to bots": "Bots geben",
   "no sign-in needed": "keine Anmeldung nötig",
   "Finish connecting": "Verbindung abschließen",
@@ -2179,5 +2163,8 @@
   "Sign in with Mistral": "Mit Mistral anmelden",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Die Arbeit mit Mistral Vibe wartet, bis du dich wieder anmeldest oder ein anderes Modell wählst.",
   "Add card": "Karte hinzufügen",
-  "App settings": "App-Einstellungen"
+  "App settings": "App-Einstellungen",
+  "Ask the Chief to fix it": "Den Stabschef um Hilfe bitten",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} konnte „{task}“ nicht abschließen. Was hat es gestoppt, und kannst du es beheben?",
+  "Add by address": "Per Adresse hinzufügen"
 }

@@ -1043,5 +1043,8 @@
   "Its rule: “{rule}”.": "Его правило: «{rule}».",
   "Does this once, in this run. Its rule stays.": "Сделает это один раз, в этом запуске. Его правило остаётся.",
   "Does this in every run without asking, until you take it back in its settings.": "Будет делать это в каждом запуске без вопросов, пока вы не отмените это в его настройках.",
-  "{bot} won’t do it.": "{bot} этого не сделает."
+  "{bot} won’t do it.": "{bot} этого не сделает.",
+  "Only the owner presses Try again": "Нажать «Повторить» может только владелец.",
+  "This run can't be tried again.": "Этот запуск нельзя повторить.",
+  "Too much waits for this bot: try again in a moment.": "Слишком много ждёт этого бота: попробуйте через минуту."
 }

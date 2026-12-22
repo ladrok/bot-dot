@@ -1709,5 +1709,8 @@
   "Select the words to quote.": "Zaznacz słowa, które chcesz zacytować.",
   "Sign in with Mistral": "Zaloguj się przez Mistral",
   "Work on Mistral Vibe will wait until you sign in again or choose another model.": "Praca z Mistral Vibe zaczeka, aż zalogujesz się ponownie albo wybierzesz inny model.",
-  "Add card": "Dodaj kartę"
+  "Add card": "Dodaj kartę",
+  "Ask the Chief to fix it": "Poproś Szefa o naprawę",
+  "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
+  "Add by address": "Dodaj przez adres"
 }

@@ -1025,5 +1025,8 @@
   "Its rule: “{rule}”.": "规则：“{rule}”",
   "Does this once, in this run. Its rule stays.": "只在这次运行中执行一次，它的规则保持不变。",
   "Does this in every run without asking, until you take it back in its settings.": "之后每次运行都会直接执行，无需询问，直到你在它的设置中撤回。",
-  "{bot} won’t do it.": "{bot} 不会这样做。"
+  "{bot} won’t do it.": "{bot} 不会这样做。",
+  "Only the owner presses Try again": "只有所有者才能点重试。",
+  "This run can't be tried again.": "这次运行无法重试。",
+  "Too much waits for this bot: try again in a moment.": "这个机器人排队的任务太多：请稍后再试。"
 }

@@ -60,10 +60,11 @@ The kit installs the same pins on a Boat PC; `test/boat-screen.test.js` fails wh
 | PyJWT | 2.15.1 | same line | 2.15.1 | ok |
 | Authlib | 1.9.5 | same line | 1.9.5 | ok |
 | Pillow | 13.0.0 | same line | 13.0.0 | ok |
-| certifi | 2026.10.23 | same line, and `:106`, kit `:74` | 2026.10.23 | ok |
+| certifi | 2026.10.23 | same line, and `:121`, kit `:75` | 2026.10.23 | ok |
 | websockify | 0.13.0 | kit `:69` | 0.13.0 | ok |
 | Chrome headless shell | 152.0.7977.30, sha256 | `deploy/desktop/Dockerfile:73` | not checked (endpoint blocked); version Hyperframes 0.9 asks for | held |
-| Camoufox launcher | `camoufox[geoip]==0.5.9` | `deploy/desktop/Dockerfile:117`, kit `:74` | 0.5.9 | ok (#1055) |
+| Camoufox launcher | `camoufox[geoip]==0.5.9` | `deploy/desktop/Dockerfile:121`, kit `:75` | 0.5.9 | ok (#1055) |
+| orjson (Camoufox venv) | 3.10.5 | same line | 3.13.0 | held (CVE-2026-120506 is in 3.10.6 to 3.13.0, #2535); goes once a release fixes it |
 | Camoufox browser | 158.0.1-beta.41, the build the launcher pairs with (`camoufox fetch`) | `deploy/desktop/Dockerfile`, kit | v158.0.1-beta.41 | ok |
 | Tailscale | newest stable at run time | `deploy/desktop/botdot-tailscale:26` | 1.104.5 | unpinned on purpose |
 | x11vnc, python3-venv, gcc and others (kit) | unpinned | kit `:35` | n/a | unpinned |

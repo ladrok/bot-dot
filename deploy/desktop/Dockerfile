@@ -107,6 +107,10 @@ RUN useradd --create-home --shell /bin/bash box \
 # fpgen/data, read-only to the browser user like the rest). So bumping the launcher bumps the browser.
 # indexed-zstd, which fpgen needs, has arm64 wheels since 1.7.2. certifi 2026.10.19 fixes GHSA-6q48-6c7w-9gw2
 # in what requests brings.
+# orjson is held at 3.10.5 for CVE-2026-120506 (critical: 3.10.6 to 3.13.0 and some 3.8 wheels write past the buffer
+# when nested arrays are serialized), which no release fixed on 2026-12-22 (#2535). The launcher and fpgen import it
+# and take any version, so an unpinned install brings the newest. 3.10.5 has wheels up to Python 3.12, this image's.
+# The pin goes, here and in the two kits (botdot-boat-kit, botdot-own-kit), once a release fixes that CVE.
 # `fetch` asks api.github.com for the release, and GitHub's machines share their addresses, so without a login that
 # call was refused at random ("rate limit exceeded"). images.yml gives the build its own token as the secret
 # github_token, which camoufox reads from GITHUB_TOKEN: only for this one command, in a subshell, and as a secret
@@ -114,7 +118,7 @@ RUN useradd --create-home --shell /bin/bash box \
 # (botdot's own, on the owner's machine) fetches as before, and an empty token is never sent.
 RUN --mount=type=secret,id=github_token,required=false \
  python3 -m venv /opt/camoufox \
- && /opt/camoufox/bin/pip install --no-cache-dir 'camoufox[geoip]==0.5.9' 'certifi==2026.10.23' \
+ && /opt/camoufox/bin/pip install --no-cache-dir 'camoufox[geoip]==0.5.9' 'certifi==2026.10.23' 'orjson==3.10.5' \
  && ( if [ -s /run/secrets/github_token ]; then GITHUB_TOKEN="$(cat /run/secrets/github_token)"; export GITHUB_TOKEN; fi; \
       XDG_CACHE_HOME=/opt/camoufox-cache /opt/camoufox/bin/python -m camoufox fetch ) \
  # Fail here, not at the first launch, if the browser or the fingerprint model is missing.

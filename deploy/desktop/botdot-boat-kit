@@ -71,7 +71,8 @@ step="computer-server"
 
 step="Camoufox"
 [ -x /opt/camoufox/bin/python ] || python3 -m venv /opt/camoufox
-/opt/camoufox/bin/pip install --no-cache-dir 'camoufox[geoip]==0.5.9' 'certifi==2026.10.23'
+# orjson: held for CVE-2026-120506, as the image's Dockerfile says (#2535).
+/opt/camoufox/bin/pip install --no-cache-dir 'camoufox[geoip]==0.5.9' 'certifi==2026.10.23' 'orjson==3.10.5'
 # A machine the kit set up before 0.5.9 has 152.0.4-beta.31 chosen by hand: forget that, so fetch installs the
 # browser this launcher pairs with.
 XDG_CACHE_HOME=/opt/camoufox-cache /opt/camoufox/bin/python -m camoufox set --release

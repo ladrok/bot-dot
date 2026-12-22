@@ -77,8 +77,9 @@ CS_PINS='cua-computer-server==0.3.46 fastapi==0.144.0 fastmcp==3.2.4 PyJWT==2.15
 # websockify carries VNC to botdot's viewer. The image takes the one the base image brings (not pinned there); the kit
 # for boat.dev (botdot-boat-kit, "websockify==0.13.0") has pinned this, and so does this.
 WEBSOCKIFY_PIN='websockify==0.13.0'
-# Camoufox's launcher, which pairs with exactly one browser build (the Dockerfile's Camoufox step), and the certifi it uses.
-CAMOUFOX_PINS='camoufox[geoip]==0.5.9 certifi==2026.10.23'
+# Camoufox's launcher, which pairs with exactly one browser build (the Dockerfile's Camoufox step), and the certifi and
+# orjson it uses (orjson: held for CVE-2026-120506, as the Dockerfile says, #2535).
+CAMOUFOX_PINS='camoufox[geoip]==0.5.9 certifi==2026.10.23 orjson==3.10.5'
 
 # ---- what the base image brings that a stock machine lacks -------------------------------------------------------
 # The image's base, cua-ubuntu-24.04, is an Ubuntu desktop with XFCE, TigerVNC, noVNC and supervisor, and the tools

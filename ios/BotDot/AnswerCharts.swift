@@ -3,7 +3,7 @@ import Charts
 import BotdotShared
 
 // The charts of an answer view (Android's AnswerCharts.kt): line, area, bar, stacked and horizontal bars and a histogram,
-// a pie or ring, a scatter, a sparkline and a gauge. A line, area, bar or stacked chart is the Board's own (ChartBlock).
+// a pie or ring, a scatter, a sparkline and a gauge. A chart and a histogram are the Board's own (ChartBlock).
 // A bot names a series by its number, never a colour: the series take the system's colours in turn, and the legend names
 // each. Every chart has a "Data" toggle that shows its numbers as a table, and VoiceOver reads a chart as one line that
 // says what it is and where its numbers are (ViewDraw.chartSpoken).
@@ -51,14 +51,8 @@ private struct ChartBody: View {
 
     var body: some View {
         switch n.type {
-        case "chart":
-            if n.text(name: "style") == "hbar" {
-                HBars(n: n)
-            } else {
-                // The Board's chart (#2560): the same plot, gaps, area, axes and tooltip.
-                ChartBlock(b: ViewDraw.shared.chart(n: n), color: .accentColor, axes: true)
-            }
-        case "histogram": HistogramChart(n: n)
+        // The Board's chart (#2560, #2571): the same plot, gaps, area, axes, bars and tooltip.
+        case "chart", "histogram": ChartBlock(b: ViewDraw.shared.chart(n: n), color: .accentColor, axes: true)
         case "sparkline":
             VStack(alignment: .leading, spacing: 4) {
                 if let label = n.text(name: "label") { Text(label).font(.caption).foregroundStyle(.secondary) }
@@ -70,46 +64,6 @@ private struct ChartBody: View {
         case "scatter": ScatterView(n: n)
         case "heatmap": HeatmapGrid(n: n)
         default: EmptyView()
-        }
-    }
-}
-
-/// A histogram: a bar per bin, its range under it.
-private struct HistogramChart: View {
-    let n: ViewNode
-
-    var body: some View {
-        let bins = ViewDraw.shared.histogram(n: n)
-        let labels = bins.labels
-        let counts = bins.counts.map(\.doubleValue)
-        VStack(alignment: .leading, spacing: 4) {
-            if let title = n.text(name: "title") { Text(title).font(.caption).foregroundStyle(.secondary) }
-            Chart(Array(zip(labels, counts).enumerated()), id: \.offset) { _, bin in
-                BarMark(x: .value("x", bin.0), y: .value("y", bin.1)).foregroundStyle(Color.accentColor)
-            }
-            .chartYAxisLabel(n.text(name: "unit") ?? "")
-            .frame(height: 180)
-        }
-    }
-}
-
-/// Horizontal bars: each label, its bar as long as its share of the largest, and its number.
-private struct HBars: View {
-    let n: ViewNode
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let title = n.text(name: "title") { Text(title).font(.caption).foregroundStyle(.secondary) }
-            ForEach(Array(ViewDraw.shared.bars(n: n).enumerated()), id: \.offset) { _, bar in
-                HStack(spacing: 8) {
-                    Text(bar.label).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                    GeometryReader { geo in
-                        Capsule().fill(Color.accentColor).frame(width: max(2, geo.size.width * min(max(bar.ratio, 0), 1)))
-                    }
-                    .frame(height: 8).frame(maxWidth: .infinity)
-                    Text(bar.text).font(.caption.monospaced()).foregroundStyle(.secondary)
-                }
-            }
         }
     }
 }

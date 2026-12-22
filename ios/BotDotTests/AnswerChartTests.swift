@@ -3,7 +3,7 @@ import XCTest
 import BotdotShared
 @testable import BotDot
 
-/// An answer's line and area charts are drawn as the Board's (#2560), and both as the web page's and Android's
+/// An answer's charts and histograms are drawn as the Board's (#2560, #2571), and both as the web page's and Android's
 /// (test/browser/chart-gaps.cjs, ChartFillUiTest.kt): the faint area, gaps, a value alone between two, below zero.
 @MainActor
 final class AnswerChartTests: XCTestCase {
@@ -29,6 +29,8 @@ final class AnswerChartTests: XCTestCase {
         ("stacked", #"{"type":"chart","style":"stacked","labels":["Mon","Tue"],"series":[{"label":"Done","points":[2,5]},{"label":"Failed","points":[1,1]}],"source":"CRM"}"#),
         ("stacked-below", #"{"type":"chart","style":"stacked","title":"Cash","unit":"k","labels":["Mon","Fri"],"series":[{"label":"In","points":[2,5,3,0,-2]},{"label":"Out","points":[-3,1,-4,null,-1]},{"label":"Other","points":[1,0,-1,2,-3]}],"source":"CRM"}"#),
         ("bars-below", #"{"type":"chart","style":"bar","labels":["Mon","Wed"],"series":[{"points":[-2,-4,-1]}],"source":"CRM"}"#),
+        ("hbar", #"{"type":"chart","style":"hbar","title":"Stores","unit":"k","labels":["Kraków","Warszawa","Gdynia"],"series":[{"points":[2,4,null]}],"source":"CRM"}"#),
+        ("histogram", #"{"type":"histogram","title":"Calls","unit":"min","values":[1,2,2,3,5,8],"bins":3,"source":"Log"}"#),
     ]
 
     private func chart(_ name: String) throws -> String { try XCTUnwrap(charts.first { $0.0 == name }).1 }

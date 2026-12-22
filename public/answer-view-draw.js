@@ -146,7 +146,8 @@ const AnswerViews = (() => {
   function histogram(n, ctx, path) {
     const counts = AnswerText.bins(n.values, n.bins);
     const unit = n.unit ? ` ${n.unit}` : '';
-    const block = kitBlock(n, { style: 'bar', labels: counts.map((b) => `${num(b.from)}`), series: [{ label: '', color: 's0', points: counts.map((b) => b.count) }] });
+    const block = kitBlock(n, { style: 'bar', unit: '', labels: counts.map((b) => tr('{from} to {to}', { from: num(b.from), to: num(b.to) }) + unit), // the unit is the values', not the counts'
+      series: [{ label: '', color: 's0', points: counts.map((b) => b.count) }] });
     return figure(n, ctx, path, kitChart(block, TINT.accent, seriesTint), 'pb-card');
   }
 

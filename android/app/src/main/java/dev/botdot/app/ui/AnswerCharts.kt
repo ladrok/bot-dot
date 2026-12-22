@@ -47,8 +47,6 @@ import dev.botdot.app.answerview.ViewTable
 import dev.botdot.app.answerview.dataTable
 import dev.botdot.app.answerview.flag
 import dev.botdot.app.answerview.text
-import dev.botdot.app.data.Block
-import dev.botdot.app.data.ChartSeries
 import dev.botdot.app.data.tr
 import kotlin.math.max
 
@@ -97,12 +95,7 @@ internal fun ViewChart(n: ViewNode) {
 private fun ChartBody(n: ViewNode) {
     val p = LocalPaper.current
     when (n.type) {
-        "chart" -> KitChart(ViewDraw.chart(n), p.mention, axes = true)
-        "histogram" -> {
-            val h = ViewDraw.histogram(n)
-            val b = Block(type = "chart", text = n.text("title"), unit = n.text("unit"), style = "bar", series = listOf(ChartSeries(h.counts)), labels = h.labels)
-            KitChart(b, p.mention, axes = true)
-        }
+        "chart", "histogram" -> KitChart(ViewDraw.chart(n), p.mention, axes = true)
         "sparkline" -> Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
             n.text("label")?.let { Text(it, color = p.muted, fontSize = Type.s12) }
             val tone = toneColors(n.text("tone"))

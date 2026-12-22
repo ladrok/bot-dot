@@ -64,16 +64,30 @@ class AnswerViewDrawTest {
     }
 
     @Test fun aHorizontalBarIsAsLongAsItsShareOfTheLargest() {
-        val bars = ViewDraw.bars(node("""{"type":"chart","style":"hbar","labels":["A","B"],"unit":"k","series":[{"points":[2,4]}],"source":"s"}"""))
+        val bars = ViewDraw.chart(node("""{"type":"chart","style":"hbar","labels":["A","B"],"unit":"k","series":[{"points":[2,4]}],"source":"s"}""")).bars
         assertEquals(listOf("A", "B"), bars.map { it.label })
         assertEquals(listOf("2 k", "4 k"), bars.map { it.text })
         assertEquals(listOf(0.5, 1.0), bars.map { it.ratio })
     }
 
-    @Test fun aHistogramIsABarPerBin() {
-        val h = ViewDraw.histogram(node("""{"type":"histogram","values":[1,2,2,3],"bins":2,"source":"s"}"""))
-        assertEquals(listOf("1 to 2", "2 to 3"), h.labels)
-        assertEquals(listOf(1.0, 3.0), h.counts)
+    @Test fun aHorizontalBarChartOfSeveralSeriesDrawsThemAllAsTheWebPage() {
+        val chart = ViewDraw.chart(node("""{"type":"chart","style":"hbar","labels":["A","B"],"series":[{"label":"EU","points":[2,null]},{"label":"US","points":[-1,4]},{"points":[1]}],"source":"s"}"""))
+        val bars = chart.bars
+        assertTrue(BoardChart.lines(chart).all { it.label.isEmpty() }, "no legend: the bars have one colour")
+        assertEquals(listOf("A (EU)", "A (US)", "B (US)", "A"), bars.map { it.label })
+        assertEquals(listOf("2", "-1", "4", "1"), bars.map { it.text })
+        assertEquals(listOf(0.5, 0.0, 1.0, 0.25), bars.map { it.ratio }, "each its share of the largest of all; below zero none")
+    }
+
+    // #2571: a histogram is the block kit's bar chart on both phones.
+    @Test fun aHistogramIsABarChartWithABarPerBin() {
+        val b = ViewDraw.chart(node("""{"type":"histogram","title":"Ages","unit":"min","values":[1,2,2,3],"bins":2,"source":"s"}"""))
+        assertEquals(listOf("1 to 2 min", "2 to 3 min"), b.labels, "the unit is the values', not the counts'")
+        assertEquals(listOf(listOf(1.0, 3.0)), b.series.map { it.points })
+        val plot = assertNotNull(BoardChart.plot(b))
+        assertTrue(plot.bars)
+        assertEquals("Ages" to "3", b.text to plot.axisHi)
+        assertEquals("1 to 2 min" to "2 to 3 min", plot.first to plot.last)
     }
 
     @Test fun aPieSaysEachSlicesShare() {

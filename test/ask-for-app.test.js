@@ -5,7 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, makeBot, heldRun, waitFor } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
-const { appForSite } = require('../lib/connected-apps');
+const { appForSite, create } = require('../lib/connected-apps');
 
 let srv, bot;
 before(async () => {
@@ -44,6 +44,13 @@ test("a bot's login request for a connected app's site is refused and points to 
   assert.deepEqual([line?.role, line?.from?.id], ['report', bot.id], "the bot's line in the Chief's chat");
   srv.release(held.rec);
   await srv.finished(held.run.id);
+});
+
+test("the bot's line in the Chief's chat is in the account's language (#2576)", async () => {
+  const said = [];
+  const apps = create({ connectAsks: { sameApp: () => false, need: async () => ({ name: 'Slack', ask: { id: 'a1', mode: 'connect' } }) }, post: (m) => said.push(m.text), language: () => 'pl' });
+  await apps.request({ bot: { id: 'b1', name: 'Coder' }, session: { runId: 'r1' }, app: 'slack', reason: 'Żeby pisać do zespołu.' });
+  assert.deepEqual(said, ['Prośba o połączoną aplikację: Slack. Dlaczego: Żeby pisać do zespołu.']);
 });
 
 test('an app the bot has is not asked for', async (t) => {

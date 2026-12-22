@@ -24,9 +24,17 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' })).newPage();
+    // The board at the window's width: the project's chat, opening beside it a moment later (#825), makes it the narrow column.
+    await page.addInitScript(() => localStorage.setItem('botdot.projectChat', 'hidden'));
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const shown = () => page.locator('[data-pc-card="k1"] .pc-list li').evaluateAll((l) => l.filter((x) => x.offsetParent).length);
+    // The same once the page has drawn what it reads: a count that is `right` twice in a row, or the last one when none is.
+    const settled = async (right) => {
+      let n;
+      await waitFor(async () => { const was = n; n = await shown(); if (n === was && right(n)) return true; await page.waitForTimeout(100); return false; }, { what: 'the items shown' }).catch(() => {});
+      return n;
+    };
     // Every shown item inside the card, none cut by its bottom.
     const inside = () => page.locator('[data-pc-card="k1"]').evaluate((card) => {
       const bottom = card.getBoundingClientRect().bottom;
@@ -35,7 +43,7 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
     await page.goto(`${srv.base}/#company`);
     await page.locator('[data-pc-card="k1"]').waitFor({ timeout: 20000 });
-    assert.equal(await shown(), 5, 'the row of cards shows the first 5');
+    assert.equal(await settled((n) => n === 5), 5, 'the row of cards shows the first 5');
 
     // An arranged board with the card short: fewer, whole.
     const put = async (h) => {
@@ -45,19 +53,19 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
       await page.locator('.bc-tile[data-tile="card:k1"] [data-pc-card="k1"]').waitFor({ timeout: 20000 });
     };
     await put(160);
-    const few = await shown();
+    const few = await settled((n) => n >= 1 && n < 5);
     assert.ok(few >= 1 && few < 5, `a short card shows fewer: ${few}`);
     assert.ok(await inside(), 'no item cut in half');
 
     // Made tall: every item.
     await put(700);
-    assert.equal(await shown(), 15, 'a tall card shows all it read');
+    assert.equal(await settled((n) => n === 15), 15, 'a tall card shows all it read');
     assert.ok(await inside());
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-tall.png') });
 
     // Resized by its bottom edge, the card shows more as it grows, live.
     await put(300);
-    const before = await shown();
+    const before = await settled((n) => n >= 1 && n < 15);
     const r = await page.locator('.bc-tile[data-tile="card:k1"]').boundingBox();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height - 3);
     await page.mouse.down();

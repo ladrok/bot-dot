@@ -107,6 +107,33 @@ test('web: Escape with no menu open is the page\'s own, and a click inside a men
   assert.equal(quiet.defaultPrevented, false, 'nothing open: Escape is left alone');
 });
 
+test('web: a click that sends a form closes an open menu only after the form is sent', () => {
+  const later = [];
+  const b = browser();
+  const ctx = vm.createContext({ document: b.doc, window: {}, setTimeout: (fn) => later.push(fn) });
+  vm.runInContext(source('board-menu.js'), ctx);
+  const o = owner();
+  ctx.window.BoardMenu.register(o);
+  // Enter in the To-do's field clicks its Add button: a board drawn again during that click takes the form away unsent.
+  const button = (type) => { const el = { type, form: {}, closest: () => el }; return el; };
+  b.fire('click', { target: button('submit') });
+  assert.deepEqual(o.asked, [], 'not during the click');
+  later.shift()();
+  assert.deepEqual(o.asked, [{ focus: false }]);
+  // The To-do's form puts its menu away as it is sent, drawing nothing: closing it is still what takes it off the page.
+  o.open = true;
+  b.fire('click', { target: button('submit') });
+  o.open = false;
+  later.shift()();
+  assert.equal(o.asked.length, 2);
+  b.fire('click', { target: button('submit') });
+  assert.equal(later.length, 0, 'nothing open, nothing to close');
+  o.open = true;
+  b.fire('click', { target: button('button') });
+  assert.equal(later.length, 0, 'any other button closes it at once');
+  assert.equal(o.asked.length, 3);
+});
+
 // ---------- the card ----------
 
 function cards({ features = ['project-cards'], cardList } = {}) {

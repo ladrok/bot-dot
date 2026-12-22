@@ -30,7 +30,8 @@ const WINDOWS = [{ width: 2000, height: 1255 }, { width: 1333, height: 837 }, { 
     await page.route('**/computer/**', (r) => r.fulfill({ contentType: 'text/html', body: '<body style="margin:0;background:#235;color:#fff">desktop</body>' }));
     await page.route(`**/api/bots/${bot.id}/computer`, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ state: 'running', outdated }) }));
     await page.goto(srv.base);
-    await page.waitForFunction((id) => state.bots?.some((b) => b.id === id), bot.id);
+    // Asked with evaluate, which the page's script policy (CSP) never stops; an older Playwright's waitForFunction is stopped by it (#1749).
+    await waitFor(() => page.evaluate((id) => typeof state !== 'undefined' && !!state.bots?.some((b) => b.id === id), bot.id), { what: 'the bot on the page' });
     // What is drawn: the dialog's box and whether it scrolls, and the screen's box.
     const measure = () => page.evaluate(() => {
       const m = document.querySelector('#modal');
@@ -39,9 +40,9 @@ const WINDOWS = [{ width: 2000, height: 1255 }, { width: 1333, height: 837 }, { 
     });
     const check = async (what) => {
       // As large as it can be: across the dialog (less its padding and border, 50) or the dialog as tall as the
-      // window lets it be (its less 40), in a dialog as wide as a wide dialog gets (1080, or the window's width
-      // less the browser's own margin of 6px and 2em).
-      const large = (r) => (r.w >= r.right - r.left - 50 - 1 || r.bottom - r.top >= r.winH - 42) && r.right - r.left >= Math.min(1080, r.winW - 34) - 1;
+      // window lets it be (its less 42, and 2 more for the whole pixels the page counts in), in a dialog as wide as a
+      // wide dialog gets (1080, or the window's width less the browser's own margin of 6px and 2em).
+      const large = (r) => (r.w >= r.right - r.left - 50 - 1 || r.bottom - r.top >= r.winH - 44) && r.right - r.left >= Math.min(1080, r.winW - 34) - 1;
       let r;
       // Asked again while a resize is still being answered.
       await waitFor(async () => { r = await measure(); return r.bottom <= r.winH && !r.scrolls && large(r); }, { what: `${what} to fit` }).catch(() => {});

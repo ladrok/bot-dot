@@ -5,7 +5,9 @@
 // board again and puts the focus on the button that opened the menu.
 //   Escape closes the menu that is open and gives the focus back to its button, and is the page's no more (list.js:
 //   Esc opens the Chief); a click outside closes it and leaves the focus where the click put it. A click, not a
-//   pointerdown: closing draws the board again, and an element pressed and then replaced takes no click.
+//   pointerdown: closing draws the board again, and an element pressed and then replaced takes no click. A click on a
+//   form's submit button (Enter in its field is one too) closes it only after the form is sent: a form replaced during
+//   the click is not sent at all.
 //   Arrow keys, Home and End move through the enabled items; Tab closes and puts the focus on the button, so the
 //   key goes on to the next stop after it.
 (() => {
@@ -43,7 +45,12 @@
     for (const o of open) o.close({ focus: true });
   }, true);
   document.addEventListener('click', (e) => {
-    for (const o of [...owners]) if (o.isOpen() && !o.contains(e.target)) o.close({ focus: false });
+    const open = [...owners].filter((o) => o.isOpen() && !o.contains(e.target));
+    if (!open.length) return;
+    // Those open at the click, even one the form has since put away: closing is also what takes it off the page.
+    const close = () => open.forEach((o) => o.close({ focus: false }));
+    const button = e.target?.closest?.('button');
+    if (button?.type === 'submit' && button.form) setTimeout(close); else close();
   });
 
   window.BoardMenu = { register, keys, focusFirst, items };

@@ -1191,6 +1191,7 @@
   "uses AI": "AI 사용",
   "after every run": "매번 실행 후",
   "only when it has something to report": "알릴 것이 있을 때만",
+  "never, not even when it fails": "하지 않음(실패해도)",
   "changed by the Chief": "비서실장이 변경",
   "changed by itself": "봇이 직접 변경",
   "changed": "변경됨",

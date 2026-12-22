@@ -1263,6 +1263,7 @@
   "uses AI": "использует ИИ",
   "after every run": "после каждого запуска",
   "only when it has something to report": "только когда есть что сообщить",
+  "never, not even when it fails": "никогда, даже при сбое",
   "changed by the Chief": "изменено Шефом",
   "changed by itself": "изменено самим ботом",
   "changed": "изменено",

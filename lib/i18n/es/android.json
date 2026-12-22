@@ -1515,6 +1515,7 @@
   "{names} and {last} run scripts: approve them on their cards.": "{names} y {last} ejecutan scripts: apruébalos en sus tarjetas.",
   "after every run": "después de cada ejecución",
   "only when it has something to report": "solo cuando tiene algo que informar",
+  "never, not even when it fails": "nunca, ni siquiera cuando falla",
   "only when it prints something": "solo cuando imprime algo",
   "only when it fails": "solo cuando falla",
   "every time it runs": "cada vez que se ejecuta",

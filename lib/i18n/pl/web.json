@@ -908,6 +908,7 @@
   "uses AI": "używa AI",
   "after every run": "po każdym przebiegu",
   "only when it has something to report": "tylko gdy ma coś do zgłoszenia",
+  "never, not even when it fails": "nigdy, nawet gdy się nie powiedzie",
   "changed by the Chief": "zmienione przez Szefa",
   "changed by itself": "zmienione przez siebie",
   "changed": "zmienione",

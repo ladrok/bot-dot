@@ -557,6 +557,7 @@
   "{name} runs a script: approve it on its card.": "{name} führt ein Skript aus: Genehmige es auf seiner Karte.",
   "after every run": "nach jedem Durchlauf",
   "only when it has something to report": "nur, wenn es etwas zu berichten gibt",
+  "never, not even when it fails": "nie, auch nicht, wenn es fehlschlägt",
   "added by the Chief": "vom Stabschef hinzugefügt",
   "added by itself": "vom Bot selbst hinzugefügt",
   "changed": "geändert",

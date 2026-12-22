@@ -410,7 +410,7 @@ const said = (v) => (typeof v === 'string' ? v.trim() : '');
 // The line of a change's card: the approved job or tile is the one that works meanwhile.
 const RUNS_AS_APPROVED = tr('Runs as you approved it until you answer.');
 const kindWords = (script) => (script ? tr('a script, no AI') : tr('uses AI'));
-const NOTIFY_WORDS = { always: tr('after every run'), 'report-only': tr('only when it has something to report') };
+const NOTIFY_WORDS = { always: tr('after every run'), 'report-only': tr('only when it has something to report'), never: tr('never, not even when it fails') };
 const changedBy = (by) => (by === 'chief' ? tr('changed by the Chief') : by === 'bot' ? tr('changed by itself') : tr('changed'));
 // "<label>: <was> → <now>" for a setting a change changes, '' for one it leaves. words: a value in words.
 // The Vault logins a script job's script may use (ADR 085), as one line of their names; '' for none.
@@ -431,7 +431,7 @@ function jobCard(j) {
     const script = j.kind === 'script';
     const by = j.changedBy === 'bot' ? tr('added by itself') : j.changedBy === 'chief' ? tr('added by the Chief') : tr('changed');
     return { change: false, summary: '', title: j.name, name: j.name, when: j.when, meta: `${j.when} · ${kindWords(script)} · ${by}`, isScript: script, script: script ? j.script || '' : null, scriptWas: null,
-      prompt: j.prompt || '', promptWas: null, also: script && loginNames(j.logins) ? [tr('Logins: {names}', { names: loginNames(j.logins) })] : [], aiWhen: j.aiWhen, assessment: j.assessment || '', line: '', no: said(j.no) || tr('Decline'), yes: tr('Approve') };
+      prompt: j.prompt || '', promptWas: null, also: [j.notify === 'never' ? `${tr('Tells you')}: ${NOTIFY_WORDS.never}` : '', script && loginNames(j.logins) ? tr('Logins: {names}', { names: loginNames(j.logins) }) : ''].filter(Boolean), aiWhen: j.aiWhen, assessment: j.assessment || '', line: '', no: said(j.no) || tr('Decline'), yes: tr('Approve') };
   }
   const text = (v, or) => (typeof v === 'string' ? v : or); // a field the server left out did not change
   const script = text(c.kind, j.kind) === 'script';

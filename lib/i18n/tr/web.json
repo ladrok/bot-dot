@@ -1227,6 +1227,7 @@
   "uses AI": "yapay zekâ kullanır",
   "after every run": "her çalışmadan sonra",
   "only when it has something to report": "yalnızca bildirecek bir şey olunca",
+  "never, not even when it fails": "hiçbir zaman, başarısız olduğunda bile",
   "changed by the Chief": "Şef değiştirdi",
   "changed by itself": "kendisi değiştirdi",
   "changed": "değişti",

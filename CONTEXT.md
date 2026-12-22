@@ -183,7 +183,7 @@ _Avoid_: password manager, keychain, secrets store, credentials
 _Avoid_: tag, ping
 
 **New reply**:
-A reply in a bot's chat or a Chief chat that is meant for the user and that they have not read: a bot's answer to them, a scheduled report that reached them, a run that couldn't finish, or a Chief reply. A run another bot or the Chief started, and a quiet run, are never one. The botdot server decides it, the same for every app.
+A reply in a bot's chat or a Chief chat that is meant for the user and that they have not read: a bot's answer to them, a scheduled report that reached them, a run that couldn't finish, or a Chief reply. A run another bot or the Chief started, and a quiet run (every scheduled run of a job set to tell the user nothing among them), are never one. The botdot server decides it, the same for every app.
 _Avoid_: unread message, notification, badge
 
 **Catch-up line**:

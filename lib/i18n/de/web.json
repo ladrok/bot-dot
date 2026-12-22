@@ -1227,6 +1227,7 @@
   "uses AI": "nutzt KI",
   "after every run": "nach jedem Durchlauf",
   "only when it has something to report": "nur, wenn es etwas zu berichten gibt",
+  "never, not even when it fails": "nie, auch nicht, wenn es fehlschlägt",
   "changed by the Chief": "vom Stabschef geändert",
   "changed by itself": "vom Bot selbst geändert",
   "changed": "geändert",

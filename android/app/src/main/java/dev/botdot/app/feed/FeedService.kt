@@ -22,7 +22,6 @@ import dev.botdot.app.data.Run
 import dev.botdot.app.data.Waiting
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
-import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
@@ -50,11 +49,11 @@ class FeedService : Service() {
         val app = application as BotDotApp
         ServiceCompat.startForeground(this, 1, status(getString(R.string.app_name), tr("Connecting…")),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
-        // Each bot's latest finished run, as the feed tells it (for "didn't finish" in the last day).
+        // Each bot's latest finished run that was not quiet, as the feed tells it (FailedRuns, for "didn't finish" in the last day).
         scope.launch {
             app.feed.events.collect { ev ->
                 if (ev.type != "run_finished") return@collect
-                runCatching { Api.JSON.decodeFromJsonElement(Run.serializer(), ev.data) }.getOrNull()?.let { r -> lastRuns.value = lastRuns.value + (r.botId to r) }
+                runCatching { Api.JSON.decodeFromJsonElement(Run.serializer(), ev.data) }.getOrNull()?.let { r -> lastRuns.value = FailedRuns.after(lastRuns.value, r) }
             }
         }
         // The home-screen widget (ADR 301) is kept fresh by this service: a card that arrives or is answered, the Chief writing first.
@@ -92,17 +91,13 @@ class FeedService : Service() {
         if (waiting.size > 1) return Status(trn(waiting.size, "{n} thing waits for your OK", "{n} things wait for your OK"), "needs")
 
         // A bot whose latest run failed in the last 24 hours (its figure says "failed"; the run says when).
-        val dayAgo = Instant.now().minus(Duration.ofHours(24))
-        val failedBots = bots.filter { it.state == "failed" }
-        failedBots.filter { it.id !in runs && asked.add(it.id) }.forEach { b ->
+        bots.filter { it.state == "failed" && it.id !in runs && asked.add(it.id) }.forEach { b ->
             scope.launch {
-                runCatching { app.api.value?.runs(b.id, limit = 5) }.getOrNull()?.firstOrNull { !it.isRunning }
+                runCatching { app.api.value?.runs(b.id, limit = 5) }.getOrNull()?.let(FailedRuns::latest)
                     ?.let { r -> if (b.id !in lastRuns.value) lastRuns.value = lastRuns.value + (b.id to r) }
             }
         }
-        val failed = failedBots.mapNotNull { runs[it.id] }
-            .filter { it.status == "error" && runCatching { Instant.parse(it.endedAt ?: it.startedAt) }.getOrNull()?.isAfter(dayAgo) == true }
-            .maxByOrNull { it.startedAt }
+        val failed = FailedRuns.toSay(bots, runs, Instant.now())
         if (failed != null) return Status(failed.jobName?.let { tr("{bot}: {job} didn't finish", "bot" to failed.botName, "job" to it) } ?: tr("{bot}: its last task didn't finish", "bot" to failed.botName), "bot:${failed.botId}")
 
         val working = bots.filter { it.running }

@@ -180,6 +180,9 @@ class ChangeCardTest {
         assertNull(reports.promptWas)
         // A job from a server that names no setting reports only what it has, as the server's default says.
         assertEquals(listOf("Tells you: only when it has something to report → after every run"), jobCard(job("""{"id":"j1","approved":true,"change":{"notify":"always"}}""")).also)
+        // Silence is said in full (#2534), on a change and on a new job.
+        assertEquals(listOf("Tells you: only when it has something to report → never, not even when it fails"), jobCard(job("""{"id":"j1","approved":true,"change":{"notify":"never"}}""")).also)
+        assertEquals(listOf("Tells you: never, not even when it fails"), jobCard(job("""{"id":"j1","approved":false,"notify":"never"}""")).also)
         val asksAi = jobCard(job("""{"id":"j2","name":"Disk check","kind":"script","when":"Hourly","approved":true,"script":"df -h","aiWhen":"never","notify":"report-only",
             "change":{"kind":"script","script":"df -h","aiWhen":"output","notify":"report-only"}}"""))
         assertEquals(listOf("Asks the AI: never, just its output → only when it prints something"), asksAi.also)

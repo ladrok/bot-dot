@@ -204,6 +204,11 @@ test('web: a field that did not change is drawn once: the same text, the same sc
   const more = draw({ ...CHANGED, change: { ...CHANGE, name: 'Early news', notify: 'always', assessment: 'Earlier, as you asked.' } });
   assert.equal(metaOf(more), 'now Every day at 08:00 → Every day at 07:00 · renamed “Early news” · uses AI · changed by itself');
   assert.deepEqual(alsoOf(more), ['Tells you: only when it has something to report → after every run']);
+  const fresh = (more) => { const p = page({ state: { bots: withJobs({ ...AI, ...more }) } }); return p.needCardHTML(p.item('job:j1')); };
+  // Silence is said in full (#2534): on a change, and on a new job, whose failures the owner would not hear of.
+  assert.deepEqual(alsoOf(draw({ ...CHANGED, change: { ...CHANGE, notify: 'never' } })), ['Tells you: only when it has something to report → never, not even when it fails']);
+  assert.deepEqual(alsoOf(fresh({ notify: 'never' })), ['Tells you: never, not even when it fails']);
+  assert.deepEqual(alsoOf(fresh({})), []);
   assert.match(more, /<div class="job-why">Earlier, as you asked\.<\/div>/);
 });
 

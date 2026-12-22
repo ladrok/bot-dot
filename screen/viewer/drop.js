@@ -6,17 +6,17 @@
 //   setupDrop({ allowed })   allowed(): whether the owner has control now
 //
 // botdot writes what it needs into #drop's data-drop (lib/screen-drop.js): the bot, the words in the account's
-// language, the size and number the route takes, and whether the bot's computer is on boat.dev, where there is no
-// route for it yet.
+// language, and the size and number the route takes. The web page uses it too, around a Boat PC's own stream (#1747,
+// public/computers.js), with its own parts: `config` (the same), `overlay` (holding the hint), `note`, the `area`
+// whose drags count, and the `signal` that ends it.
 const NOTE_MS = 6000;
 
-export function setupDrop({ allowed }) {
-  const overlay = document.getElementById('drop');
-  const hint = document.getElementById('drop-hint');
-  const note = document.getElementById('drop-note');
-  let drop;
-  try { drop = JSON.parse(overlay.dataset.drop || ''); } catch { return; }
-  const { bot, boat, maxBytes, maxFiles, words } = drop;
+export function setupDrop({ allowed, config = null, overlay = document.getElementById('drop'), note = document.getElementById('drop-note'), area = window, signal }) {
+  const hint = overlay.querySelector('p');
+  let drop = config;
+  try { drop ||= JSON.parse(overlay.dataset.drop || ''); } catch { return; }
+  const { bot, maxBytes, maxFiles, words } = drop;
+  const on = (type, does) => area.addEventListener(type, does, { signal });
   const say = (key, values = {}) => String(words[key] || '').replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
 
   // The sentence beside the picture, for a few seconds (the last one stays while a file is on its way).
@@ -34,23 +34,22 @@ export function setupDrop({ allowed }) {
   // What a drag carries: only files count, and the page never lets the browser open one in this frame.
   const carriesFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   let over = 0;
-  const show = (on) => {
-    overlay.hidden = !on;
-    if (on) hint.textContent = boat ? say('boat') : allowed() ? say('hint') : say('watching');
+  const show = (shown) => {
+    overlay.hidden = !shown;
+    if (shown) hint.textContent = allowed() ? say('hint') : say('watching');
   };
-  addEventListener('dragenter', (e) => { if (!carriesFiles(e)) return; e.preventDefault(); over++; show(true); });
-  addEventListener('dragover', (e) => {
+  on('dragenter', (e) => { if (!carriesFiles(e)) return; e.preventDefault(); over++; show(true); });
+  on('dragover', (e) => {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = allowed() && !boat ? 'copy' : 'none';
+    e.dataTransfer.dropEffect = allowed() ? 'copy' : 'none';
   });
-  addEventListener('dragleave', (e) => { if (!carriesFiles(e)) return; over = Math.max(0, over - 1); if (!over) show(false); });
-  addEventListener('drop', (e) => {
+  on('dragleave', (e) => { if (!carriesFiles(e)) return; over = Math.max(0, over - 1); if (!over) show(false); });
+  on('drop', (e) => {
     if (!carriesFiles(e)) return;
     e.preventDefault();
     over = 0;
     show(false);
-    if (boat) return tell(say('boat'));
     if (!allowed()) return tell(say('watching'));
     // Read now: the browser empties the drop's list once this handler has returned.
     const dropped = droppedBy(e.dataTransfer);

@@ -34,7 +34,7 @@ data class FilesState(
     val selected: Set<String> = emptySet(),
     /** The entries as a grid, a picture as itself, in place of the list. */
     val grid: Boolean = false,
-    /** The bot's computer ("linux", "own", "none"): whether its place menu offers New project. */
+    /** The bot's computer ("linux", "own", "boat", "none"): whether its place menu offers New project. */
     val computer: String = "none",
     /** The shared projects and the bots, for a project's ⋯ (Bots…, Delete project); read only where New project is offered. */
     val projects: List<Project> = emptyList(),
@@ -119,7 +119,7 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
         launch {
             val features = runCatching { api.version().features }.getOrNull()
             val bots = if (ownerId == UploadedFiles.CHIEF || UploadedFiles.folderOf(ownerId) != null) emptyList() else runCatching { api.bots() }.getOrDefault(emptyList())
-            val computer = FilesExplorer.computerOf(ownerId, bots.firstOrNull { it.id == ownerId })
+            val computer = FilesExplorer.computerOf(ownerId, bots.firstOrNull { it.id == ownerId }, features)
             val projects = if (FilesExplorer.makesProjects(ownerId, computer, features)) runCatching { api.projects() }.getOrDefault(emptyList()) else emptyList()
             state.update { it.copy(features = features, places = FilesExplorer.placesOf(ownerId, computer, projects), computer = computer, projects = projects, bots = bots) }
         }

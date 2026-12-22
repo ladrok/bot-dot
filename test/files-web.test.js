@@ -154,6 +154,24 @@ test("web: a bot on the own PC has the Computer place there; while the PC is awa
   assert.ok(!calls.some(([u]) => u.endsWith('/computer')), 'nothing started');
 });
 
+test('web: a bot on the Boat PC has the Computer place once the server reaches it, with Start and no project folder (#1747)', async () => {
+  const boatBot = { id: 'b3', name: 'Boat Worker', computer: 'boat' };
+  const off = Object.assign(new Error('The computer is off. Start it to see its files.'), { status: 409, state: 'computer-off' });
+  const roots = (F) => JSON.stringify(F.places(F.now()).map((p) => p.root));
+  const old = page();
+  await old.F.open(boatBot);
+  await settle();
+  assert.equal(roots(old.F), JSON.stringify(['server']), 'an older server refuses it: not offered');
+  const { F, calls } = page({ features: ['files-explorer', 'document-viewer', 'projects', 'boat-files'], answers: { '/bots/b3/workspace?root=computer': off } });
+  await F.open(boatBot);
+  await settle();
+  assert.equal(roots(F), JSON.stringify(['server', 'computer']));
+  await F.act({ dataset: { fx: 'place', root: 'computer' }, closest: () => null });
+  assert.match(F.html(F.now()), /Start the computer/);
+  assert.doesNotMatch(F.html(F.now()), /New project/);
+  assert.ok(!calls.some(([u]) => u === '/projects' || u.endsWith('/computer')), 'no projects asked for, nothing started');
+});
+
 test('web: a dropped folder keeps its tree inside the folder made for it', () => {
   const { F } = page();
   const plan = F.folderPlan([{ file: { name: 'a.css' }, rel: 'site/css/a.css' }, { file: { name: 'i.html' }, rel: 'site/i.html' }], 'site (2)');

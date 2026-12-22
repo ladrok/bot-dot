@@ -475,7 +475,7 @@ private fun DecisionRow(ui: CompanyUi, desk: ProjectDesk, c: Company, d: Decisio
             Text(text, color = p.text, fontSize = Type.s14, lineHeight = Type.line20)
             if (!d.why.isNullOrBlank()) Text(d.why!!, color = p.muted, fontSize = Type.s12, lineHeight = Type.line16)
         }
-        if (day != null) Text(dueLabel(day), color = p.faint, fontSize = Type.s12, fontFamily = GeistMono, modifier = Modifier.padding(start = Space.s8, top = Space.s4))
+        if (day != null) Text(dueLabel(day), color = p.faint, fontSize = Type.s12, modifier = Modifier.padding(start = Space.s8, top = Space.s4))
         RoundButton(Icons.Filled.Close, tr("Remove"), size = 32.dp, modifier = Modifier.padding(start = Space.s8)) { ui.scope.launch { desk.deleteDecision(d.id) } }
     }
 }

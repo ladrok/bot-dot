@@ -144,6 +144,14 @@ class ProjectCardsTest {
         assertEquals(c.cards.size - 1, ProjectCards.slots(c.cards, null, removing = setOf("k1")).count { it !is ProjectCards.Slot.New })
     }
 
+    @Test fun addCardIsTheHeadersAndWaitsForRoomLikeNewCardDid() {
+        val features = listOf("company", "project-cards")
+        val c = CompanySetup.of(project)
+        assertTrue(ProjectCards.canAdd(features, c))
+        assertFalse(ProjectCards.canAdd(listOf("company"), c))
+        assertFalse(ProjectCards.canAdd(features, c.copy(cards = (1..12).map { ProjectCard(id = "k$it", ask = "a", state = "ready", body = CardBody(value = "1")) })))
+    }
+
     @Test fun twelveCardsHaveNoNewCard() {
         val twelve = (1..12).map { ProjectCard(id = "k$it", ask = "a", state = "ready", body = CardBody(value = "1")) }
         assertFalse(ProjectCards.slots(twelve, null).contains(ProjectCards.Slot.New))

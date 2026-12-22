@@ -17,7 +17,7 @@ function calendar(answer) {
   let now = 5_000_000;
   const ctx = vm.createContext({
     state: { company: c }, console: { warn: () => { calls.warned++; } },
-    Company: { at: (p) => `${p}?project=p1`, redraw: () => { calls.redraw++; }, changed() {} },
+    Company: { at: (p) => `${p}?project=p1`, redraw: () => { calls.redraw++; }, changed() {}, onBoard: () => false },
     api: (p) => { calls.api.push(p); const a = typeof answer === 'function' ? answer() : answer; return a instanceof Error ? Promise.reject(a) : Promise.resolve(a); },
     tr: (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v?.[k]), trn: (n, one, other) => (n === 1 ? one : other).replace('{n}', n),
     esc: (s) => String(s), botById: () => null, colorOf: () => '#000', outfitOf: () => null, botFigure: () => '', chiefFigure: () => '',

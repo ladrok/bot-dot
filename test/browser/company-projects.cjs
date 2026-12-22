@@ -72,7 +72,7 @@ const { unfoldTeams } = require('../helpers');
     await page.locator('#co-name input').fill('Garden club');
     await page.locator('#co-name .co-go').click();
     await page.locator('.cf-top h1', { hasText: 'Garden club' }).waitFor();
-    await page.locator('#view-company .pc-new, #view-company .pc-picks').first().waitFor();
+    await page.locator('#view-company [data-pc-new], #view-company .pc-picks').first().waitFor();
     assert.equal(await page.locator('.co-steps').count(), 0);
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-empty.png') });
     const empty = (await srv.api('/company/list')).data.projects[3];

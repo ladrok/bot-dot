@@ -31,8 +31,8 @@ test('the board\'s tiles and the objectives are raised surfaces with no 1px bord
   }
 });
 
-test('New card, New team and "+" on a team\'s row are filled buttons, not dashed outlines', () => {
-  for (const sel of ['.pc-new', '.cf-new', '.sp-new']) {
+test('New team and "+" on a team\'s row are filled buttons, not dashed outlines', () => {
+  for (const sel of ['.cf-new', '.sp-new']) {
     const d = rule(sel);
     assert.doesNotMatch(`${d.border || ''} ${d['border-style'] || ''}`, /dashed/, `${sel}: not dashed`);
     assert.equal(d.background, 'var(--fill)', `${sel}: filled`);
@@ -70,13 +70,10 @@ test('a bot\'s head in the Team step is its avatar\'s size, not a 16px icon', ()
   assert.deepEqual([d.width, d.height], ['100%', '100%']);
 });
 
-test('on an arranged board New card is its tile, a button as tall as a button; in the phone\'s column its own width', () => {
-  // `.bc-tile > *` gives a tile's pieces min-height 0: the button keeps its 44px target over it.
-  const t = rule('.bc-tile > .pc-new');
-  assert.equal(t['align-self'], 'stretch');
-  assert.equal(t['min-height'], '44px');
-  assert.equal(rule('.bc-column .bc-tile > .pc-new')['align-self'], 'flex-start');
-  // Opened into its ask, its tile is drawn at the ask's height for as long as it is open, and not saved so.
+test('Add card is the page header\'s button: no New card button stands in the row or in a tile of the board', () => {
+  assert.ok(!rules.some((x) => /\.pc-new\b/.test(x.selector)), 'no .pc-new rule is left');
+  assert.doesNotMatch(read('project-cards.js'), /class="pc-new"/);
+  // Opened into its ask, the new card's tile is drawn at the ask's height for as long as it is open, and not saved so.
   const view = read('board-canvas-view.js');
   assert.match(view, /function opened\(canvas, layout\)/);
   assert.match(view, /B\.grown\(layout, 'new-card'/);

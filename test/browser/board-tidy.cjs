@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { headItem } = require('../space-helpers');
 const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
 (async () => {
@@ -26,12 +27,10 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
-    const b = page.locator('[data-project-tidy]');
-    await b.waitFor({ timeout: 20000 });
+    await page.locator('[data-cf-head-more]').waitFor({ timeout: 20000 });
     if (shots) await page.screenshot({ path: path.join(shots, 'tidy-wide.png') });
-    assert.equal(await b.getAttribute('aria-label'), 'Tidy up the board');
     assert.equal('layout' in (await srv.api('/company')).data.company, false, 'never arranged');
-    await b.click();
+    await headItem(page, 'data-head-tidy');
     const co = await waitFor(async () => { const x = (await srv.api('/company')).data.company; return x.layout && x.chiefChat && x; });
     assert.ok(Object.keys(co.layout).some((k) => k.startsWith('goal:')), 'the flow was measured: ' + Object.keys(co.layout));
     const chat = await waitFor(async () => { const x = (await srv.api(`/chief/chats/${co.chiefChat}`)).data; return x.messages?.some((m) => m.role === 'user' && m.text === 'Tidy up the board.') && x; });

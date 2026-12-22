@@ -91,7 +91,7 @@ import kotlin.time.Clock
 
 /**
  * The cards made by Claude at the top of a project's floor (#776; web: public/project-cards.js; the rules are
- * [ProjectCards]'s): two to a line, a table, a list, the ask field and the questions over two. A dashed New card turns in
+ * [ProjectCards]'s): two to a line, a table, a list, the ask field and the questions over two. The page header's Add card turns in
  * place into the ask field; the Chief's questions follow in the same place (dashes for how far, the ask and earlier
  * answers as chips, ready answers and an Other field); while a run builds a card it shows its title, a shimmer, one live
  * line and a bar; a card built a moment ago has a green outline. Each card: refresh, and a menu Change, Refresh, Remove.
@@ -102,7 +102,8 @@ import kotlin.time.Clock
  * screen's [scope]; a card's Add login opens the project's settings ([onLogin]).
  */
 internal class CardsState(val desk: ProjectDesk, val state: ProjectState, private val scope: CoroutineScope, val onLogin: () -> Unit) {
-    fun slots(): List<ProjectCards.Slot> = state.cards.orEmpty()
+    /** The cards and the ask, not New card: the page header's Add card (web: ProjectCards.addHTML) opens the ask, so no tile of the board does. */
+    fun slots(): List<ProjectCards.Slot> = state.cards.orEmpty().filterNot { it is ProjectCards.Slot.New }
     fun send(block: suspend (ProjectDesk) -> Unit) { scope.launch { block(desk) } }
 }
 
@@ -120,7 +121,7 @@ internal fun rememberCards(ui: CompanyUi): CardsState? {
 @Composable
 internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas: Boolean = false) {
     when (s) {
-        is ProjectCards.Slot.New -> NewCardTile(m, fill = canvas) { st.desk.openCard(ProjectCards.NEW) }
+        is ProjectCards.Slot.New -> Unit // drawn by the page header's Add card, in no tile (slots() leaves it out)
         // Refused, the desk opens the field again with the words ([ProjectState.refused]).
         is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.state.refused ?: s.card?.name.orEmpty(), onClose = { st.desk.closeCard() }) { text -> st.send { it.ask(text) } }
         is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
@@ -168,23 +169,6 @@ internal fun ProjectCardsRow(ui: CompanyUi) {
 
 private fun Modifier.cardBox(p: Paper, outline: Color? = null): Modifier =
     raised(Radius.card).then(if (outline != null) Modifier.border(1.dp, outline, Radius.card) else Modifier)
-
-/**
- * New card (#1188; web: .pc-new): a quiet filled pill, not a dashed tile as big as a card. In the flow it keeps its own
- * width at the row's start; on an arranged board ([fill]) it is its tile, which is as tall as a button (BoardCanvas).
- */
-@Composable
-private fun NewCardTile(modifier: Modifier, fill: Boolean, onClick: () -> Unit) {
-    val p = LocalPaper.current
-    Box(modifier, contentAlignment = Alignment.TopStart) {
-        Row(Modifier.then(if (fill) Modifier.fillMaxSize() else Modifier).heightIn(min = 44.dp).clip(Radius.pill).background(p.fill)
-            .clickable(onClickLabel = tr("New card"), onClick = onClick).padding(start = Space.s12, end = Space.s16),
-            horizontalArrangement = Arrangement.spacedBy(Space.s8, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Add, null, tint = p.text, modifier = Modifier.size(16.dp))
-            Text(tr("New card"), color = p.text, fontSize = Type.s14)
-        }
-    }
-}
 
 /** A pick for each piece the board can get (#780): a tap puts it on. */
 @OptIn(ExperimentalLayoutApi::class)

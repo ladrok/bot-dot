@@ -83,3 +83,9 @@ test('"since {day}" is the day the late item was due', () => {
   assert.equal(CAL.since(late), '2026-12-02');
   assert.equal(CAL.since(plain(NOW)), null);
 });
+
+test('with a To-do card on the board, the next list leaves the to-dos to it: events, jobs and check-ins stay', () => {
+  const items = [plain(NOW, 'a'), { kind: 'event', id: 'e', day: NOW, title: 'Standup' }, late, { kind: 'job', id: 'j', day: '2026-12-10', title: 'Digest' }, { kind: 'checkin', day: '2026-12-11', n: 30 }];
+  assert.deepEqual(CAL.next(items, NOW, CAL.NEXT, true).map((x) => x.id), ['e', 'j', undefined]);
+  assert.deepEqual(CAL.next(items, NOW).map((x) => x.id), ['o', 'a', 'e', 'j', undefined], 'without one, the list is as it was');
+});

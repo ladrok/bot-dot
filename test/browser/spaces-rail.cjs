@@ -120,7 +120,10 @@ const { unfoldTeams } = require('../helpers');
     assert.equal(await page.locator('#rail').isVisible(), false, 'no rail below 1001 px');
     assert.equal(await page.locator('#place-switch').isVisible(), false, 'no switch below 1001 px');
     assert.equal(await page.locator('#company-side').isVisible(), false, 'no tree');
-    await page.locator('.cf-top .sp-tools [data-sp-tool="more-btn"]').waitFor();
+    // The tools of the top bar are in the project page's "..." menu below a wide window.
+    await page.locator('[data-cf-head-more]').click();
+    await page.locator('[data-head-app-settings]').waitFor();
+    await page.keyboard.press('Escape');
     if (shots) await page.screenshot({ path: path.join(shots, 'spaces-800-project.png') });
     await page.locator('[data-sp-field]').click();
     await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor();

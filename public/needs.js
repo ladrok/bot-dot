@@ -141,6 +141,15 @@ const needsBots = (items) => new Set(items.flatMap((x) => (x.kind === 'batch' ? 
 // the web", unless its yes is given on its card only. Anything else opens its card.
 const answersInline = (x) => x.kind === 'ask' && x.a.kind === 'permission' && x.a.yesOn !== 'card';
 
+// Whether the banner stays away: nothing waits, the Needs you page is up, or a project's page shows the same asks in its own
+// Needs you (a second banner says nothing more).
+const bannerHidden = (items) => !items.length || state.view === 'needs' || !!(typeof Company !== 'undefined' && Company.pageHolds?.(items));
+// The banner's place only, for a page that changes what is on screen with no change of what waits (a project's Team view, another project).
+function syncNeedsBanner() {
+  const banner = $('#needs-banner');
+  if (banner) banner.classList.toggle('hidden', bannerHidden(batched(needsItems())));
+}
+
 // The banner: one small head per thing, in its bot's colour and hat, nothing to count. Review opens the one thing, or the page for several.
 function showNeeds() {
   tellTab();
@@ -148,7 +157,7 @@ function showNeeds() {
   if (!banner) return;
   const items = batched(needsItems());
   const review = () => (items.length === 1 ? openNeedInChat(items[0]) : setView('needs'));
-  banner.classList.toggle('hidden', !items.length || state.view === 'needs');
+  banner.classList.toggle('hidden', bannerHidden(items));
   if (items.length) {
     banner.innerHTML = `${needsFigures(items)}<span>${tr('Waiting for your OK')}</span><button class="btn sm primary" id="needs-open">${tr('Review')}</button>`;
     $('#needs-open').onclick = review;

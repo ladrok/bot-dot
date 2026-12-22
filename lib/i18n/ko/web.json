@@ -2116,5 +2116,7 @@
   "Join a room": "채팅방 참여",
   "That isn't a room's invite link.": "채팅방 초대 링크가 아니에요.",
   "Sign in with Mistral": "Mistral로 로그인",
-  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "다시 로그인하거나 다른 모델을 선택할 때까지 Mistral Vibe를 사용하는 작업은 대기해요."
+  "Work on Mistral Vibe will wait until you sign in again or choose another model.": "다시 로그인하거나 다른 모델을 선택할 때까지 Mistral Vibe를 사용하는 작업은 대기해요.",
+  "Add card": "카드 추가",
+  "App settings": "앱 설정"
 }

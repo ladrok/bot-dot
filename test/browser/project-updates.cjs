@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, makeBot, waitFor } = require('../helpers');
-const { goSpace } = require('../space-helpers');
+const { goSpace, openProjectSettings } = require('../space-helpers');
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -28,7 +28,7 @@ const { goSpace } = require('../space-helpers');
         await page.waitForFunction(() => state.botsKnown && state.status != null && state.features.includes('project-updates'));
         if (viewport.width < 1001) { const back = page.locator('#chat-row [data-back]:visible').first(); if (await back.count()) await back.click(); }
         await goSpace(page);
-        await page.locator('[data-project-settings]:visible').first().click();
+        await openProjectSettings(page);
         await page.locator('[data-ps-updates]').selectOption('weekly');
         await page.waitForFunction(() => state.company?.updates.every === 'weekly');
         assert.equal(await page.locator('[data-ps-report], [data-ps-standup-on]').count(), 0);
@@ -55,7 +55,7 @@ const { goSpace } = require('../space-helpers');
         if (viewport.width < 1001) { const back = page.locator('#chat-row [data-back]:visible').first(); if (await back.count()) await back.click(); }
         await goSpace(page);
         if (viewport.width < 1001) { const back = page.locator('#chat-row [data-back]:visible').first(); if (await back.count()) await back.click(); }
-        await page.locator('[data-project-settings]:visible').first().click();
+        await openProjectSettings(page);
         await page.locator('[data-ps-standup-on]').waitFor({ state: 'attached' });
         assert.equal(await page.locator('[data-ps-updates]').count(), 0);
       } finally { await page?.close(); await srv.stop(); }

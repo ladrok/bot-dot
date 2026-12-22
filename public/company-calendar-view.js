@@ -68,7 +68,7 @@
     // A day's name for a screen reader is its whole date and how many items it has (the dot says it only to the eye); today is aria-current.
     const named = (d) => { const n = days.get(d)?.length || 0; return `${short(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${n ? `, ${trn(n, '{n} item', '{n} items')}` : ''}`; };
     const week = CAL.week(now).map((d) => `<button type="button" class="cf-cal-day${d === now ? ' today' : ''}${d < now ? ' past' : ''}" data-cf-cal-day="${d}"${d === now ? ' aria-current="date"' : ''} aria-label="${esc(named(d))}"><span>${esc(short(d, { weekday: 'short' }))}</span><b>${esc(String(Number(d.slice(8))))}</b><i${days.get(d)?.length ? ` style="--c:${esc(colorOfItem(days.get(d)[0]))}"` : ' class="none"'}></i></button>`).join('');
-    const next = CAL.next(tile.items, now);
+    const next = CAL.next(tile.items, now, CAL.NEXT, Company.onBoard(c, 'todo')); // the To-do card beside it lists the to-dos
     // The failed read, announced once; it stays as a plain line until a read succeeds.
     const alert = tile.error ? `<p class="cf-cal-error"${tile.said ? '' : ' role="alert"'}>${tr("Couldn't refresh")}</p>` : '';
     tile.said = !!tile.error;

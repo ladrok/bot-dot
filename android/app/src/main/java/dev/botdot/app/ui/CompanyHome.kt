@@ -223,10 +223,13 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
     val openWork = remember(c, ways) { overviewOpener(ui, c, ways, currentWork = true) }
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.runtime.key(c.id, overview, teamView) { rememberScrollState() }).padding(horizontal = Space.s16, vertical = Space.s12).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
         // Its name picks another project and its gear opens its settings (#703).
-        ProjectTitle(ui, c, ways, boardTools = !overview && !teamView) {
+        // On the board page of overview-board the header's "…" (and, beside a rail, Add card and Team) are ProjectTitle's (web: headActsHTML).
+        ProjectTitle(ui, c, ways, boardTools = !overview && !teamView, head = if (one && !overview && !teamView) ProjectHead(onTeamView) else null) {
             if (overview) { SmallButton(tr("Team"), onClick = onTeamView); SmallButton(tr("Board"), onClick = onBoard) }
-            else if (one) { if (teamView) SmallButton(tr("Board"), onClick = onOverview) else SmallButton(tr("Team"), onClick = onTeamView) }
+            else if (one) { if (teamView) SmallButton(tr("Board"), onClick = onOverview) }
             else if (dev.botdot.app.data.ProjectOverview.FEATURE in features) SmallButton(tr("Overview"), onClick = onOverview)
+            // A server without overview-board has no header menu: Add card stands in the header here (web: the floor's header).
+            if (!one && !overview && !teamView && dev.botdot.app.data.ProjectCards.canAdd(features, c)) SmallButton(tr("Add card")) { ui.desk?.openCard(dev.botdot.app.data.ProjectCards.NEW) }
             c.day?.takeIf { !overview && !teamView }?.takeIf { on("days") }?.let { Text(tr("Day {n} of 90", "n" to it), color = p.muted, fontSize = Type.s12, fontFamily = GeistMono,
                 modifier = Modifier.padding(start = Space.s12).clip(Radius.pill).background(p.fill).padding(horizontal = Space.s12, vertical = Space.s4)) }
         }
@@ -315,7 +318,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                     } }
                     id == "suggest" -> c.suggestion?.let { sg -> Tile(id) { m, _ -> Box(m) { SuggestedCard(ui, c, sg) } } }
                     id == "new-team" -> Tile(id) { m, _ -> Box(m) { NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() }) } }
-                    id == "calendar" -> Tile(id) { m, _ -> Box(m) { CalendarTile(ui, c, bots) } }
+                    id == "calendar" -> Tile(id) { m, _ -> Box(m) { CalendarTile(ui, c, bots, apart = on("todo")) } }
                     id == "todo" -> Tile(id) { m, _ -> Column(m) { TodoPanel(ui, c, bots, features, ways, tilesMove = true) } }
                     id == "files" -> filesAt?.let { at -> Tile(id) { m, _ -> Box(m) { ProjectFilesTile(ui, c, at, ways.onFolderFile) } } }
                     else -> null
@@ -351,7 +354,7 @@ private fun CompanyHomeBody(ui: CompanyUi, c: Company, ways: CompanyWays, overvi
                 c.suggestion?.let { SuggestedCard(ui, c, it) }
                 NewTeam(ui, c, addOwn.takeIf { ownBots && c.bots.isEmpty() })
             }
-            if (dev.botdot.app.data.ProjectCalendar.FEATURE in features && on("calendar")) CalendarTile(ui, c, bots)
+            if (dev.botdot.app.data.ProjectCalendar.FEATURE in features && on("calendar")) CalendarTile(ui, c, bots, apart = on("todo"))
             if (filesAt != null) ProjectFilesTile(ui, c, filesAt, ways.onFolderFile)
         }
         if (on("todo")) TodoPanel(ui, c, bots, features, ways)

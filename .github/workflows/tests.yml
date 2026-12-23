@@ -83,7 +83,7 @@ jobs:
           ^test/(agy-(install|pilot|tools|schemas|google|roles|ready|always-on)\.test|fixtures/(agy-binary|agy-pilot|agy-account|fake-agy-login|fake-gemini-gateway))\.js$
           ^test/installer.*\.js$
           ^test/(helpers|linux|run)\.js$
-          ^test/fixtures/fake-docker\.js$
+          ^test/fixtures/fake-docker\.(js|sh)$
           ^(README|docs/install-linux)\.md$
           ^tests/integration/(install-real\..*|test-install\.js|install-prereqs\..*)$
           ^\.github/workflows/(tests|install|images)\.yml$'

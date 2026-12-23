@@ -2,7 +2,9 @@
 // A stand-in for the docker CLI, for the tests: nothing runs. Each call appends its arguments as one
 // JSON line to $FAKE_DOCKER_OUT/calls.jsonl. Answers: `docker inspect` prints
 // $FAKE_DOCKER_OUT/inspect.json, `docker image inspect` image.json, `docker exec` exec.txt; anything else prints nothing.
-// On PATH it must be called "docker": helpers.fakeDocker() puts a small wrapper by that name in a folder.
+// On PATH it must be called "docker": helpers.fakeDocker() puts a small wrapper by that name in a folder. The wrapper
+// asks fake-docker.sh first, which only writes down a call that this file has no answer to: a new answer or steering
+// file here must be let through there (test/fake-docker.test.js compares the two).
 //
 // Files in $FAKE_DOCKER_OUT steer Docker and the registry:
 //   down        `docker info` fails, as when Docker isn't running

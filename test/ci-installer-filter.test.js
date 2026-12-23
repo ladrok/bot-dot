@@ -103,7 +103,7 @@ test('every path install.yml watches is in the installer filter', () => {
 test('every file the installer tests read, and every one install.sh runs, is in the installer filter', () => {
   const inFilter = matcher();
   const sources = fs.readdirSync(__dirname).filter((n) => /^installer.*\.js$/.test(n) || n === 'helpers.js').map((n) => `test/${n}`);
-  const must = new Set(['install.sh', 'test/linux.js', 'test/run.js', 'test/helpers.js', 'test/fixtures/fake-docker.js', '.dockerignore', 'Dockerfile', 'compose.yaml', 'compose.front-door.yaml', 'front-door.js', 'package.json']);
+  const must = new Set(['install.sh', 'test/linux.js', 'test/run.js', 'test/helpers.js', 'test/fixtures/fake-docker.js', 'test/fixtures/fake-docker.sh', '.dockerignore', 'Dockerfile', 'compose.yaml', 'compose.front-door.yaml', 'front-door.js', 'package.json']);
   for (const f of sources) must.add(f);
 
   // A file read by name: path.join(ROOT, 'a', 'b'), path.join(__dirname, '..', 'a'), read('a').

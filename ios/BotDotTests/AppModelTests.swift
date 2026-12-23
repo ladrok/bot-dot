@@ -86,6 +86,47 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(m.session.token(server: "https://hq.example.com"), "its session is forgotten all the same")
     }
 
+    func testSigningOutForgetsTheNotificationKeyAndTheNextSignInMakesAnother() async throws {
+        let m = model()
+        let server = "https://hq.example.com" // doesn't answer: botdot is never told of the sign-out
+        sessions.write(server: server, token: "s3cret")
+        let key = try XCTUnwrap(PushKey.readOrMake())
+        await m.signOut(server)
+        XCTAssertNil(PushKey.read(), "a push that still comes stays \"New notification\"")
+        let next = try XCTUnwrap(PushKey.readOrMake())
+        XCTAssertNotEqual(next, key, "what is sealed for the old key never opens again")
+        // Ended from elsewhere, or the account deleted: the same.
+        m.signInNeeded(server)
+        XCTAssertNil(PushKey.read())
+        XCTAssertNotNil(PushKey.readOrMake())
+        m.accountDeleted(server, "Your account was deleted.")
+        XCTAssertNil(PushKey.read())
+    }
+
+    func testTheNotificationKeyStaysWhileAnotherBotdotIsSignedIn() async throws {
+        let m = model()
+        let server = "https://hq.example.com", other = "https://home.example.com"
+        defer { sessions.write(server: other, token: nil) }
+        sessions.write(server: server, token: "s3cret")
+        sessions.write(server: other, token: "0ther")
+        let key = try XCTUnwrap(PushKey.readOrMake())
+        await m.signOut(server)
+        XCTAssertNil(sessions.read(server: server))
+        XCTAssertEqual(PushKey.read(), key, "the other botdot seals with it")
+        await m.signOut(other)
+        XCTAssertNil(PushKey.read(), "signed out of the last one")
+    }
+
+    func testASignOutEverywhereThatFailedKeepsTheKey() async throws {
+        let m = model()
+        let server = "https://hq.example.com"
+        sessions.write(server: server, token: "s3cret")
+        let key = try XCTUnwrap(PushKey.readOrMake())
+        let why = await m.signOutEverywhere(server)
+        XCTAssertNotNil(why)
+        XCTAssertEqual(PushKey.read(), key, "still signed in")
+    }
+
     func testWhileASignOutWaitsNothingElseStarts() async {
         let m = model()
         let server = "https://192.0.2.1" // TEST-NET: the sign-out waits for an answer while the test runs

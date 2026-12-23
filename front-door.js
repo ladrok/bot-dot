@@ -1046,9 +1046,10 @@ function endBrowserSession(session) {
 
 function endAllSessions(account) {
   const count = doors.endAccountSessions(account);
-  void askAccount(account, 'POST', '/api/push/end', { session: null }, 2000);
+  endAllPushes(account);
   return count;
 }
+const endAllPushes = account => void askAccount(account, 'POST', '/api/push/end', { session: null }, 2000);
 
 // `account` is signed in, in `app`: its session's cookie, or for a native app's browser, the code that hands it on.
 // A cookie replaces the one this browser had, whose session ends with it (#466: another account, signed in on top).
@@ -1446,6 +1447,7 @@ async function signInRoutes(req, res, p) {
   }
   tries.succeeded(clientOf(req));
   if (signIn) {
+    endAllPushes(name); // addPasskey ended every session of the account
     console.log(`[front door] the account ${name} has a new passkey, from the admin's sign-in link; its other sessions ended`);
     audited('passkey-added', { actor: 'front-door', account: name, detail: "from the admin's sign-in link" });
     if (agreeing) agreedNow(name, "with the admin's sign-in link");

@@ -30,6 +30,13 @@ final class KeychainSessions: NSObject, SessionKeep {
         SecItemAdd(add as CFDictionary, nil)
     }
 
+    /// Whether the phone is signed out of every botdot. False also when the Keychain doesn't answer (a locked phone):
+    /// what depends on it is then left as it is.
+    var isEmpty: Bool {
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecMatchLimit: kSecMatchLimitOne]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound
+    }
+
     private func item(_ server: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server]
     }

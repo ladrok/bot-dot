@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { startServer, makeBot, writeData, waitFor } = require('../helpers');
+const { startServer, makeBot, writeData, waitFor, unfoldTeams } = require('../helpers');
+const { openTeam } = require('../space-helpers');
 const { shortName } = require('../../public/mentions.js');
 
 (async () => {
@@ -64,6 +65,8 @@ const { shortName } = require('../../public/mentions.js');
     // Back is the project; a bot's key opens its one chat.
     await panel.locator('[data-back]').click();
     await page.waitForFunction(() => state.view === 'company');
+    await openTeam(page);
+    await unfoldTeams(page);
     await page.locator(`[data-cf-bot="${id('Feedback Collector')}"]`).first().click();
     await page.locator('#view-bot #bot-name', { hasText: 'Feedback Collector' }).waitFor();
     assert.ok(!(await panel.isVisible()), "the team's chat made way");

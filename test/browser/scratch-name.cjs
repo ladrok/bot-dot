@@ -1,10 +1,13 @@
 // Optional browser check of Start from scratch (#857): node test/browser/scratch-name.cjs [shots dir]
 // It asks the project's name first, Back returns to the start screen with what was typed, and Go makes the empty
-// project under that name, its folder named after it, with the sources added on the start screen. Scratch data only.
+// project under that name, its folder named after it, with the sources added on the start screen. Only a
+// server without the talk that starts a project (`project-conversation`) offers it, so that feature is taken away here.
+// Scratch data only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, writeData } = require('../helpers');
+const { withoutFeature } = require('../space-helpers');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -20,6 +23,7 @@ const { startServer, writeData } = require('../helpers');
       const page = await (await browser.newContext({ viewport, colorScheme: 'dark' })).newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
+      await withoutFeature(page, 'project-conversation');
       await page.goto(`${srv.base}/#company`);
       // "+" → New project (#853), as the rail's + or the phone's sheet opens it.
       await page.waitForFunction(() => typeof Company !== 'undefined' && Company.projects().length);

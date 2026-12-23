@@ -36,7 +36,7 @@ const TEAM = { bots: [
       await page.evaluate(() => Company.go('team'));
       await page.locator('.co-card').first().waitFor({ timeout: 20000 });
       await page.waitForFunction((n) => document.querySelectorAll('.co-card .co-tag-chip.off').length === n, label === 'wide' ? 2 : 1, { timeout: 10000 }); // the wide one fills a gap
-      await page.locator('.co-card .co-card-name').first().scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.querySelector('.co-card .co-card-name').scrollIntoView({ block: 'nearest' })); // in one go: the page may be drawn again at any moment
       await shot(page, `${label}-card`);
       if (label === 'wide') {
         await page.locator('[data-reach="logins"][data-need="nas.lan"]').click();

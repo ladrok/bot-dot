@@ -10,6 +10,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, makeBot, writeData } = require('../helpers');
 const { unfoldTeams } = require('../helpers');
+const { openTeam } = require('../space-helpers');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -77,7 +78,7 @@ const { unfoldTeams } = require('../helpers');
     await page.goto(srv.base);
     await page.locator('#rail .rail-home.here').waitFor({ timeout: 20000 });
     assert.equal(await page.locator('.app.place-company').count(), 0, 'Home in place of a gone project');
-    await page.waitForFunction(() => state.view === 'chief' && document.querySelector('#view-company').classList.contains('hidden'));
+    await page.waitForFunction(() => state.view === 'home' && document.querySelector('#view-company').classList.contains('hidden'));
     // A project's address still opens it.
     await page.goto(`${srv.base}/#company`);
     await page.reload();
@@ -91,18 +92,21 @@ const { unfoldTeams } = require('../helpers');
     assert.equal(await page.locator('.kp-filter, [data-home-bots]').count(), 0, 'no filter');
     await page.locator('#rail .rail-sq').click();
     await page.locator('.sp-chip', { hasText: 'Quotz IT team' }).waitFor();
+    assert.equal(await page.locator('.sp-chip', { hasText: 'Quotz IT team' }).count(), 1, 'the team\'s name');
+    await openTeam(page);
     await unfoldTeams(page, '.sp-keys .key');
     await page.locator('.sp-keys .key .name', { hasText: 'Ops Watchkeeper' }).waitFor();
-    assert.equal(await page.locator('.sp-chip', { hasText: 'Quotz IT team' }).count(), 1, 'the team\'s name');
     if (shots) await page.screenshot({ path: path.join(shots, 'spaces-keys-project.png') });
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', hasTouch: true, isMobile: true })).newPage();
     phone.on('pageerror', (e) => errors.push(e.message));
     await phone.goto(`${srv.base}/#company`);
     await phone.locator('.sp-chip', { hasText: 'Quotz IT team' }).waitFor({ timeout: 20000 });
+    await openTeam(phone);
     await unfoldTeams(phone, '.sp-keys .key');
     await phone.locator('.sp-keys .key .name', { hasText: 'Ops Watchkeeper' }).waitFor();
+    await phone.locator('[data-pt-back]').click();
     if (shots) await phone.screenshot({ path: path.join(shots, 'spaces-keys-phone-project.png'), fullPage: true });
-    assert.equal((await phone.locator('[data-sp-field]').innerText()).trim(), 'Message the team…', "the team's chat at the foot");
+    assert.equal((await phone.locator('[data-sp-field]').innerText()).trim(), 'Chief of Staff', "the project's chat at the foot");
     await phone.locator('.cf-top [data-space-pick]').click();
     await phone.locator('#spaces-sheet [data-space="home"]').waitFor();
     if (shots) await phone.screenshot({ path: path.join(shots, 'spaces-phone-sheet.png') });
@@ -114,21 +118,26 @@ const { unfoldTeams } = require('../helpers');
     if (shots) await phone.screenshot({ path: path.join(shots, 'spaces-phone-home.png') });
     await phone.close();
 
-    // Below 1001 px (#839): no rail, switch or tree. The title opens the spaces; the field the team's chat, full
+    // Below 1001 px (#839): no rail, switch or tree. The title opens the spaces; the field the project's chat, full
     // screen, and Back the project again.
     await page.setViewportSize({ width: 800, height: 900 });
     assert.equal(await page.locator('#rail').isVisible(), false, 'no rail below 1001 px');
     assert.equal(await page.locator('#place-switch').isVisible(), false, 'no switch below 1001 px');
     assert.equal(await page.locator('#company-side').isVisible(), false, 'no tree');
+    // The chat that stood beside the project is alone now, and Back is the project.
+    await page.locator('#view-company').waitFor({ state: 'hidden' });
+    await page.locator('#view-chief [data-back]').click();
+    await page.locator('#view-company').waitFor();
+    assert.equal(await page.locator('#view-chief').isVisible(), false, 'one at a time');
+    await page.locator('[data-pt-back]').click();
     // The tools of the top bar are in the project page's "..." menu below a wide window.
     await page.locator('[data-cf-head-more]').click();
     await page.locator('[data-head-app-settings]').waitFor();
     await page.keyboard.press('Escape');
     if (shots) await page.screenshot({ path: path.join(shots, 'spaces-800-project.png') });
     await page.locator('[data-sp-field]').click();
-    await page.locator('#view-group #group-name', { hasText: 'Quotz IT team' }).waitFor();
+    await page.locator('#view-chief textarea').waitFor();
     assert.equal(await page.locator('#view-company').isVisible(), false, 'one chat, full screen');
-    await page.keyboard.press('Escape'); // the Chief, in its place
     await page.locator('#view-chief [data-back]').click();
     await page.waitForFunction(() => state.view === 'company');
     await page.locator('.cf-top [data-space-pick]').click();
@@ -174,9 +183,10 @@ const { unfoldTeams } = require('../helpers');
     assert.equal(await page.locator('#rail [data-rail-new].here').count(), 1, 'New project is the space on screen');
     if (shots) await page.screenshot({ path: path.join(shots, 'spaces-none-new.png') });
     await page.locator('#rail #brand').click();
-    await page.waitForFunction(() => !document.querySelector('.app.place-company') && state.view === 'chief');
+    await page.waitForFunction(() => !document.querySelector('.app.place-company') && state.view === 'home');
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#view-dashboard [data-back]').click(); // Home narrowed is the Board's page; Back is the list
     await page.locator('.side-head .brand-chev').click();
     assert.deepEqual(await sheet.locator('.sp-row .ct-name').allInnerTexts(), ['Home', 'New bot', 'New project']);
     if (shots) await page.screenshot({ path: path.join(shots, 'spaces-none-phone-sheet.png') });

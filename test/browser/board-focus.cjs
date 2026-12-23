@@ -83,12 +83,12 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
     assert.equal(await active(), 'div|goal:o1|goal:o1|', 'and the focus is where it was');
 
     // One reader of /company/files while the board is up, and no read of the projects for a project's change.
-    assert.equal(seen.files, 1, 'one /company/files request');
+    assert.equal(seen.files, 1 + 3, 'one /company/files request, and one for each of the three polls asked for above');
     const lists = seen.list;
     for (let i = 0; i < 10; i++) await srv.api('/company/layout?project=p1', { method: 'PUT', body: { layout: { 'goal:o1': [0, i * 8, 600, 200] } } });
     await page.waitForTimeout(1500);
     assert.equal(seen.list, lists, 'ten changes of the project read no /company/list');
-    assert.equal(seen.files, 1, 'still one /company/files request');
+    assert.equal(seen.files, 1 + 3, 'and no other /company/files request');
 
     // An error is an alert when it appears, and a plain line while it stays.
     failing = true;

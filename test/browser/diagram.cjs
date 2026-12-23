@@ -27,7 +27,7 @@ const REPLY = `Here is how it goes:\n\n${FLOW}\n\nA broken one:\n\n${BAD}\n\nA c
     await srv.api('/setup', { method: 'PUT', body: { done: true } });
     const bot = await makeBot(srv, { name: 'Drawer' });
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
     const errors = [], requests = [], dialogs = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('request', (r) => requests.push(r.url()));
@@ -94,7 +94,7 @@ const REPLY = `Here is how it goes:\n\n${FLOW}\n\nA broken one:\n\n${BAD}\n\nA c
     for (const n of nodes) assert.ok(n.left >= box.left - 1 && n.right <= box.right + 1 && n.top >= box.top - 1 && n.bottom <= box.bottom + 1, 'inside the drawing');
     assert.ok(nodes[0].right <= nodes[1].left && nodes[1].right <= nodes[2].left, 'left to right, as drawn');
 
-    // Light lines and text on black.
+    // Light lines and text on the dark page.
     const look = await page.evaluate(() => {
       const svg = document.querySelector('#bot-thread .diagram-svg svg');
       const lum = (c) => { const [r, g, b] = (c.match(/\d+(\.\d+)?/g) || []).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };

@@ -46,6 +46,7 @@ const Dock = (() => {
     const open = docked();
     app.classList.remove('proj-chat', 'proj-hidden', 'docked');
     app.classList.toggle('proj-full', open);
+    if (open) $('#view-company')?.classList.add('hidden'); // the board stood beside the chat until the window was narrowed
     showBtn?.classList.add('hidden');
     syncHead(false);
   }

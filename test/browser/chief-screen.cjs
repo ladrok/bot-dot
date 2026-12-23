@@ -35,7 +35,7 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     await chip.click();
     await page.locator('#screen-frame').waitFor();
     assert.equal(new URL(page.url()).hash, `#bot/${bot.id}`);
-    assert.match(await page.locator('#screen-frame').innerText(), /computer is off/i);
+    assert.match(await page.locator('#screen-frame').innerText(), /computer isn't made yet/i);
     await page.locator('[data-dismiss]').click();
     // A persisted pending reply has the same working link after a reload.
     await page.goto(`${srv.base}/#chief/${chat.id}`);
@@ -51,30 +51,36 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     await page.locator('#screen-frame').waitFor();
     await page.locator('[data-dismiss]').click();
     // Historical chips without botId resolve through the run endpoint, even outside recent runs.
-    await page.evaluate(({ bot, plain, run }) => {
-      state.runs = [];
-      const thread = document.querySelector('#chat-thread');
-      thread.innerHTML = [
-        { kind: 'run', text: 'Legacy run', runId: run.id },
-        { kind: 'run', text: 'Plain run', botId: plain.id },
-        { kind: 'updated', text: 'Updated bot', botId: bot.id },
-      ].map(actionChip).join('');
-      wireActions(thread);
-      setView('chief');
-    }, { bot, plain, run });
+    const historical = async () => { // put in again after each: the page draws its own chat when it is shown
+      await page.evaluate(() => setView('chief'));
+      await page.waitForTimeout(500);
+      await page.evaluate(({ bot, plain, run }) => {
+        state.runs = [];
+        const thread = document.querySelector('#chat-thread');
+        thread.innerHTML = [
+          { kind: 'run', text: 'Legacy run', runId: run.id },
+          { kind: 'run', text: 'Plain run', botId: plain.id },
+          { kind: 'updated', text: 'Updated bot', botId: bot.id },
+        ].map(actionChip).join('');
+        wireActions(thread);
+      }, { bot, plain, run });
+    };
+    await historical();
     await page.getByRole('button', { name: '→ Legacy run', exact: true }).click();
     await page.locator('#screen-frame').waitFor();
     await page.locator('[data-dismiss]').click();
-    await page.evaluate(() => setView('chief'));
-    await page.getByRole('button', { name: '→ Plain run', exact: true }).click();
+    await historical();
+    // Every bot has the computer now (ADR 268), so another bot's run opens its screen too, in that bot's chat.
+    await page.getByRole('button', { name: '→ Plain run · View live screen', exact: true }).click();
+    await page.locator('#screen-frame').waitFor();
     assert.equal(new URL(page.url()).hash, `#bot/${plain.id}`);
-    assert.equal(await page.locator('#screen-frame').isVisible(), false);
-    await page.evaluate(() => setView('chief'));
+    await page.locator('[data-dismiss]').click();
+    await historical();
     await page.getByRole('button', { name: '✏️ Updated bot', exact: true }).click();
     assert.equal(new URL(page.url()).hash, `#bot/${bot.id}`);
     assert.equal(await page.locator('#screen-frame').isVisible(), false);
     assert.deepEqual(errors, []);
-    console.log('PASS: live and reloaded run chips, stopped computer, legacy run lookup, plain bot and non-run navigation; no browser errors.');
+    console.log('PASS: live and reloaded run chips, a computer that isn\'t made yet, legacy run lookup, the run of another bot and non-run navigation; no browser errors.');
   } finally {
     srv.unhold();
     await browser?.close();

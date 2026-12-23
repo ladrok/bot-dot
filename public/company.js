@@ -297,8 +297,7 @@ const Company = (() => {
   const newItems = () => [{ label: tr('New bot'), attr: 'data-new-bot', run: newBot }, { label: tr('New project'), attr: 'data-new-project', run: () => enter(null) }];
   function newBot() {
     enter('home');
-    state.chatNew = true;
-    showChat(null);
+    openChiefChat(null); // also in a wide window, where Home is a page of its own
     const box = $('#view-chief form.composer')?.text;
     if (!box) return;
     box.value = tr('A new bot that ');
@@ -589,7 +588,8 @@ const Company = (() => {
     if (!root) return;
     if (place !== 'company') { place = 'company'; keep(); drawPlace(); } // opened from its address
     drawSide();
-    if (!loaded) { load().then(() => { if (loaded) render(); }); return; }
+    // Not when Home was opened meanwhile (a remembered project that is gone): drawing would make the project the space again.
+    if (!loaded) { load().then(() => { if (loaded && (state.view === 'company' || (typeof Dock !== 'undefined' && Dock.docked()))) render(); }); return; }
     const c = company();
     if (c && many()) { shownId = c.id; keepShown(); }
     // Drawn again only when something it shows changed: a refresh would take a half-typed answer and the focus.

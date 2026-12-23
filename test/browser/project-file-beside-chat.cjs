@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, makeBot, writeData, unfoldTeams } = require('../helpers');
+const { goSpace, openTeam } = require('../space-helpers');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -48,6 +49,7 @@ const { startServer, makeBot, writeData, unfoldTeams } = require('../helpers');
     // The project page: the bot's chat in the column, then its file.
     await page.goto(`${srv.base}/#company`);
     await page.locator('.cf-top h1', { hasText: 'Botdot Launch' }).waitFor({ timeout: 20000 });
+    await openTeam(page);
     await unfoldTeams(page);
     await page.locator(`.sp-keys [data-cf-bot="${a.id}"]`).first().click();
     await page.locator('#chat-row a.file-path').first().click();
@@ -78,7 +80,7 @@ const { startServer, makeBot, writeData, unfoldTeams } = require('../helpers');
     await page.locator('#view-company').waitFor({ state: 'visible' });
 
     // Home's bot view: the file beside its chat, in the chat's row, as before.
-    await page.evaluate(() => localStorage.setItem('botdot.place', 'home'));
+    await goSpace(page, 'home');
     await page.goto(`${srv.base}/#bot/${solo.id}`);
     await page.reload();
     await page.locator('#view-bot a.file-path').first().click();

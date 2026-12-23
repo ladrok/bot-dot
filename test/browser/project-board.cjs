@@ -15,6 +15,8 @@ async function addCard(page) {
   await page.locator('[data-head-add-card]').click();
 }
 
+const PIECES = ['days', 'goals', 'calendar', 'todo', 'files', 'work', 'blockers', 'replies'];
+
 (async () => {
   const shots = process.argv[2] || null;
   const srv = await startServer();
@@ -24,7 +26,7 @@ async function addCard(page) {
     const lead = await makeBot(srv, { name: 'Demo Scheduler', color: '#1d9e75' });
     assert.equal((await srv.api('/company', { method: 'POST', body: { start: 'botdot.app' } })).status, 201);
     const c = (await srv.api('/company')).data.company;
-    assert.deepEqual(c.board, ['files']); // the existing Files migration runs once (#project-files)
+    assert.deepEqual(c.board, ['needs', 'work', 'blockers', 'replies', 'files']); // what a new project starts with
     const write = (extra) => writeData(path.join(srv.data, 'company.json'), {
       ...c, phase: 'running', startedAt: new Date(Date.now() - 3_600_000).toISOString(),
       teams: [{ id: 't1', name: 'Botdot', color: '#34c759', bots: [lead.id], lead: lead.id }], plan: { items: [{ text: 'Post the launch' }], approved: false }, ...extra,
@@ -47,13 +49,13 @@ async function addCard(page) {
 
       await addCard(page);
       // The teams are rows of keys under the board, never a piece (#838).
-      assert.deepEqual(await picked(page), ['days', 'goals', 'calendar', 'todo', 'files']);
+      assert.deepEqual(await picked(page), PIECES);
       if (shots) await page.screenshot({ path: path.join(shots, `${name}-picks.png`), fullPage: true });
       await page.locator('[data-pc-piece="todo"]').click();
       await page.locator('.cf-panel', { hasText: 'Post the launch' }).waitFor({ timeout: 10000 });
       assert.deepEqual(await board(), ['todo']);
       await addCard(page);
-      assert.deepEqual(await picked(page), ['days', 'goals', 'calendar', 'files']);
+      assert.deepEqual(await picked(page), PIECES.filter((x) => x !== 'todo'));
       if (shots) await page.screenshot({ path: path.join(shots, `${name}-todo.png`), fullPage: true });
 
       if (name === 'wide') {

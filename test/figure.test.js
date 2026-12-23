@@ -507,3 +507,25 @@ test('the web page loads the renderer and has no dot and no stick figure left', 
   // The avatar has no circle behind the head.
   assert.match(await get('/style.css'), /^\.avatar\.head \{ background: none;/m);
 });
+
+test('web: the definition is asked for again after half a minute, five times at most, and used once it comes', async () => {
+  const src = webSource().match(/async function loadFigure\([\s\S]*?\n\}/)[0];
+  const load = async (failures) => {
+    const waits = [], used = [];
+    let asked = 0;
+    const ctx = vm.createContext({ console: { warn() {} }, Figure: { use: (d) => used.push(d) }, setTimeout: (fn, ms) => waits.push([fn, ms]),
+      api: async () => { if (asked++ < failures) throw new Error('away'); return { version: 2 }; } });
+    vm.runInContext(`${src}; loadFigure();`, ctx);
+    const delays = [];
+    for (;;) {
+      await new Promise((done) => setImmediate(done));
+      const next = waits.shift();
+      if (!next) return { asked, delays, used: used.length };
+      delays.push(next[1]);
+      next[0]();
+    }
+  };
+  assert.deepEqual(await load(0), { asked: 1, delays: [], used: 1 });
+  assert.deepEqual(await load(2), { asked: 3, delays: [30_000, 30_000], used: 1 });
+  assert.deepEqual(await load(99), { asked: 6, delays: Array(5).fill(30_000), used: 0 });
+});

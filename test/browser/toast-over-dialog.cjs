@@ -25,8 +25,9 @@ const REFUSAL = 'That link is not a skill.';
       // What is drawn where the toast is: 'toast' when the pixel just inside its left end has its own colour.
       // Read from a screenshot, because a page behind a dialog is inert and so cannot be asked what is at a point.
       const onTop = async () => {
-        const t = await page.evaluate(() => {
+        const t = await page.evaluate(async () => {
           const el = document.querySelector('#toast');
+          await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))); // it rises into place
           const r = el.getBoundingClientRect();
           if (el.classList.contains('hidden') || !r.width) return null;
           return { text: el.textContent, x: Math.round(r.left + 7), y: Math.round(r.top + r.height / 2), color: getComputedStyle(el).backgroundColor.match(/\d+/g).slice(0, 3).map(Number) };

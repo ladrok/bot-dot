@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer } = require('../helpers');
-const { goSpace } = require('../space-helpers');
+const { goSpace, withoutFeature } = require('../space-helpers');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -18,6 +18,7 @@ const { goSpace } = require('../space-helpers');
       const page = await (await browser.newContext({ viewport, colorScheme: 'dark' })).newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
+      await withoutFeature(page, 'project-conversation'); // with it a new project starts as a talk with the Chief
       await page.goto(`${srv.base}/`);
       await goSpace(page, 'new'); // no project yet: the rail's "+", or New project in the title's sheet (#853)
       await page.locator('#view-company h1', { hasText: "What shall we take on?" }).waitFor();

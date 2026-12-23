@@ -53,7 +53,7 @@ function serve(handler) {
     const t = req.url.slice(1).split('?')[0] || 'roadmap';
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><body style="margin:0;background:#000"><iframe id="f" sandbox="allow-scripts" src="${site.origin}/${t}/index.html" style="border:0;width:100vw;height:100vh"></iframe>
-      <script>window.asked = []; addEventListener('message', (e) => window.asked.push(e.data));
+      <script>window.asked = []; addEventListener('message', (e) => { if (e.data?.botdot !== 'height') window.asked.push(e.data); }); // a page tells its height too
       document.getElementById('f').onload = () => document.getElementById('f').contentWindow.postMessage({ botdot: 'values', values: { Disk: { title: 'Disk', data: { value: 83 }, at: 'now' } } }, '*');</script>`);
   });
 

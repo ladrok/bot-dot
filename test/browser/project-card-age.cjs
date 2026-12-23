@@ -43,7 +43,10 @@ const { startServer, makeBot, writeData } = require('../helpers');
     // The warn tone is not the faint one, and the line is not cut off inside its card.
     const colors = await page.evaluate(() => ['k1', 'k2'].map((id) => getComputedStyle(document.querySelector(`[data-pc-card="${id}"] .pc-age`)).color));
     assert.notEqual(colors[0], colors[1], 'a stale card is in the warn tone');
-    assert.ok(await page.locator('[data-pc-card="k2"]').evaluate((card) => { const a = card.querySelector('.pc-age').getBoundingClientRect(); return a.bottom <= card.getBoundingClientRect().bottom + 0.5 && a.height > 0; }));
+    await page.waitForFunction(() => { // the board may still be settling
+      const card = document.querySelector('[data-pc-card="k2"]'), a = card.querySelector('.pc-age').getBoundingClientRect();
+      return a.bottom <= card.getBoundingClientRect().bottom + 0.5 && a.height > 0;
+    }, null, { timeout: 5000 });
 
     // The age moves on at the tick, in place: the same element, not a new row.
     await page.evaluate(() => { window.__age = document.querySelector('[data-pc-card="k1"] .pc-age'); window.__age.dataset.pcAt = new Date(Date.now() - 5 * 3600000).toISOString(); window.ProjectCards.tick(); });

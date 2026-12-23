@@ -107,7 +107,7 @@
     const ym = month.ym;
     try {
       const items = await ask(days[0].day, days.at(-1).day);
-      if (open && ym === month.ym) { month.items = items; month.draw(); }
+      if (open && ym === month.ym) { month.items = items; month.redraw(); }
     } catch (e) { toast(e.message, true); }
   };
   month.draw = () => {
@@ -125,6 +125,7 @@
     }).join('');
     const picked = days.get(month.day) || [];
     const editing = month.editing && picked.find((x) => x.kind === 'event' && x.id === month.editing);
+    if (!editing) month.editing = null; // deleted, here or by a bot: the fields add an event again
     const rows = picked.map((x) => (CAL.editable(x)
       ? `<div class="cf-cal-row ev${month.editing === x.id ? ' sel' : ''}"><span class="cf-cal-when">${esc(x.time || '')}</span>${whoOf(x)}<button type="button" class="cf-row-text cf-cal-edit" data-cf-ev="${esc(x.id)}">${esc(x.title)}</button><button type="button" class="icon-btn cf-del" data-cf-ev-del="${esc(x.id)}" aria-label="${tr('Delete')}">${X}</button></div>`
       : rowHTML(x, x.time || ''))).join('');
@@ -137,6 +138,21 @@
         <aside class="cf-month-day"><h3>${esc(short(month.day, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><div class="cf-cal-list">${rows}</div>${form}</aside>
       </div>`;
     month.wire(box);
+  };
+  // Drawn again because its items came: what is being typed in the event's fields stays, and so does the focus.
+  // Not when the event being changed is gone: its words do not belong to a new one.
+  month.redraw = () => {
+    const fields = () => $$('#modal #cf-cal-add input');
+    const was = fields().map((el) => ({ name: el.name, value: el.value, typed: el.value !== el.defaultValue, at: el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null }));
+    const editing = month.editing;
+    month.draw();
+    if (month.editing !== editing) return;
+    for (const { name, value, typed, at } of was) {
+      const el = fields().find((x) => x.name === name);
+      if (!el) continue;
+      if (typed) el.value = value; // a field left alone shows what the event says now
+      if (at) { el.focus(); if (at[0] !== null) el.setSelectionRange(...at); } // a day and a time have no selection
+    }
   };
   month.wire = (box) => {
     $('[data-dismiss]', box).onclick = () => $('#modal').close();

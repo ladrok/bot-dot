@@ -42,7 +42,7 @@ const write = (file, bytes) => { fs.mkdirSync(path.dirname(file), { recursive: t
       await page.locator('#view-storage .st-group').first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#view-storage .st-check.spin'), null, { timeout: 20_000 });
       const groups = await page.locator('#view-storage .st-group b').allTextContents();
-      assert.ok(groups.includes('Bots’ files') && groups.includes('Uploads') && groups.includes('Caches'), groups.join(', '));
+      assert.ok(groups.includes('Bots’ files') && groups.includes('Uploads') && groups.includes('Temporary files'), groups.join(', '));
       const largest = await page.locator('#view-storage .st-row .st-name').allTextContents();
       assert.ok(largest[0].startsWith('dataset.parquet'), largest.join(' | '));
       assert.equal(await page.locator('#view-storage .st-bar i').count(), groups.length);

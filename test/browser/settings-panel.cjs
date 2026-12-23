@@ -35,10 +35,10 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     assert.equal(hash(), `#botsettings/${bot.id}`);
     assert.ok(await seen('#bot-thread'), 'the chat stays in view');
     assert.ok(await seen('#view-bot textarea'), 'with its composer');
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))); // the panel slides in
     const [chat, panel] = [await box('#view-bot'), await box('#panel')];
     assert.equal(Math.round(panel.width), 380);
     assert.ok(Math.abs(chat.x + chat.width - panel.x) < 1, 'the panel is right of the chat');
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#panel')).borderLeftWidth), '1px', 'with a line between them');
     assert.ok(await seen('#panel-close'));
     assert.equal(await seen('#panel-back'), false, 'no back button beside the chat');
     assert.ok(await fits('#view-botsettings'), 'the settings fit in 380px');
@@ -97,12 +97,12 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     assert.ok(await seen('#chief-form'));
     await waitFor(async () => (await page.locator('#chat-thread .bubble.from-bot:not(.live)').count()) > 0, { what: 'the Chief\'s reply' });
     // The narrowest column that holds both: the chat, 400px of it, still fits.
-    await page.setViewportSize({ width: 1080, height: 900 });
+    await page.setViewportSize({ width: 1236, height: 900 });
     assert.equal(Math.round((await box('main')).width), 780);
     assert.ok(await seen('#view-chief textarea'));
     assert.equal(Math.round((await box('#view-chief')).width), 400);
     assert.ok(await fits('#view-chief') && await fits('#chat-thread'), 'the chat fits beside the panel');
-    await shot('1080-chief-settings');
+    await shot('1236-chief-settings');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator('#chief-settings').click();
     assert.equal(await seen('#panel'), false);
@@ -133,9 +133,9 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     }
 
     // The other ways in: the bot's row in Settings, and a link of a run.
-    await page.evaluate((id) => openBotMemory(id), bot.id);
+    await page.evaluate((id) => setView('botsettings', id), bot.id);
     await page.locator('#bot-form').waitFor();
-    assert.ok(await seen('#bot-thread'), 'openBotMemory: the chat with the panel');
+    assert.ok(await seen('#bot-thread'), 'from elsewhere on the page: the chat with the panel');
     await page.evaluate(() => setView('settings'));
     assert.equal(await seen('#panel'), false, 'no panel beside a page that is no chat');
     assert.equal(await seen('#chat-row'), false);

@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer } = require('../helpers');
-const { goSpace } = require('../space-helpers');
+const { goSpace, withoutFeature } = require('../space-helpers');
 
 const IDEA = {
   name: 'Mealwise',
@@ -34,6 +34,7 @@ const SITE = { name: 'Fernhill', about: 'Project-management app for small agenci
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 960 }, colorScheme: 'dark' })).newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await withoutFeature(page, 'project-conversation'); // with it a new project starts as a talk with the Chief
     await page.goto(`${srv.base}/`);
     await goSpace(page, 'new');
     await page.locator('#co-what').fill('A meal-planning app for busy parents');
@@ -135,13 +136,13 @@ const SITE = { name: 'Fernhill', about: 'Project-management app for small agenci
     await page.locator('[data-build]').click();
     await page.locator('.co-steps li.on', { hasText: 'Team' }).waitFor();
 
-    // An ops ask (#805): the questions the Chief picked, no stories, the delivery date, a review without the SWOT.
+    // An ops ask (#805): the questions the Chief picked, no stories, no delivery date (#925), a review without the SWOT.
     await srv.api('/company', { method: 'DELETE' });
     fs.writeFileSync(path.join(srv.out, 'company.txt'), JSON.stringify({ name: 'Homelab', shape: 'ops', questions: ['runs', 'care', 'first'], stories: false, swot: false, chips: { runs: ['Proxmox with 6 VMs'], care: ['Disk full on the NAS'], first: ['Check the backups'] }, goal: ['No surprise outages'], never: ['Reboot a host'] }));
     await srv.api('/company', { method: 'POST', body: { start: 'Manage my homelab' } });
     await page.reload();
     await page.locator('.co-q h1', { hasText: 'What do you run?' }).waitFor({ timeout: 20000 });
-    assert.equal(await page.locator('.co-ticks i').count(), 5, 'three questions, the delivery date and the review');
+    assert.equal(await page.locator('.co-ticks i').count(), 4, 'three questions and the review');
     await page.locator('[data-chip="Proxmox with 6 VMs"]').click();
     await page.locator('[data-done]').click();
     await page.locator('.co-q h1', { hasText: 'What breaks or needs care?' }).waitFor();
@@ -150,16 +151,11 @@ const SITE = { name: 'Fernhill', about: 'Project-management app for small agenci
     await page.locator('.co-q h1', { hasText: 'What first?' }).waitFor();
     await page.locator('[data-chip="Check the backups"]').click();
     await page.locator('[data-done]').click();
-    await page.locator('.co-q h1', { hasText: 'When should it be delivered?' }).waitFor();
-    await page.locator('[data-delivery-none]').click();
-    await page.locator('[data-done]').click();
-    await page.locator('.co-review').waitFor();
+    await page.locator('.co-review').waitFor(); // it is ongoing: no delivery date (#925)
     assert.equal(await page.locator('.co-swot').count(), 0, 'no SWOT for an ops ask');
     await page.locator('[data-edit="runs"]', { hasText: 'Proxmox with 6 VMs' }).waitFor();
     assert.deepEqual(await page.locator('.co-li .co-li-k').allInnerTexts().then((l) => l.slice(0, 3)), ['Runs', 'Needs care', 'First step']);
     await shot(page, 'wide-ops-review');
-    await page.locator('[data-co-back]').click();
-    await page.locator('.co-q h1', { hasText: 'When should it be delivered?' }).waitFor();
     await page.locator('[data-co-back]').click();
     await page.locator('.co-q h1', { hasText: 'What first?' }).waitFor();
     await page.reload();

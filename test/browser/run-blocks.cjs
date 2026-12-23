@@ -81,6 +81,7 @@ const LONG = [
       await done.locator('.step-rows').waitFor();
       await done.locator('.step-rows').scrollIntoViewIfNeeded();
       await shot('timeline');
+      await context.unrouteAll({ behavior: 'ignoreErrors' }); // a read may be under way as the page closes
       await context.close();
     }
     assert.deepEqual(errors, []);

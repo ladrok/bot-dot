@@ -66,7 +66,8 @@ const connectedAppsLib = require('./lib/connected-apps');
 const asksLib = require('./lib/asks');
 const carriedEffects = require('./lib/carried-effects');
 const { isCustomApp } = require('./lib/custom-app');
-const { tr } = require('./lib/i18n');
+const { tr, said } = require('./lib/i18n');
+const { notice } = require('./lib/notice');
 const screenPage = require('./lib/screen-page');
 const { waitingWords } = require('./lib/bot-changes');
 const learningWords = require('./lib/learning'); // what a chip, a memory card and a memory tool's answer say
@@ -254,7 +255,7 @@ irreversibleSteps.start();
 const backups = require('./lib/backup').create({ dataDir: B.DATA_DIR, memory: B.memory, revision: process.env.BOT_DOT_REVISION, account: ACCOUNT || null, audit, computer: B.computers });
 // A backup that stops working is said by the Chief, once and not at night (#1017).
 const updateOffer = require('./lib/update-offer').create({ dataDir: B.DATA_DIR, asks, post: (m) => chief.post(m), edit: (chatId, key, patch) => chief.editNote(chatId, key, patch), running: async () => (await updates.status().catch(() => null))?.version?.revision || GIT_REV, quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language }); // a new version that waits, said in the Chief's chat (#1690, ADR 271)
-const backupAlert = require('./lib/backup-alert').create({ dataDir: B.DATA_DIR, post: (text) => chief.post(text), quietHours: () => B.settings.get().quietHours });
+const backupAlert = require('./lib/backup-alert').create({ dataDir: B.DATA_DIR, post: (text) => chief.post(text), quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language });
 // Tools installed on the botdot server for one bot, on the owner's OK (ADR 007).
 // A bot's ask for a connected app: its card, and a line in the Chief's chat (ADR 168).
 const connectedApps = connectedAppsLib.create({ connectAsks, language: () => B.settings.get().language, post: (what, runIds) => chief.post(what, null, runIds) });
@@ -944,7 +945,7 @@ function replayAsChief(a) {
 function tellChiefOfHeld(a, { answer, error }) {
   if (!chief.hasChat(a.chatId)) return;
   const turn = chiefTurn({ chatId: a.chatId, at: a.at });
-  const line = error ? `Approved, but it failed: ${a.title}. ${error}` : `Approved and done: ${a.title}.`;
+  const line = notice(B.settings.get().language, (lang) => (error ? tr(lang, 'Approved, but it failed: {title}. {error}', { title: a.title, error: said(lang, error) }) : tr(lang, 'Approved and done: {title}.', { title: a.title })));
   if (!turn) { chief.post(line, a.chatId); return; }
   chief.tell({
     chatId: turn.chat?.id || a.chatId,

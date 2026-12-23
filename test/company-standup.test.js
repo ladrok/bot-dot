@@ -29,7 +29,7 @@ function project(extra = {}) {
   return { dir, file };
 }
 
-function harness({ now = THU_0905, quiet = () => false, answers = {}, extra } = {}) {
+function harness({ now = THU_0905, quiet = () => false, answers = {}, extra, language = 'en' } = {}) {
   const p = project(extra);
   let clock = now;
   const store = companyLib.create({ file: p.file, now: () => clock });
@@ -46,6 +46,7 @@ function harness({ now = THU_0905, quiet = () => false, answers = {}, extra } = 
     now: () => clock,
     quiet,
     timeZone: () => TZ,
+    language: () => language,
   });
   return { ...p, store, s, asked, told, posted, set: (d) => { clock = d; }, done: () => fs.rmSync(p.dir, { recursive: true, force: true }) };
 }
@@ -132,6 +133,11 @@ test('a lead that fails is asked once more, then left out and named; with no lea
   assert.equal(c2.standups.at(-1).merged, true);
   assert.equal(none.told.length, 0, 'no Chief turn');
   assert.deepEqual(none.posted, ['No standup today for Mealwise: no team lead answered. botdot tries again on the next workday.']);
+  const polish = harness({ answers: {}, language: 'pl' });
+  await polish.s.tick(THU_0905);
+  assert.deepEqual(polish.posted.map((m) => m.text), ['Dziś nie ma standupu projektu Mealwise: nie odpowiedział żaden lider zespołu. botdot spróbuje znowu w następny dzień roboczy.'], "in the account's language (#2578)");
+  assert.equal(polish.posted[0].told, none.posted[0], 'the Chief is told the English');
+  polish.done();
   none.done();
 });
 

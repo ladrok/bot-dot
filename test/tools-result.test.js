@@ -14,6 +14,7 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const coder = { id: 'coder', name: 'Coder', emoji: '🧪', allowedTools: ['Read', 'Bash'] };
 
 let dir, cache, tools, told, wake;
+let language = 'en'; // the account's
 const steer = (how) => fs.writeFileSync(path.join(cache, 'fake.json'), JSON.stringify(how));
 // The owner taps Install on a card for gh that Coder asked the Chief for in its run; resolves with what the Chief is told.
 function installGh() {
@@ -45,6 +46,7 @@ before(() => {
     starts: async () => true,
     tellChief: (turn) => { told.push(turn); wake(turn); return turn.chatId; },
     notify: () => {},
+    language: () => language,
   });
 });
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -69,4 +71,17 @@ test('after a successful install the Chief is told which run stopped without the
   assert.match(turn.prompt, /Coder asked for it in its run run-7: that work stopped without it\./);
   assert.equal(turn.otherwise, 'gh 2.101.0 is installed for Coder.', 'the tool, the bot, and installed');
   assert.equal(told.length, 2, 'one turn per result');
+});
+
+test("botdot's own line about an install is in the account's language, with its reason; the Chief is told in English (#2578)", async () => {
+  language = 'pl';
+  try {
+    steer({ fail: 'network' });
+    const failed = await installGh();
+    steer({});
+    assert.equal(failed.otherwise.text, '⚠️ Nie zainstalowano gh 2.101.0 dla Coder: Nie można było połączyć się z rejestrem.');
+    assert.equal(failed.otherwise.told, '⚠️ gh 2.101.0 was not installed for Coder: The registry could not be reached.');
+    assert.match(failed.prompt, /Reason: The registry could not be reached\./);
+    assert.equal((await installGh()).otherwise.text, 'Narzędzie gh 2.101.0 jest zainstalowane dla Coder.');
+  } finally { language = 'en'; }
 });

@@ -11,6 +11,7 @@ const path = require('path');
 process.env.BW_BIN = path.join(__dirname, 'fixtures', 'fake-bw.js');
 const bitwardenLib = require('../lib/bitwarden');
 const { startServer, makeBot, heldRun, waitFor } = require('./helpers');
+const { VAULT_ON_SIGNAL, vaultWaitPasses } = require('./run-limit-helpers');
 const { rpcClient } = require('./memory-helpers');
 
 const FAKE_BW = path.join(__dirname, 'fixtures', 'fake-bw.js');
@@ -27,7 +28,7 @@ const removeCards = async (botId = bot.id) => (await srv.api('/asks?vault-remove
 const add = async (body) => assert.equal((await srv.api('/vault', { method: 'POST', body })).status, 201);
 
 before(async () => {
-  srv = await startServer({ env: { BW_BIN: FAKE_BW, BOT_DOT_VAULT_WAIT_MS: '1500' } });
+  srv = await startServer({ env: { ...VAULT_ON_SIGNAL, BW_BIN: FAKE_BW } });
   bot = await makeBot(srv, { name: 'VPS Admin', emoji: '🛠' });
   other = await makeBot(srv, { name: 'Mail Sorter', emoji: '📬' });
 });
@@ -189,10 +190,12 @@ test("a yes while Bitwarden is slow answers in time, and a second press removes 
   const slowFile = path.join(cli(), 'slow');
   fs.writeFileSync(slowFile, 'delete item');
   t.after(() => fs.rmSync(slowFile, { force: true }));
-  const before = bwCalls().filter((c) => c[0] === 'delete').length;
-  const started = Date.now();
-  const late = await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } });
-  assert.ok(Date.now() - started < 3500, 'answered before Bitwarden did');
+  const deletes = () => bwCalls().filter((c) => c[0] === 'delete').length;
+  const before = deletes();
+  const pressed = srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } });
+  await waitFor(() => deletes() > before, { what: 'Bitwarden to be asked' });
+  vaultWaitPasses(srv); // the time a request waits for it, while it does not answer
+  const late = await pressed;
   assert.equal(late.status, 503, JSON.stringify(late.data));
   assert.match(late.data.error, /Bitwarden didn't answer in time/);
   const again = await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } });
@@ -200,9 +203,10 @@ test("a yes while Bitwarden is slow answers in time, and a second press removes 
   assert.match(again.data.error, /being moved to the Trash already/);
   const no = await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: false } });
   assert.equal(no.status, 409, 'a no comes too late once it is being moved');
+  fs.rmSync(slowFile); // now it answers
   await waitFor(async () => !(await entry('Slow one')), { what: 'the entry to go' });
   await waitFor(async () => (await removeCards(other.id)).length === 0, { what: 'the card to go' });
-  assert.equal(bwCalls().filter((c) => c[0] === 'delete').length - before, 1, 'one bw delete');
+  assert.equal(deletes() - before, 1, 'one bw delete');
 });
 
 test('what a bot is told: remove_login asks the owner, and no secret is read for it', async (t) => {

@@ -174,20 +174,18 @@ test('a run starts no later than the lookup\'s timeout when meaning search never
   const b = await bot({}, own);
   await note(b.id, 'The kiln firing schedule is cone 6 on Fridays.', { pinned: false }, own);
   own.reply('Done.');
-  const t0 = Date.now();
   const run = (await own.api(`/bots/${b.id}/run`, { method: 'POST', body: { prompt: 'When is the kiln firing?' } })).data;
   const rec = await own.nextRun(isRunOf(b), 'its run');
-  const took = Date.now() - t0;
-  await own.finished(run.id);
+  // When botdot started the stand-in, by the run's own clock (#204): how long it takes to come up is not the lookup's (#2604).
+  const took = (await own.finished(run.id)).phases.spawned;
   assert.ok(took >= LOOKUP.embedMs - 200 && took < LOOKUP.embedMs + 2500, `the stand-in was started after ${took} ms`);
   assert.match(rec.system, /<possibly-relevant>\n- \[\w+\] \(note, yours, the owner said, \d{4}-\d\d-\d\d\) The kiln firing schedule is cone 6 on Fridays\.\n<\/possibly-relevant>/);
   // With meaning search off the lookup waits for nothing.
   await own.api('/memory/semantic', { method: 'PUT', body: { enabled: false } });
-  const t1 = Date.now();
   const again = (await own.api(`/bots/${b.id}/run`, { method: 'POST', body: { prompt: 'And the kiln firing next week?' } })).data;
   await own.nextRun((x) => isRunOf(b)(x) && x.stdin.includes('next week'), 'its second run');
-  assert.ok(Date.now() - t1 < LOOKUP.embedMs - 300, `${Date.now() - t1} ms`);
-  await own.finished(again.id);
+  const { spawned } = (await own.finished(again.id)).phases;
+  assert.ok(spawned < LOOKUP.embedMs - 300, `${spawned} ms`);
 });
 
 test('where the image\'s two variables are set and the owner never chose, meaning search is on; the owner\'s choice is kept across a start', async (t) => {

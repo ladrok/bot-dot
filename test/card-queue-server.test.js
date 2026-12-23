@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { startServer, restartServer, writeData, readData, waitFor } = require('./helpers');
+const { LOOK_ON_SIGNAL, lookLimitPasses } = require('./run-limit-helpers');
 
 let srv;
 after(async () => { if (srv) { srv.unhold(); await srv.stop(); fs.rmSync(srv.dir, { recursive: true, force: true }); } });
@@ -16,7 +17,7 @@ const ready = (id) => waitFor(async () => { const c = await card(id); return c.s
 const isBuild = (x) => x.args.includes('🧭 Chief of Staff · card');
 
 test('a card run that ignores SIGTERM is killed, its card fails and the next card is built', async () => {
-  srv = await startServer({ env: { BOT_DOT_CARDS_EVERY_MS: '60000', BOT_DOT_LOOK_TIMEOUT_MS: '1500', BOT_DOT_KILL_AFTER_MS: '300' } });
+  srv = await startServer({ env: { ...LOOK_ON_SIGNAL, BOT_DOT_CARDS_EVERY_MS: '60000', BOT_DOT_KILL_AFTER_MS: '300' } });
   await srv.api('/company', { method: 'POST', body: { start: 'fernhill.app' } });
   const co = (await srv.api('/company')).data.company;
   writeData(path.join(srv.data, 'company.json'), { ...co, phase: 'running', startedAt: new Date().toISOString() });
@@ -26,7 +27,9 @@ test('a card run that ignores SIGTERM is killed, its card fails and the next car
   const hung = (await srv.api('/company/cards', { method: 'POST', body: { ask: 'A card that hangs' } })).data.cards.at(-1).id;
   await srv.nextRun(isBuild, 'the hung build');
   const next = (await srv.api('/company/cards', { method: 'POST', body: { ask: 'The next card' } })).data.cards.at(-1).id;
-  const failed = await waitFor(async () => { const c = await card(hung); return c.state === 'failed' ? c : null; }, { what: 'the hung card to fail', timeout: 8000 });
+  assert.equal((await card(hung)).state, 'building');
+  lookLimitPasses(srv); // now, not after a second or so: that ended the builds below too, before a slow stand-in had started (#2604)
+  const failed = await waitFor(async () => { const c = await card(hung); return c.state === 'failed' ? c : null; }, { what: 'the hung card to fail' });
   assert.ok(failed.error);
   srv.reply('```card\n{"title":"The next card","show":"number","value":"3","how":"Read it."}\n```');
   srv.unhold();

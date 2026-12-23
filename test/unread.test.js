@@ -214,6 +214,13 @@ test('a report for a chat that does not exist is refused and changes nothing', a
   f.close();
 });
 
+// An app that keeps a chat on screen says so again and again, as in the product: one report counts for REPORT_MS, which a reply on a
+// busy machine may outlast (#2604). Resolves with what ends that.
+async function shows(chat, app) {
+  let last = await read(chat, app);
+  const repeat = setInterval(() => { last = read(chat, app).catch(() => {}); }, 300);
+  return async () => { clearInterval(repeat); await last; };
+}
 // A bot's reply to `prompt`, with `during()` called while it works. Returns the run and its run_finished event.
 async function replyOf(bot, prompt, f, during = async () => {}) {
   const h = await heldRun(srv, bot, prompt);
@@ -230,9 +237,9 @@ test('a reply that finishes while an app reports its chat on screen is not new',
   const chat = `bot:${bot.id}`;
   const f = await feed(srv);
   await f.wait('hello');
-  let repeat;
-  const watched = await replyOf(bot, 'While you watch', f, async () => { await read(chat); repeat = setInterval(() => read(chat).catch(() => {}), 300); });
-  clearInterval(repeat);
+  let leaves;
+  const watched = await replyOf(bot, 'While you watch', f, async () => { leaves = await shows(chat); });
+  await leaves();
   assert.equal(watched.event.new, undefined);
   assert.equal((await unreadNow()).Quiet, 0);
   assert.ok(positions().chats[chat] >= watched.run.endedAt, 'read up to that reply');
@@ -279,9 +286,10 @@ test('a report stops counting when the app says it left, or stops repeating it; 
   assert.equal((await f.wait('unread', (d) => d.chat === chat && d.unread === 1)).data.firstUnread, first.run.id);
   // Two apps show the chat and one leaves: it is still on screen.
   await read(chat, 'web-1');
-  await read(chat, 'mac-1');
+  const macLeaves = await shows(chat, 'mac-1');
   await read(null, 'web-1');
   assert.equal((await replyOf(bot, 'One app left', f)).event.new, undefined);
+  await macLeaves();
   // An app that opens another chat no longer shows this one.
   await read(`bot:${bots[0].id}`, 'mac-1');
   const second = await replyOf(bot, 'Looking elsewhere', f);
@@ -355,6 +363,7 @@ test("the Chief's chats count their replies the same way", async () => {
   assert.deepEqual([list.chats.find((x) => x.id === chat.id).unread, list.chats.find((x) => x.id === chat.id).firstUnread], [1, 1]);
   // The owner opens it: read. A reply while it stays on screen is not new.
   assert.equal((await read(key)).status, 200);
+  const leaves = await shows(key);
   assert.equal((await f.wait('unread', (d) => d.chat === key && d.unread === 0)).data.firstUnread, null);
   await srv.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'And now?' } });
   c = await replied();
@@ -362,6 +371,7 @@ test("the Chief's chats count their replies the same way", async () => {
   assert.equal(f.events.filter((e) => e.type === 'chief_reply' && e.data.chatId === chat.id).at(-1).data.new, undefined);
   list = (await srv.api('/chief')).data;
   assert.equal(list.unread, 1, 'only the seeded chat');
+  await leaves();
   await read(null);
   // A reminder that goes off while the Chief is answering reaches the chat with the reply: two new messages,
   // the reply first, and one `unread` for both.

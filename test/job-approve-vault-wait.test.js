@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startServer, makeBot, waitFor } = require('./helpers');
+const { VAULT_ON_SIGNAL, vaultWaitPasses } = require('./run-limit-helpers');
 
 // The secret of the Bitwarden item `name`, as the stand-in CLI keeps it. Read while that CLI writes the file, it may
 // be cut short: then undefined, and waitFor reads it again.
@@ -19,7 +20,7 @@ const FAKE_BW = path.join(__dirname, 'fixtures', 'fake-bw.js');
 const CLIENT_ID = 'user.00000000-0000-0000-0000-000000000000';
 
 test("a yes to a call while Bitwarden doesn't answer, or is locked, says nothing was approved; a later yes approves it", async (t) => {
-  const srv = await startServer({ env: { BW_BIN: FAKE_BW, BOT_DOT_VAULT_WAIT_MS: '1500' } });
+  const srv = await startServer({ env: { ...VAULT_ON_SIGNAL, BW_BIN: FAKE_BW } });
   t.after(() => srv.stop());
   assert.equal((await srv.api('/vault/bitwarden/setup', { method: 'POST', body: { server: 'us', clientId: CLIENT_ID, clientSecret: 'fixture-client-secret' } })).status, 200);
   assert.equal((await srv.api('/vault/bitwarden/unlock', { method: 'POST', body: { password: 'fixture-master' } })).status, 200);
@@ -32,9 +33,12 @@ test("a yes to a call while Bitwarden doesn't answer, or is locked, says nothing
 
   const slowFile = path.join(srv.data, 'bitwarden-cli', 'slow');
   fs.writeFileSync(slowFile, 'create item');
-  const started = Date.now();
-  const slow = await approve();
-  assert.ok(Date.now() - started < 3500, 'answered before Bitwarden did');
+  // Bitwarden was asked and doesn't answer while `slow` is there; the time a request waits for it is over when the test says so.
+  const asked = (what) => waitFor(() => fs.readFileSync(path.join(srv.data, 'bitwarden-cli', 'calls.jsonl'), 'utf8').includes(what), { what: `Bitwarden to be asked for ${what}` });
+  const pressed = approve();
+  await asked('["create","item"');
+  vaultWaitPasses(srv);
+  const slow = await pressed; // answered before Bitwarden did
   assert.equal(slow.status, 503, JSON.stringify(slow.data));
   assert.match(slow.data.error, /Bitwarden didn't answer in time\. Nothing was approved/);
   assert.equal((await waiting()).call, false);
@@ -58,7 +62,11 @@ test("a yes to a call while Bitwarden doesn't answer, or is locked, says nothing
   assert.ok(key);
   fs.writeFileSync(slowFile, 'edit item');
   const rotate = () => srv.asChief(`${at}/call/setup`, { method: 'POST' });
-  const [late, again] = await Promise.all([rotate(), new Promise((r) => setTimeout(r, 300)).then(rotate)]);
+  const first = rotate();
+  await asked('["edit","item"');
+  const again = await rotate();
+  vaultWaitPasses(srv);
+  const late = await first;
   assert.equal(late.status, 503, JSON.stringify(late.data));
   assert.match(late.data.error, /Bitwarden didn't answer in time\. The new one is made once it answers/);
   assert.equal(again.status, 409, JSON.stringify(again.data));

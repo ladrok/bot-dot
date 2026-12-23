@@ -54,6 +54,21 @@ const running = new Map(); // child -> { broker, letGo }
 const standIns = new Map(); // stand-in server of this process -> its letGo (trackStandIn)
 const inTestFile = /\.test\.js$/.test(require.main?.filename || '');
 if (inTestFile) require('node:test').after(() => { for (const letGo of [...[...running.values()].map((r) => r.letGo), ...standIns.values()]) letGo(); });
+// What a failed test left for the stand-in Claude (a `hold`, a `fail.txt`, a `result.txt`) goes before the next test: most tests
+// take theirs away in their last line, which a failure never reaches, and every test after it then failed too (#2604).
+// A test that passed keeps what it left, as some hand it to the next on purpose. The stand-in's own records (run-<n>.json) have
+// a time in their name and stay.
+const outs = new Set(process.env.FAKE_OUT ? [process.env.FAKE_OUT] : []); // $FAKE_OUT of each server here, and of a file that runs botdot's code itself
+const filesOf = (out) => { try { return fs.readdirSync(out); } catch { return []; } };
+if (inTestFile) {
+  const { beforeEach, afterEach } = require('node:test');
+  let there = new Map(); // out -> the files in it as the test began
+  beforeEach(() => { there = new Map([...outs].map((out) => [out, new Set(filesOf(out))])); });
+  afterEach((t) => {
+    if (t.passed) return;
+    for (const out of outs) for (const name of filesOf(out)) if (!there.get(out)?.has(name) && !/\d{10}/.test(name)) fs.rmSync(path.join(out, name), { recursive: true, force: true });
+  });
+}
 process.on('exit', () => {
   for (const [child, { broker }] of running) child.kill(broker ? 'SIGTERM' : 'SIGKILL'); // the broker ends its own server on SIGTERM
   if (inTestFile && running.size) {
@@ -102,6 +117,7 @@ async function startServer({ dir, env = {}, broker = false, wait = true, account
   if (path.basename(dir).startsWith(SCRATCH_PREFIX)) scratchDirs.add(dir);
   const data = path.join(dir, 'data');
   const out = path.join(dir, 'fake');
+  outs.add(out);
   const home = path.join(dir, 'home');
   for (const d of [data, out, home]) fs.mkdirSync(d, { recursive: true });
   if (broker) { fs.chmodSync(dir, 0o711); fs.chmodSync(out, 0o777); }

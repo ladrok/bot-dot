@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, ownSeen } = require('./front-door-helpers');
 const { startServer, makeBot, freePort } = require('./helpers');
 
 let door, ann, owner, sitesPort, bot;
@@ -159,7 +159,7 @@ test("the front door passes no cookie or header of the browser's on, and its rul
     assert.equal(r.status, 200, `${r.status} ${r.text} ${JSON.stringify(fake.seen)}`);
     assert.match(r.headers['content-security-policy'], /^sandbox allow-scripts; /, "the sandbox's rules, though botdot's answer had none");
     assert.doesNotMatch(r.headers['content-security-policy'], /https:/, 'an answer that does not say it is a page stays closed');
-    const seen = fake.seen.at(-1);
+    const seen = ownSeen(fake).at(-1); // not what the front door asks the account by itself
     assert.equal(seen.url, `/sandbox/${token}/assets/app.js`, 'no query');
     assert.deepEqual(Object.keys(seen.headers).filter((k) => k !== 'connection').sort(), ['host', 'x-botdot-account', 'x-botdot-sandbox']);
     assert.equal(seen.headers['x-botdot-account'], 'bob', 'the account the address names, never the one a browser says');

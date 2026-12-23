@@ -121,7 +121,11 @@ test('on the feed of a real server: the stop notifies; go on and the next stop n
 
   // An app shows the group: the owner is looking at it.
   const b = await pingPong('Rings B');
-  assert.equal((await srv.api('/read', { method: 'POST', body: { chat: `group:${b.group.id}`, app: 'rings-test' } })).status, 200);
+  // It says so again and again while it does, as an app does: one report counts for 15 s, and twelve replies may take longer (#2604).
+  const shows = () => srv.api('/read', { method: 'POST', body: { chat: `group:${b.group.id}`, app: 'rings-test' } });
+  assert.equal((await shows()).status, 200);
+  const showing = setInterval(() => shows().catch(() => {}), 1000);
+  t.after(() => clearInterval(showing));
   await send(b.group, { text: 'Keep correcting.' });
   await stopped(b.group);
   const shown = (await f.wait('group_limit', (d) => d.groupId === b.group.id && d.limit)).data;

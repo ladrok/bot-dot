@@ -278,7 +278,8 @@ test('server: with Claude failing the bots stay plain and all else works; retrie
     const bot = await makeBot(srv, { name: 'Backup Bot', description: 'Backs up the photos' });
     await sleep(2600); // soon 150, then waits of 400, 800 and 1500: four tries fit, a tight loop would make hundreds
     const tries = srv.runs().length;
-    assert.ok(tries >= 2 && tries <= 4, `tries so far: ${tries}`);
+    assert.ok(tries <= 4, `tries so far: ${tries}`);
+    await waitFor(() => srv.runs().length >= 2, { what: 'a second try' }); // on a busy machine the first may take most of that time
     assert.equal((await srv.api(`/bots/${bot.id}`)).data.outfit, null);
     assert.equal((await srv.api('/runs')).data.length, 0, 'a failed try is no failed run');
     // The rest of botdot is as usual: the bot can be changed, and dressed by hand.

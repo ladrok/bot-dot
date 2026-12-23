@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const router = require('../lib/group-router');
 const { startServer, restartServer, makeBot, waitFor, readData, writeData, heldRun, self } = require('./helpers');
+const { ROUTER_ON_SIGNAL, routerTimePasses } = require('./run-limit-helpers');
 const { shortName } = require('../public/mentions.js');
 
 const MEMBERS = [{ id: 'a', name: 'Infra Admin' }, { id: 'b', name: 'QA Tester' }, { id: 'c', name: 'Manager' }];
@@ -42,7 +43,7 @@ test('Jev: "for everyone" is its own answer, and none sure or a missing answer i
 });
 
 let srv;
-before(async () => { srv = await startServer({ env: { BOT_DOT_GROUP_ROUTER: 'on', BOT_DOT_GROUP_ROUTER_MS: '1500' } }); });
+before(async () => { srv = await startServer({ env: { ...ROUTER_ON_SIGNAL, BOT_DOT_GROUP_ROUTER: 'on' } }); });
 after(() => srv.stop());
 
 const send = (group, body) => srv.api(`/group-chats/${group.id}/messages`, { method: 'POST', body });
@@ -111,12 +112,15 @@ test('a message the router reads as for everyone still gives every member a turn
 });
 
 test('a failed and a late router fall to the member that spoke last, as an unsure one does', async () => {
-  for (const [files, fell] of [[{ 'route-fails': '' }, 'failed'], [{ 'route-ms.txt': '4000' }, 'late']]) {
+  for (const [files, fell] of [[{ 'route-fails': '' }, 'failed'], [{ 'route-ms.txt': '600000' }, 'late']]) {
     const { bots, group } = await team();
     await spoke(group, bots[2]);
     const before = counts(bots);
     setRoute(files);
+    const asks = () => fs.readdirSync(srv.out).filter((f) => /^route-\d/.test(f)).length;
+    const asked = asks();
     const two = (await send(group, { text: 'And the second part?' })).data;
+    if (fell === 'late') { await waitFor(() => asks() > asked, { what: 'the router to be asked' }); routerTimePasses(srv); }
     await settled(group, two.id);
     assert.deepEqual(counts(bots).map((c, i) => c - before[i]), [0, 0, 1], fell);
     const m = kept(group).find((x) => x.id === two.id);

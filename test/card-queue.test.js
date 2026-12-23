@@ -12,11 +12,15 @@ for (const d of [data, path.join(dir, 'home'), path.join(data, 'chief')]) fs.mkd
 Object.assign(process.env, {
   BOT_DOT_DATA: data, BOT_DOT_VAULT_KEY_FILE: path.join(dir, 'vault.key'), BOT_DOT_SEPARATE_USERS: '0', BOT_DOT_MCP: 'stdio',
   CLAUDE_BIN: path.join(__dirname, 'fixtures', 'fake-claude.js'), HOME: path.join(dir, 'home'),
-  BOT_DOT_LOOK_TIMEOUT_MS: '300', BOT_DOT_KILL_AFTER_MS: '50', // a build's deadline: 300 + 3 * 50 ms
+  BOT_DOT_LOOK_TIMEOUT_MS: '300000', BOT_DOT_KILL_AFTER_MS: '5000',
 });
 
 const { test, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+// A build's deadline: a look's 5 minutes and three times the 5 s of a kill. It passes when a test says so: one of half a second
+// gave up on a build of a test that was itself slow (#2604).
+const DEADLINE = 315_000;
+const timers = require('./fixtures/timers-by-hand').takeOver([DEADLINE]);
 const chief = require('../lib/chief');
 const dresser = require('../lib/dresser');
 const co = require('../lib/routes/company');
@@ -80,9 +84,12 @@ test('a build that never ends is given up on at its deadline: the card fails, th
   co.board.queue(pid, next);
   await waitFor(() => calls.length === 1, 'the first build');
   stopEnds = false; // the stand-in never answers: it ignores everything but the kill below
-  const started = Date.now();
+  timers.pass(DEADLINE - 1);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(card(hung).state, 'building', 'not before its deadline');
+  assert.equal(killed, 0);
+  timers.pass(1);
   await waitFor(() => card(hung).state === 'failed', 'the hung card to fail');
-  assert.ok(Date.now() - started < 3000);
   assert.equal(killed, 1, 'its run was killed');
   assert.match(card(hung).error, /too long/);
   await waitFor(() => calls.length === 2, 'the next card to be built');

@@ -33,7 +33,7 @@ async function connection(t, { models = MODELS, env = {} } = {}) {
     respond: async (call) => {
       if (call.text.includes('Reply with OK.')) {
         mode.checks++;
-        if (mode.checkDelay) await new Promise((resolve) => setTimeout(resolve, mode.checkDelay));
+        if (mode.checkUntil) await new Promise((resolve) => setTimeout(resolve, mode.checkUntil - Date.now()));
         if (mode.checkFails) return call.fail(400, mode.checkFails);
         call.send([{ text: 'OK' }]);
         return call.end();
@@ -272,12 +272,12 @@ test('a sign-in whose turn does not work is not offered, and the sign-in it had 
 });
 
 test('a code pasted late in the sign-in window still signs in when the window ends during the exchange or the check', { timeout: 120_000 }, async (t) => {
-  const c = await connection(t, { env: { BOT_DOT_TEST_AGY_ATTEMPT_MS: '4000' } });
+  const c = await connection(t, { env: { BOT_DOT_TEST_AGY_ATTEMPT_MS: '10000' } });
   if (!c) return;
   const { srv, mode } = c;
-  mode.checkDelay = 6000; // the window (4 s) ends while the readiness turn still runs
-  await c.login();
-  await new Promise((resolve) => setTimeout(resolve, 2000));
+  const { signIn } = (await c.login()).data;
+  // The readiness turn still runs when the window ends, however long agy took to print its link (#2604).
+  mode.checkUntil = Date.parse(signIn.expiresAt) + 500;
   const done = await c.paste(GOOD);
   assert.equal(done.status, 200, JSON.stringify(done.data));
   assert.equal(done.data.status, 'ready');

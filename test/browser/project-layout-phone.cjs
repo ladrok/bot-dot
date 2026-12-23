@@ -1,12 +1,13 @@
 // Optional browser check of an arranged board on a phone (ADR 147): node test/browser/project-layout-phone.cjs [shots dir]
-// A board arranged on a laptop (a list card top left, New card far below it) is one column on a phone: every tile as
-// wide as the board, in the canvas's reading order, its text at its normal size, no empty canvas between the tiles, the
-// card's first 5 items, no sideways scroll. A long press there moves nothing. A laptop still draws the canvas.
+// A board arranged on a laptop (a list card top left, the To-do far below it) is one column on a phone: every tile as
+// wide as the board, in the reading order of the canvas a laptop draws, its text at its normal size, no empty canvas
+// between the tiles, the card's first 5 items, no sideways scroll. A long press there moves nothing. A laptop still draws the canvas.
 // Scratch data only.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, makeBot, writeData, waitFor } = require('../helpers');
+const B = require('../../public/board-canvas.js');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -16,14 +17,14 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
     await srv.api('/setup', { method: 'PUT', body: { done: true } });
     const lead = await makeBot(srv, { name: 'Infra Admin', color: '#f0a030' });
     assert.equal((await srv.api('/company', { method: 'POST', body: { start: 'quotz.app' } })).status, 201);
-    const c = (await srv.api('/company')).data.company;
+    const c = { ...(await srv.api('/company')).data.company, board: undefined }; // every piece on the board (#780)
     writeData(path.join(srv.data, 'company.json'), { ...c, name: 'Quotz', phase: 'running', startedAt: new Date(Date.now() - 3_600_000).toISOString(), teams: [{ id: 't1', name: 'Dev Team', color: '#34c759', bots: [lead.id], lead: lead.id }] });
     const list = Array.from({ length: 12 }, (_, i) => ({ ref: `#${200 - i}`, text: `Bring production up to date with staging, step ${i + 1}`, tag: 'launch-blocker', level: 'err' }));
     writeData(path.join(srv.data, 'project-cards.json'), { [c.id]: [
       { id: 'k1', ask: 'Open issues', title: 'Open issues · Buildr', state: 'ready', at: new Date().toISOString(), triedAt: new Date().toISOString(), answers: [], apps: [], body: { show: 'list', value: '55', sub: '17 for you', list } },
     ] });
-    // As on the owner's laptop: the card at the top left, New card far below it.
-    const put = await srv.api('/company/layout', { method: 'PUT', body: { layout: { 'card:k1': [0, 0, 700, 220], 'new-card': [300, 1100, 300, 120] } } });
+    // As on the owner's laptop: the card at the top left, the To-do far below it.
+    const put = await srv.api('/company/layout', { method: 'PUT', body: { layout: { 'card:k1': [0, 0, 700, 220], todo: [300, 1100, 392, 560] } } });
     assert.equal(put.status, 200, JSON.stringify(put.data));
     const saved = JSON.stringify((await srv.api('/company')).data.company.layout);
 
@@ -38,7 +39,9 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
     const wrap = await phone.locator('.bc-wrap').boundingBox();
     const tiles = await phone.locator('.bc-tile').evaluateAll((l) => l.map((t) => ({ id: t.dataset.tile, ...JSON.parse(JSON.stringify(t.getBoundingClientRect())) })).sort((a, b) => a.y - b.y));
-    assert.deepEqual(tiles.map((t) => t.id).slice(0, 2), ['card:k1', 'new-card'], 'the canvas\'s order');
+    const column = tiles.map((t) => t.id);
+    assert.equal(column[0], 'card:k1', 'the tile at the top first');
+    assert.ok(column.indexOf('todo') > 0, `the To-do under it: ${column}`);
     for (const t of tiles) assert.ok(Math.abs(t.width - wrap.width) < 1, `${t.id} as wide as the board: ${t.width} of ${wrap.width}`);
     for (let i = 1; i < tiles.length; i++) assert.ok(tiles[i].y - (tiles[i - 1].y + tiles[i - 1].height) <= 24, `no empty canvas above ${tiles[i].id}`);
     const size = await phone.locator('[data-pc-card="k1"] .pc-text').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize) * (el.getBoundingClientRect().height / el.offsetHeight || 1));
@@ -63,10 +66,16 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
     // A laptop: the canvas, the card where it was put.
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' })).newPage();
+    await page.addInitScript(() => localStorage.setItem('botdot.projectChat', 'hidden')); // the board at the window's width: beside the chat (#825) it is narrow enough for the column
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
     await page.locator('.bc-tile[data-tile="card:k1"] [data-pc-card="k1"]').waitFor({ timeout: 20000 });
     assert.equal(await page.locator('.bc-wrap.bc-column').count(), 0, 'the canvas on a laptop');
+    // The phone's column is the order this canvas reads in: from the top, left to right in a row.
+    const read = () => page.locator('.bc-tile').evaluateAll((l) => Object.fromEntries(l.map((t) => [t.dataset.tile, [t.offsetLeft, t.offsetTop]])));
+    let canvas;
+    await waitFor(async () => { canvas = await read(); return Object.keys(canvas).length === column.length; }, { what: 'every tile on the canvas' }).catch(() => {});
+    assert.deepEqual(column, B.order(canvas), 'the column in the canvas\'s order');
     const w = await page.locator('.bc-wrap').boundingBox();
     const k = await page.locator('.bc-tile[data-tile="card:k1"]').boundingBox();
     assert.ok(Math.abs(k.width - 700 * (w.width / 1200)) < 2, 'drawn at its size on the canvas');

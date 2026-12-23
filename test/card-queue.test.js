@@ -33,7 +33,11 @@ let calls = [];
 let stopped = 0;
 let killed = 0;
 let stopEnds = true;
-chief.buildCard = ({ card, files }) => new Promise((resolve, reject) => {
+// A build of the test before that starts only now ends at once: else it holds the one slot until its deadline, which here
+// passes only when a test says so (#2604).
+chief.buildCard = ({ card, files, project: name }) => new Promise((resolve, reject) => {
+  const mine = co.store.list().find((c) => c.id === pid);
+  if (name !== (mine.name || mine.start)) return reject(new Error('over'));
   const call = { ask: card.ask, answers: card.answers, how: card.how, files, resolve, reject, settled: false };
   calls.push(call);
   for (const k of ['resolve', 'reject']) { const f = call[k]; call[k] = (v) => { call.settled = true; f(v); }; }
@@ -57,16 +61,15 @@ const shown = (title, value = '1') => `\`\`\`card\n{"title":"${title}","show":"n
 let project = 0;
 let pid;
 beforeEach(async () => {
-  // Nothing of the test before is left going.
-  for (const call of calls) if (!call.settled) call.reject(new Error('over'));
-  await waitFor(() => !chief.cardRunning(), 'the last test to end', 1000).catch(() => {});
-  await new Promise((r) => setTimeout(r, 30));
-  calls = []; stopped = 0; killed = 0; stopEnds = true;
-  questions = { title: 'Card', questions: [] };
   // The board is shared by every test: the project of the test before is put away, or its cards that failed (a first build
   // that failed is read again, and a failure that passes sooner, #1880) are built by this test's sweep.
   if (pid) co.store.of(pid).patch({ archived: true });
   pid = co.store.start({ start: `project${++project}.app` }).id;
+  // Nothing of the test before is left going: a build that has begun ends here, one that has not in the stand-in.
+  for (const call of calls) if (!call.settled) call.reject(new Error('over'));
+  await new Promise((r) => setTimeout(r, 30));
+  calls = []; stopped = 0; killed = 0; stopEnds = true;
+  questions = { title: 'Card', questions: [] };
 });
 const card = (cid) => co.board.cards.get(pid, cid);
 // A card as the owner's New card makes it, its questions asked: none, or the ones given.

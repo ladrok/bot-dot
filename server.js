@@ -81,6 +81,7 @@ const feed = require('./lib/events');
 const push = require('./lib/push').create(B.DATA_DIR, { allowHttp: process.env.BOT_DOT_PUSH_HTTP === '1', relay: process.env.BOT_DOT_PUSH_RELAY });
 push.follow(feed, { onScreen: (chat) => B.read.onScreen(chat), chiefName: () => chief.named().name, language: () => B.settings.get().language });
 const { signedIn } = require('./lib/setup');
+const { connectedModel } = require('./lib/routes/setup');
 const setup = require('./lib/setup').create(B.DATA_DIR, { claudeBin: B.CLAUDE_BIN, onClaudeAuthChange: changedClaudeAuth, defaultModel: () => B.settings.get().defaultModel, setDefaultModel: (model) => B.settings.update({ defaultModel: model }) });
 const updates = require('./lib/updates').create({ busy: () => updateIdle.working(), computerImage: process.env.BOT_DOT_COMPUTER_IMAGE });
 // An account on a machine of one or more (ADR 028) never updates itself: the admin updates the front door and every
@@ -563,14 +564,15 @@ let helloUnchecked = false;
 function sawClaude(c) {
   const known = signedIn(c); // null: it could not tell (lib/setup.js)
   if (known === null) return c;
+  const before = claudeSeen;
+  claudeSeen = known;
   // What the scheduler holds is the Claude connection's sign-in, not the account default's (#1668): on an API key it is signed
   // in whatever the subscription is; on the subscription it is the subscription's check, also while the default is a provider.
   const claudeKnown = c.connection === 'api-key' ? true : c.connection ? c.subscription : known;
   if (claudeKnown !== null) B.claudeIs(claudeKnown);
   if (heldSeen === null) heldSeen = heldSig();
-  if (helloUnchecked || (claudeSeen !== null && (claudeSeen !== known || heldSig() !== heldSeen))) tellClaude(known);
+  if (helloUnchecked || (before !== null && (before !== known || heldSig() !== heldSeen))) tellClaude(known);
   helloUnchecked = false;
-  claudeSeen = known;
   return c;
 }
 // Apply the chosen credential's readiness before releasing the previous credential's hold (#1274).
@@ -596,29 +598,35 @@ function saysHeld() {
 // What a "hello" says of the sign-in, from what one check said (signedIn): the check's answer; and when it could
 // not tell, "signed out" while botdot holds jobs and waiting messages as signed out (bots.js isClaudeOut, kept
 // over a restart), or the app would show no line while nothing runs. Null when botdot holds nothing.
-const helloClaude = (known) => (known !== null ? withHeld({ loggedIn: known }) : B.isClaudeOut(B.defaultConnection()) ? withHeld({ loggedIn: false }) : B.heldNow().length ? withHeld({ loggedIn: true }) : null);
+const helloClaude = (known) => (known !== null ? withHeld({ loggedIn: known }) : B.isClaudeOut(ownConnection()) ? withHeld({ loggedIn: false }) : B.heldNow().length ? withHeld({ loggedIn: true }) : null);
+// Until Setup is finished the account default is still Claude's, and "Meet your Chief of Staff" moves it to the model the owner
+// connected when Claude is signed out (lib/routes/setup.js connectedModel). Nothing runs before, so with that model connected a
+// signed-out Claude is no line in any app, and no notification (#2610): `own` is the connection the default is about to be on.
+const movesAtSetup = () => claudeSeen === false && !setup.get().done && B.defaultConnection() === 'claude' && !!connectedModel();
+const ownConnection = () => (movesAtSetup() ? B.settings.connectionOf(connectedModel()) : B.defaultConnection());
 // Over a usage limit (#1090, #1668): `loggedIn` and `backAt` say what the account default runs on (the sign-in, and when its
 // connection goes on), as an app from before read them, which knew one limit; `held` says every other connection botdot holds
 // and the team still uses ({ connection, name, signedOut?, backAt? }, Claude's first), one line each in the apps. Signed in or not: the sign-out's
 // line wins.
 function withHeld(claude) {
-  const own = B.defaultConnection();
+  const own = ownConnection();
+  const moving = own !== B.defaultConnection();
   const at = B.limitBackAt(own);
-  const held = B.heldNow().filter((h) => h.connection !== own || h.disconnected);
+  const held = B.heldNow().filter((h) => (h.connection !== own || h.disconnected) && !(moving && h.connection === 'claude'));
   // `backAtName` names whose limit `backAt` is when it is not Claude's: the account default is a provider that reached its own.
   return { ...claude, ...(B.isAccountModelConnection(own) ? { loggedIn: true } : {}), ...(at ? { backAt: at, ...(own !== 'claude' ? { backAtName: B.connectionName(own) } : {}) } : {}), ...(held.length ? { held } : {}) };
 }
-const heldSig = () => JSON.stringify({ own: B.defaultConnection(), held: B.heldNow() });
+const heldSig = () => JSON.stringify({ own: ownConnection(), held: B.heldNow() });
 let heldSeen = null; // what the apps were last told is held (heldSig), so that a hold that moved without the sign-in is said too
 function tellClaude(loggedIn) {
   heldSeen = heldSig();
   feed.emit('claude', withHeld({ loggedIn }));
 }
 function modelHoldsChanged() {
-  if (heldSig() !== heldSeen) tellClaude(!B.isClaudeOut(B.defaultConnection()));
+  if (heldSig() !== heldSeen) tellClaude(!B.isClaudeOut(ownConnection()));
 }
 // A limit was reached, moved or reset: send the current default's sign-in along with the holds.
-B.onLimit(() => tellClaude(!B.isClaudeOut(B.defaultConnection())));
+B.onLimit(() => tellClaude(!B.isClaudeOut(ownConnection())));
 
 const PROJECT_KEY = require('./lib/openai-project-key').CONNECTION;
 function projectKeyStatus() {

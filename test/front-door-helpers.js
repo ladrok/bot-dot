@@ -124,7 +124,8 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3, firstP
 
 // A stand-in botdot server on `account`'s socket: answers every request with what it was sent, and keeps it, with
 // its body. answer(req): [status, body] to answer instead, as a botdot server checking a call's key does.
-function standIn(door, account, { answer = null, upgradeAs = null } = {}) {
+// stream(req): true for a request answered with an event stream that stays open, as botdot's live feed (/api/events) does.
+function standIn(door, account, { answer = null, upgradeAs = null, stream = null } = {}) {
   const seen = [];
   const file = path.join(door.sockets, account, 'botdot.sock');
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -134,6 +135,10 @@ function standIn(door, account, { answer = null, upgradeAs = null } = {}) {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       seen.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') });
+      if (stream?.(req)) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        return res.write(': open\n\n');
+      }
       const [status, body] = answer?.(req) || [200, { account: req.headers['x-botdot-account'] || null, url: req.url, cookie: req.headers.cookie || null }];
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(body));
@@ -142,6 +147,7 @@ function standIn(door, account, { answer = null, upgradeAs = null } = {}) {
   server.on('upgrade', (req, socket) => {
     seen.push({ method: req.method, url: req.url, headers: req.headers, upgrade: true });
     const refused = upgradeAs?.(req); // 'HTTP/1.1 401 Unauthorized' and the like, as botdot refuses a key
+    if (refused === 'open') return socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'); // and stays open
     if (refused) return socket.end(`${refused}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     socket.end(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nAccount: ${req.headers['x-botdot-account']}\r\n\r\n`);
   });

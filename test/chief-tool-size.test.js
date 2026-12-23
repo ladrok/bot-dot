@@ -57,5 +57,6 @@ test("the Chief's tools are about 25k characters shorter", () => {
   // 126.6k: home on add_tile and update_tile, what a tile shows on Home (ADR 325).
   // 127.0k: own_pc_status, whether the owner's own PC is connected (ADR 330).
   // 128.4k: build_app and change_app, an app built on the Board by a run of the Chief's, and changed (ADR 354).
-  assert.ok(size < 128_500, `${size} characters`);
+  // 128.7k: keepModel on create_bot and update_bot, a model the owner named that no connection runs yet (#2609).
+  assert.ok(size < 128_700, `${size} characters`);
 });

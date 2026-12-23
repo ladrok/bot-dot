@@ -1311,5 +1311,7 @@
   "The file is larger than botdot installs from a link ({size}).": "File ini lebih besar daripada yang dipasang botdot dari link ({size}).",
   "The registry gave no checksum for {tool}.": "Registri tidak memberi checksum untuk {tool}.",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool} membutuhkan {count} paket, lebih banyak daripada yang dipasang botdot untuk satu alat.",
-  "The registry's answer holds no package named {tool}.": "Jawaban registri tidak berisi paket bernama {tool}."
+  "The registry's answer holds no package named {tool}.": "Jawaban registri tidak berisi paket bernama {tool}.",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "Kunci proyek OpenAI ini berfungsi, tetapi akun OpenAI tidak punya kredit lagi.",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Aku tidak bisa mulai karena {name} belum login dan modelku diatur untuk memakainya. Di pengaturanku, ubah modelku ke default, {model}, atau minta Kepala Staf melakukannya."
 }

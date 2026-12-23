@@ -1311,5 +1311,7 @@
   "The file is larger than botdot installs from a link ({size}).": "文件超过了 botdot 通过链接安装的大小上限（{size}）。",
   "The registry gave no checksum for {tool}.": "软件源没有提供 {tool} 的校验和。",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool} 需要 {count} 个软件包，超过了 botdot 为一个工具安装的数量。",
-  "The registry's answer holds no package named {tool}.": "软件源的回复中没有名为 {tool} 的软件包。"
+  "The registry's answer holds no package named {tool}.": "软件源的回复中没有名为 {tool} 的软件包。",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "此 OpenAI 项目密钥有效，但 OpenAI 账户已没有余额。",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name} 没有登录，而我的模型设为使用它，所以我无法开始。请在我的设置里把我的模型改为默认的 {model}，或让幕僚长来改。"
 }

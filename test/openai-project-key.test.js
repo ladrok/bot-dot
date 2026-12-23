@@ -49,6 +49,32 @@ test('a project key is ready only after model discovery and streamed inference; 
   assert.ok(!srv.log.join('').includes(badKey));
 });
 
+test('an OpenAI account with no credits is told so: the key works, and no other reason is given (#2610)', async (t) => {
+  const upstream = await provider(t);
+  const srv = await startServer({ env: { BOT_DOT_TEST_OPENAI_URL: upstream.url, CLAUDE_CODE_OAUTH_TOKEN: 'claude-test-token' } });
+  t.after(() => srv.stop());
+  const said = 'This OpenAI project key works, but the OpenAI account has no credits left.';
+  for (const set of [upstream.noCredits, upstream.noCredits429]) {
+    set.add(firstKey);
+    const refused = await save(srv, firstKey);
+    assert.equal(refused.status, 402);
+    assert.equal(refused.data.error, said);
+    assert.equal((await srv.api(path)).data.status, 'disconnected', 'it is not connected: nothing could be run on it');
+    set.delete(firstKey);
+  }
+  // In Polish too: the message is the server's, and the phones show it as it is.
+  upstream.noCredits.add(firstKey);
+  await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } });
+  assert.match((await save(srv, firstKey)).data.error, /OpenAI/);
+  assert.notEqual((await save(srv, firstKey)).data.error, said);
+  // A rate limit is still no sign of it.
+  upstream.noCredits.delete(firstKey);
+  upstream.limited.add(firstKey);
+  assert.equal((await save(srv, firstKey)).data.error.includes('credits'), false);
+  upstream.limited.delete(firstKey);
+  assert.equal((await save(srv, firstKey)).status, 200);
+});
+
 const NATIVE = process.env.BOT_DOT_NATIVE_CODEX;
 const MODEL_ID = `codex:project-key:${model}`;
 const FAKE_CODEX = file.join(__dirname, 'fixtures', 'fake-codex.js');

@@ -250,8 +250,17 @@ test('a pie\'s slices and its legend take the six colours in turn, and again fai
   assert.deepEqual([...html.matchAll(/<circle class="av-s([^"]+)"/g)].map((m) => m[1]), want);
   assert.deepEqual([...html.matchAll(/<i class="av-bg-s([^"]+)"/g)].map((m) => m[1]), want);
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
-  assert.match(css, /\.av-pie \.av-again \{ opacity: \.6; \}/);
-  assert.match(css, /\.av-pie circle \{ fill: none; stroke-linecap: butt; \}/, 'round ends, as the page gives every svg, would run each slice into the next');
+  assert.match(css, /\.av-pie \.av-again \{[^}]*opacity: \.6;/);
+  assert.match(css, /\.av-pie circle \{[^}]*stroke-linecap: butt;/, 'round ends, as the page gives every svg, would run each slice into the next');
+});
+
+test('the lines behind a scatter are as thin as behind the other charts', () => {
+  const series = [{ points: [{ x: 1, y: 2 }, { x: 3, y: 4 }] }];
+  const lines = (node) => draw(node).match(/<g class="grid">(.*?)<\/g>/)[1].match(/<line [^>]*>/g);
+  const scatter = lines({ type: 'scatter', series, source: 's' }), chart = lines({ type: 'chart', series: [{ points: [1, 2] }], source: 's' });
+  assert.equal(scatter.length, 3);
+  assert.deepEqual(scatter, chart);
+  for (const line of scatter) assert.match(line, /vector-effect="non-scaling-stroke"/, 'its width is not stretched with the drawing');
 });
 
 test('a histogram names its bins by their range, with the unit there and not on the counts', () => {

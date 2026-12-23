@@ -179,13 +179,18 @@ final class AnswerChartTests: XCTestCase {
         let names = try XCTUnwrap((JSONSerialization.jsonObject(with: data) as? [String: Any])?["answerColors"] as? [String])
         XCTAssertEqual(names.count, 6)
         XCTAssertEqual((0..<6).map { ViewDraw.shared.seriesColor(i: $0) ?? "mention" }, names)
+        // The web page's --mention-text: its light value first, then the dark theme's.
+        let css = try String(contentsOf: repo.appendingPathComponent("public/style.css"), encoding: .utf8)
+        let blues = css.matches(of: /--mention-text: #([0-9a-f]{6});/).map { m in stride(from: 16, through: 0, by: -8).map { (Int(m.1, radix: 16)! >> $0) & 0xff } }
+        XCTAssertGreaterThanOrEqual(blues.count, 2)
         for scheme in [ColorScheme.light, .dark] {
             let six = try (0..<6).map { i in try Pixels(seriesColor(i).frame(width: 4, height: 4), scheme).at(0.5, 0.5) }
             let named = try names.map { n in try Pixels(Board.tint(n == "mention" ? nil : n, .accentColor).frame(width: 4, height: 4), scheme).at(0.5, 0.5) }
             XCTAssertEqual(six, named, "\(scheme): each the colour of its name")
             let seventh = try Pixels(seriesColor(6).frame(width: 4, height: 4), scheme).at(0.5, 0.5)
-            XCTAssertGreaterThan(apart(seventh, six[0]), 11, "\(scheme): the seventh is the first, fainter")
-            assertColor(six[3], scheme == .dark ? [0x7c, 0xc0, 0xff] : [0x15, 0x50, 0x8a], "\(scheme): the fourth, the web page's")
+            XCTAssertEqual(seventh, try Pixels(Color.accentColor.opacity(0.6).frame(width: 4, height: 4), scheme).at(0.5, 0.5), "\(scheme): the seventh is the first, fainter")
+            XCTAssertGreaterThan(apart(seventh, six[0]), 11, "\(scheme): and told apart from it")
+            assertColor(six[3], blues[scheme == .dark ? 1 : 0], "\(scheme): the fourth, the web page's")
             for i in 0..<6 {
                 for j in 0..<i { XCTAssertGreaterThan(apart(six[i], six[j]), 11, "\(scheme): \(names[j]) and \(names[i]), \(six[j]) \(six[i])") }
             }

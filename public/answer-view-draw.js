@@ -140,7 +140,7 @@ const AnswerViews = (() => {
     const marks = n.series.map((s, i) => `<path class="av-dots av-s${i % 6}" d="${s.points.map((p) => `M${(((p.x - x0) / (x1 - x0)) * 100).toFixed(2)} ${(H - ((p.y - y0) / (y1 - y0)) * H).toFixed(2)}h0`).join('')}" vector-effect="non-scaling-stroke"></path>`).join('');
     const legend = n.series.length > 1 ? `<span class="kit-legend">${n.series.map((s, i) => `<span><i class="av-bg-s${i % 6}"></i>${esc(s.label || tr('Series {n}', { n: i + 1 }))}</span>`).join('')}</span>` : '';
     const drawing = `<div class="kit-chart"><div class="kit-chart-head">${n.title ? title(n.title, 'kit-chart-title') : ''}${legend}${n.yLabel ? `<span>${esc(n.yLabel)}</span>` : ''}</div>
-      <div class="kit-plot axes"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><g class="grid"><line x1="0" x2="100" y1="0" y2="0"/><line x1="0" x2="100" y1="${H / 2}" y2="${H / 2}"/><line x1="0" x2="100" y1="${H}" y2="${H}"/></g>${marks}</svg><span class="kit-y top">${esc(num(y1))}</span><span class="kit-y bottom">${esc(num(y0))}</span></div>
+      <div class="kit-plot axes"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><g class="grid">${kitGrid(H)}</g>${marks}</svg><span class="kit-y top">${esc(num(y1))}</span><span class="kit-y bottom">${esc(num(y0))}</span></div>
       <div class="kit-x"><span>${esc(num(x0))}</span>${n.xLabel ? `<span>${esc(n.xLabel)}</span>` : ''}<span>${esc(num(x1))}</span></div></div>`;
     return figure(n, ctx, path, drawing, 'pb-card');
   }

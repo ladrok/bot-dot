@@ -104,6 +104,8 @@ android {
         unitTests.isReturnDefaultValues = true // android.util.Log and the like do nothing in unit tests
         // Compose UI tests run on the JVM with Robolectric (KeypadUiTest), which reads the app's resources and manifest.
         unitTests.isIncludeAndroidResources = true
+        // A failed test says its message and its cause in the log, as the shared tests do (#2595): CI keeps nothing else of it.
+        unitTests.all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
         // The Mention rules every app is checked against (MentionsTest).
         val mentionsTable = rootProject.file("../test/fixtures/mentions.json")
         val releaseVectors = rootProject.file("../test/fixtures/release-signing/vectors.json")

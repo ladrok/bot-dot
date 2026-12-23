@@ -168,6 +168,7 @@ final class AppModel {
         await Notifications.shared.signOut(api) // while the session still lets it in
         try? await api.signOut()
         sessions.write(server: server, token: nil)
+        forgetPushKey()
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
         CardPointer.shared.forget() // nor the rows and tiles its chats were about
         // Another address may have been chosen meanwhile: its screen stays.
@@ -189,6 +190,7 @@ final class AppModel {
             return error.localizedDescription
         }
         sessions.write(server: server, token: nil)
+        forgetPushKey()
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
         CardPointer.shared.forget() // nor the rows and tiles its chats were about
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
@@ -198,12 +200,20 @@ final class AppModel {
     /// The front door of [server] ended this phone's session (signed out everywhere, or never signed in): its sign-in.
     func signInNeeded(_ server: String) {
         CardPointer.shared.forget() // whoever signs in next sees nothing the chats were about
+        forgetPushKey()
         if screen == .signedIn(server) || screen == .paused(server) { screen = .signIn(server) }
+    }
+
+    /// Signed out: what its botdot still sends (it could not be told, say) shows no text any more. Another botdot this
+    /// phone is signed in to seals with the same key, so with one the key stays (ADR 364).
+    private func forgetPushKey() {
+        if sessions.isEmpty { PushKey.forget() }
     }
 
     /// The account was deleted: the sign-in, saying so, from Home or from its paused screen.
     func accountDeleted(_ server: String, _ words: String) {
         sessions.write(server: server, token: nil)
+        forgetPushKey()
         ReplyPictures.forgetAll() // signed out: none of this account's pictures stay
         CardPointer.shared.forget() // nor the rows and tiles its chats were about
         notice = words

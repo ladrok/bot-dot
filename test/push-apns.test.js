@@ -84,6 +84,38 @@ test('with iPhone notifications off a device is refused, and with a relay the ac
   assert.equal(on.removeDevice('0b'.repeat(32)), false);
 });
 
+test('an iPhone goes with the session that registered it, and every one when every session ends (ADR 364)', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-apns-session-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const sent = [];
+  const open = () => push.create(dir, { relay: 'https://push.botdot.dev', fetchImpl: async (_, o) => { sent.push(JSON.parse(o.body).token); return new Response('{"ok":true}', { status: 200 }); } });
+  const reached = async (p) => { sent.length = 0; await p.notify({ title: 'News', body: 'Private', target: 'bot:b1', tag: 'bot:b1' }); return sent.map((x) => x.slice(0, 2)).sort(); };
+  const [a, b, old] = ['a1', 'b2', 'c3'].map((x) => device(x.repeat(32)));
+  // A push.json from before: its device has no fingerprint.
+  fs.writeFileSync(path.join(dir, 'push.json'), JSON.stringify({ apns: [{ ...old, device: 'iPhone', at: '2026-12-01T08:00:00.000Z' }] }));
+  let p = open();
+  p.addDevice(a, { session: 'first' });
+  p.addDevice(b, { session: 'second' });
+  p.endSession('other');
+  assert.deepEqual(await reached(p), ['a1', 'b2', 'c3']);
+  p.endSession('first');
+  assert.deepEqual(await reached(p), ['b2', 'c3'], 'only the phone that signed out');
+  assert.deepEqual(await reached(open()), ['b2', 'c3'], 'and it stays gone after a restart');
+  // The older phone's app starts again: from now on it goes with its session.
+  p = open();
+  p.addDevice(old, { session: 'third' });
+  p.endSession('third');
+  assert.deepEqual(await reached(p), ['b2']);
+  // Signed in again before the old session's end arrives: the phone belongs to the new one.
+  p.addDevice(b, { session: 'fourth' });
+  p.endSession('second');
+  assert.deepEqual(await reached(p), ['b2']);
+  p.addDevice(old); // without a fingerprint again
+  p.endSession(null);
+  assert.deepEqual(await reached(p), []);
+  assert.equal(open().deviceCount(), 0);
+});
+
 // ---------- a real botdot server and a stand-in relay ----------
 
 let relay; // the stand-in relay: what it got, and the statuses it answers next
@@ -143,6 +175,7 @@ test("a bot's reply reaches the iPhone sealed through the relay, and a device th
   assert.equal(relay.got.length, count + 1);
   // Turned off in the app: the device goes.
   await srv.api('/push/apns', { method: 'POST', body: d });
+  assert.equal(stored()[0].session, 'test-session', 'kept with the fingerprint the front door gives');
   assert.deepEqual((await srv.api('/push/apns', { method: 'DELETE', body: { token: d.token } })).data, { ok: true, removed: true });
   assert.equal(stored().length, 0);
 });

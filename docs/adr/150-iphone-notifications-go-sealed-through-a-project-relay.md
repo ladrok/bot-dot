@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Owning task:** [#964](https://github.com/ladrok/bot-dot/issues/964) (parent [#961](https://github.com/ladrok/bot-dot/issues/961))
+- **Amended by:** [ADR 364](364-web-push-previews-belong-to-the-session-that-subscribed.md): a device belongs to the session that registered it, and a signed-out iPhone deletes its key
 - **Amends:** issue [#87](https://github.com/ladrok/bot-dot/issues/87) ("no relay"), for the iOS app only
 
 ## Context

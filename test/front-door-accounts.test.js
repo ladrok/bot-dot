@@ -11,6 +11,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
+const { waitFor } = require('./helpers');
 
 // What every stand-in botdot server answers with: anything from inside an account carries it.
 const INSIDE = 'inside-the-account-7f3c';
@@ -268,6 +269,8 @@ test('a sign-in link makes a new passkey for the same account, once, and ends it
   const done = await phone.post(p, { name: 'dan', credential: key.register(options.data.publicKey) });
   assert.equal(done.status, 201, done.text);
   assert.equal(done.data.account, 'dan');
+  const ended = await waitFor(() => stands.dan.seen.find((r) => r.url === '/api/push/end' && JSON.parse(r.body).session === null), { what: "the end of the lost devices' notifications" });
+  assert.equal(ended.headers['x-botdot-room'], '1');
   // The same account, as it was.
   assert.equal((await phone.get('/api/bots')).data.account, 'dan');
   assert.equal((await signIn(key)).r.status, 200, 'the new passkey signs in to dan');

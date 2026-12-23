@@ -113,6 +113,8 @@ test('a browser signs in with the passkey and keeps its own session; signing out
     const firstId = await binding(first);
     assert.match(firstId, /^[a-f0-9]{64}$/);
     assert.notEqual(await binding(second), firstId);
+    await first.post('/api/push/apns', {});
+    assert.equal(ownSeen(stand).at(-1).headers['x-botdot-push-session'], firstId, 'an iPhone registers with it too');
     await first.post('/api/push/preview', {});
     assert.equal(ownSeen(stand).at(-1).headers['x-botdot-push-session'], firstId);
     assert.equal((await second.post('/sign-out', {})).status, 200);

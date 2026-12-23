@@ -151,7 +151,7 @@ The [admin guide](docs/install-linux.md#manage-your-server) explains access reco
 | Linux x64 | [AppImage](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-x64.AppImage) / [.deb](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-x64.deb) / [.rpm](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-x64.rpm) |
 | Linux ARM64 | [AppImage](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-arm64.AppImage) / [.deb](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-arm64.deb) / [.rpm](https://github.com/ladrok/bot-dot/releases/download/desktop-latest/botdot-linux-arm64.rpm) |
 
-Windows and Mac builds are unsigned. [See how to open them](docs/desktop.md#open-an-app-that-is-not-signed-yet).
+Mac builds are signed and notarized by Apple. Windows builds are unsigned: [see how to open them](docs/desktop.md#open-an-app-that-is-not-signed-yet).
 
 To connect to a server, enter its address and sign in with your passkey.
 

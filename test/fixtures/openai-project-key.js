@@ -12,6 +12,8 @@ async function projectKeyProvider() {
   const limited = new Set();
   const forbidden = new Set();
   const truncated = new Set();
+  const noCredits = new Set(); // keys of an account with no credits: a stream `error` after HTTP 200, as OpenAI answers
+  const noCredits429 = new Set(); // the same as an HTTP 429 with its error's code
   const replies = new Map();
   const catalogs = new Map();
   const delays = new Map();
@@ -36,6 +38,13 @@ async function projectKeyProvider() {
       res.writeHead(400).end();
       return;
     }
+    if (noCredits429.has(key)) { res.writeHead(429, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { type: 'insufficient_quota', code: 'insufficient_quota', message: 'You exceeded your current quota.' } })); return; }
+    if (noCredits.has(key)) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write(`event: response.created\ndata: ${JSON.stringify({ type: 'response.created', response: { id: 'resp_1', status: 'in_progress', output: [] } })}\n\n`);
+      res.end(`event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'insufficient_quota', code: 'credit_balance_exhausted', message: 'Your credit balance is too low.' } })}\n\n`);
+      return;
+    }
     if (limited.has(key)) { res.writeHead(429, { 'Retry-After': '60' }).end('Try later'); return; }
     if (forbidden.has(body.model)) { res.writeHead(403).end('Model permission denied'); return; }
     const text = 'Reply from the local OpenAI test provider.';
@@ -54,7 +63,7 @@ async function projectKeyProvider() {
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { requests, revoked, limited, forbidden, truncated, replies, catalogs, delays, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
+  return { requests, revoked, limited, forbidden, truncated, noCredits, noCredits429, replies, catalogs, delays, url: `http://127.0.0.1:${server.address().port}/v1/responses`,
     close() { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); } };
 }
 

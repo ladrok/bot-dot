@@ -1343,5 +1343,7 @@
   "The file is larger than botdot installs from a link ({size}).": "Файл больше, чем botdot устанавливает по ссылке ({size}).",
   "The registry gave no checksum for {tool}.": "Реестр не указал контрольную сумму для {tool}.",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "Для {tool} нужно пакетов: {count}. Это больше, чем botdot устанавливает для одного инструмента.",
-  "The registry's answer holds no package named {tool}.": "В ответе реестра нет пакета {tool}."
+  "The registry's answer holds no package named {tool}.": "В ответе реестра нет пакета {tool}.",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "Этот ключ проекта OpenAI работает, но на аккаунте OpenAI закончились средства.",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Я не смог начать: вход в {name} не выполнен, а моя модель настроена на его использование. В моих настройках переключите мою модель на модель по умолчанию, {model}, или попросите об этом Шефа."
 }

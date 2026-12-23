@@ -1339,5 +1339,7 @@
   "The file is larger than botdot installs from a link ({size}).": "O arquivo é maior do que o botdot instala a partir de um link ({size}).",
   "The registry gave no checksum for {tool}.": "O registro não informou a soma de verificação de {tool}.",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool} precisa de {count} pacotes, mais do que o botdot instala para uma ferramenta.",
-  "The registry's answer holds no package named {tool}.": "A resposta do registro não contém nenhum pacote chamado {tool}."
+  "The registry's answer holds no package named {tool}.": "A resposta do registro não contém nenhum pacote chamado {tool}.",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "Esta chave de projeto da OpenAI funciona, mas a conta da OpenAI não tem mais créditos.",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Não consegui começar porque o {name} não está conectado e meu modelo está configurado para usá-lo. Nas minhas configurações, coloque meu modelo no padrão, {model}, ou peça ao Chefe."
 }

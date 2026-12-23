@@ -1311,5 +1311,7 @@
   "The file is larger than botdot installs from a link ({size}).": "파일이 botdot이 링크에서 설치하는 크기({size})보다 커요.",
   "The registry gave no checksum for {tool}.": "레지스트리가 {tool}의 체크섬을 주지 않았어요.",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool}에는 패키지 {count}개가 필요해서 botdot이 도구 하나에 설치하는 수를 넘어요.",
-  "The registry's answer holds no package named {tool}.": "레지스트리 응답에 {tool}(이)라는 패키지가 없어요."
+  "The registry's answer holds no package named {tool}.": "레지스트리 응답에 {tool}(이)라는 패키지가 없어요.",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "이 OpenAI 프로젝트 키는 사용할 수 있지만, OpenAI 계정에 남은 크레딧이 없습니다.",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name}에 로그인되어 있지 않은데 제 모델이 그걸 쓰도록 설정되어 있어서 시작하지 못했어요. 제 설정에서 모델을 기본값인 {model}(으)로 바꾸거나 비서실장에게 부탁해 주세요."
 }

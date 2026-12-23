@@ -1311,5 +1311,7 @@
   "The file is larger than botdot installs from a link ({size}).": "ファイルが、botdotがリンクからインストールできる大きさ（{size}）を超えています。",
   "The registry gave no checksum for {tool}.": "レジストリに{tool}のチェックサムがありませんでした。",
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool}には{count}個のパッケージが必要で、botdotが1つのツールにインストールできる数を超えています。",
-  "The registry's answer holds no package named {tool}.": "レジストリの応答に{tool}という名前のパッケージがありません。"
+  "The registry's answer holds no package named {tool}.": "レジストリの応答に{tool}という名前のパッケージがありません。",
+  "This OpenAI project key works, but the OpenAI account has no credits left.": "このOpenAIプロジェクトキーは有効ですが、OpenAIアカウントのクレジットが残っていません。",
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name}にサインインしておらず、私のモデルがそれを使う設定になっているため、開始できませんでした。私の設定でモデルを既定の{model}に変更するか、チーフに頼んでください。"
 }

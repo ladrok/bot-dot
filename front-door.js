@@ -74,6 +74,7 @@ const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
 const store = require('./lib/front-door/store');
+const openRequests = require('./lib/front-door/open-requests');
 const nightUpdate = require('./lib/front-door/night-update');
 const switchPlan = require('./lib/front-door/switch-plan');
 const webauthn = require('./lib/front-door/webauthn');
@@ -1035,17 +1036,27 @@ function handoffOf(body, res) {
 // Only the front door handles the credential. The account receives an equality check (ADR 364).
 const pushFingerprint = session => crypto.createHash('sha256').update('botdot-push:' + session).digest('hex');
 
+// The requests that are open for each session: ended with it (#2618), not only refused the next time.
+const sessionRequests = openRequests.create();
+// A request, or a WebSocket's socket, that `session` of `account` holds open until it closes by itself or the session ends.
+function holdOpen(account, session, closable) {
+  const forget = sessionRequests.add(account, session, () => closable.destroy());
+  closable.on('close', forget);
+}
+
 // Removing delivery is best effort. Even if the account is stopped, the
 // front door has already ended access to every pending preview.
 function endBrowserSession(session) {
   if (!session) return;
   const account = doors.sessionAccount(session, Date.now(), { touch: false });
   doors.endSession(session);
+  sessionRequests.endSession(session);
   if (account) void askAccount(account, 'POST', '/api/push/end', { session: pushFingerprint(session) }, 2000);
 }
 
 function endAllSessions(account) {
   const count = doors.endAccountSessions(account);
+  sessionRequests.endAccount(account);
   endAllPushes(account);
   return count;
 }
@@ -1447,7 +1458,8 @@ async function signInRoutes(req, res, p) {
   }
   tries.succeeded(clientOf(req));
   if (signIn) {
-    endAllPushes(name); // addPasskey ended every session of the account
+    sessionRequests.endAccount(name); // addPasskey ended every session of the account
+    endAllPushes(name);
     console.log(`[front door] the account ${name} has a new passkey, from the admin's sign-in link; its other sessions ended`);
     audited('passkey-added', { actor: 'front-door', account: name, detail: "from the admin's sign-in link" });
     if (agreeing) agreedNow(name, "with the admin's sign-in link");
@@ -1890,6 +1902,7 @@ async function roomRoutes(req, res, p) {
     res.write(': rooms\n\n');
     if (!roomStreams.has(account)) roomStreams.set(account, new Set());
     roomStreams.get(account).add(res);
+    holdOpen(account, sessionOf(req), res);
     const beat = setInterval(() => res.write(': still here\n\n'), 25_000);
     res.on('close', () => { clearInterval(beat); roomStreams.get(account)?.delete(res); });
     return;
@@ -2373,6 +2386,7 @@ async function eraseAccount(name, actor) {
   const userId = doors.userIdOf(name);
   const boatGone = await eraseBoat(name, { keepOwn: actor === 'console' });
   const theirReports = doors.deleteAccount(name, Date.now(), userId);
+  sessionRequests.endAccount(name);
   if (feedbackRelay && theirReports.length) { feedbackRelay.queueDelete(theirReports); flushDeletions({ force: true }); }
   roomsWithout(name);
   usage?.forget(name);
@@ -2424,6 +2438,7 @@ async function askDeletion(res, account, body) {
   }
   doors.setSuspended(account, true, Date.now(), { deleting: true });
   doors.endAccountSessions(account);
+  sessionRequests.endAccount(account);
   const boatGone = await eraseBoat(account, { whileSuspended: true });
   audited('deletion-requested', { actor: account, account, detail: boatGone?.text });
   console.log(`[front door] the owner of ${account} asked for it to be deleted; it is suspended until the console erases the machine${boatGone ? ` (${boatGone.text})` : ''}`);
@@ -2714,7 +2729,10 @@ const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, 
       return send(res, 503, { error: PAUSED, paused: true });
     }
     if (account && calls.isPassedCall(p)) return send(res, 404, { error: 'A call goes to its call address, /call/<account>/<bot>/<job>.' });
-    if (account) return pass(req, res, account);
+    if (account) {
+      holdOpen(account, sessionOf(req), res);
+      return pass(req, res, account);
+    }
     if (isAdmin && p !== '/admin') return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
     if (p === '/api/version' && req.method === 'GET') return send(res, 200, VERSION);
     if (!p.startsWith('/api/') && (req.method === 'GET' || req.method === 'HEAD')) { res.writeHead(302, { Location: '/sign-in', 'Cache-Control': 'no-store' }); return res.end(); }
@@ -2741,6 +2759,7 @@ server.on('upgrade', (req, socket, head) => {
   if (!account) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
   if (account !== ADMIN && shutOut(clientOf(req))) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
   if (doors.isSuspended(account)) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); return; }
+  holdOpen(account, sessionOf(req), socket);
   const up = net.connect(socketOf(account));
   up.on('error', () => { socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); up.destroy(); });
   up.on('connect', () => {

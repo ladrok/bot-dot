@@ -1007,6 +1007,7 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Twój własny komputer jest niedostępny od {since}. Jego ekranu nie można teraz pokazać.",
   "Your own PC is away. Its screen can't be shown now.": "Twój własny komputer jest niedostępny. Jego ekranu nie można teraz pokazać.",
   "The Project Manager changed. Open the file again.": "Kierownik projektu się zmienił. Otwórz plik ponownie.",
+  "Current work": "Bieżąca praca",
   "That item is no longer in Current work.": "Tej pozycji nie ma już w Bieżącej pracy.",
   "Connect an OpenAI project key or choose another model.": "Połącz klucz projektu OpenAI lub wybierz inny model.",
   "Only the owner can manage the OpenAI project key.": "Tylko właściciel konta może zarządzać kluczem projektu OpenAI.",

@@ -886,6 +886,7 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "自己的电脑自 {since} 起已离线。现在无法显示它的屏幕。",
   "Your own PC is away. Its screen can't be shown now.": "自己的电脑已离线。现在无法显示它的屏幕。",
   "The Project Manager changed. Open the file again.": "项目经理已更换。请重新打开文件。",
+  "Current work": "当前工作",
   "That item is no longer in Current work.": "当前工作中已没有这一项。",
   "Connect an OpenAI project key or choose another model.": "请连接 OpenAI 项目密钥或选择其他模型。",
   "Only the owner can manage the OpenAI project key.": "只有账号所有者可以管理 OpenAI 项目密钥。",

@@ -904,6 +904,7 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Ton PC perso est hors ligne depuis {since}. Son écran ne peut pas être affiché pour le moment.",
   "Your own PC is away. Its screen can't be shown now.": "Ton PC perso est hors ligne. Son écran ne peut pas être affiché pour le moment.",
   "The Project Manager changed. Open the file again.": "Le Chef de projet a changé. Rouvrez le fichier.",
+  "Current work": "Travail en cours",
   "That item is no longer in Current work.": "Cet élément ne figure plus dans Travail en cours.",
   "Connect an OpenAI project key or choose another model.": "Connectez une clé de projet OpenAI ou choisissez un autre modèle.",
   "Only the owner can manage the OpenAI project key.": "Seul le titulaire du compte peut gérer la clé de projet OpenAI.",

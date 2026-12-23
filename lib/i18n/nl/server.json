@@ -895,6 +895,7 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "Je eigen pc is offline sinds {since}. Het scherm ervan kan nu niet worden getoond.",
   "Your own PC is away. Its screen can't be shown now.": "Je eigen pc is offline. Het scherm ervan kan nu niet worden getoond.",
   "The Project Manager changed. Open the file again.": "De Projectmanager is gewijzigd. Open het bestand opnieuw.",
+  "Current work": "Huidig werk",
   "That item is no longer in Current work.": "Dit item staat niet meer onder Huidig werk.",
   "Connect an OpenAI project key or choose another model.": "Verbind een OpenAI-projectsleutel of kies een ander model.",
   "Only the owner can manage the OpenAI project key.": "Alleen de accounteigenaar kan de OpenAI-projectsleutel beheren.",

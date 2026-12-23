@@ -7,7 +7,7 @@ const { read, cut, esc, words, element } = require('./web-page');
 
 const home = read('home.js');
 const texts = (h) => h.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const BOTS = [{ id: 'mail', name: 'Inbox Triage', color: '#7f77dd', state: 'idle' }, { id: 'house', name: 'Home Helper', color: '#1d9e75', state: 'idle' }];
+const BOTS = [{ id: 'mail', name: 'Inbox Triage', color: '#7f77dd', state: 'idle', outfit: 'magnifier' }, { id: 'house', name: 'Home Helper', color: '#1d9e75', state: 'idle', outfit: 'wrench' }];
 
 // home.js with what it takes from the other scripts: the Board's tiles, the keeper of a tile, the Needs you items.
 // The list's drawHTML (list.js), as the page has it: what is drawn already is left alone.
@@ -28,7 +28,7 @@ function page({ homeAuto = false, tiles = [], items = [], asking = [], runs = []
     ...words, esc, state, PEN: '<svg></svg>',
     boardTiles: () => tiles, canHome: () => true, chiefTitle: () => 'Chief of Staff', chiefFigure: () => '<i class="chief"></i>',
     botById: (id) => BOTS.find((b) => b.id === id) || null, groupBot: (t) => t.group || null,
-    botFigure: (color) => `<i class="head" data-c="${color}"></i>`, stripKpi: (t, label = t.title) => `<span class="kp-card">${esc(label)}|${esc(t.value)}</span>`,
+    botFigure: (color, st, a, outfit) => `<i class="head" data-c="${color}"${outfit ? ` data-outfit="${outfit}"` : ''}></i>`, outfitOf: (b) => BOTS.find((x) => x.id === b?.id)?.outfit || null, stripKpi: (t, label = t.title) => `<span class="kp-card">${esc(label)}|${esc(t.value)}</span>`,
     needsItems: () => items, needsDone: new Map(), approveAll: () => ({ takes: [], label: "", line: "" }), decide: async () => {}, refreshNeeds: () => {}, batched: (list) => list, askingItems: () => asking, needsCount: () => items.length + asking.length,
     needRowHTML: (x, i, head, end = '') => `<div class="kp-need" data-need-row="${esc(x.key)}">${head}<b>${esc(x.title || x.key)}</b>${end}</div>`, needSquare: () => '', needCardHTML: (x) => `<div class="card" data-card="${esc(x.key)}"></div>`,
     Keypad: { projectOf: () => () => null }, spaceProjects: () => [], groupPicture: (g) => `<i class="group">${esc(g.name)}</i>`, needsOpen: new Set(),
@@ -55,11 +55,11 @@ function page({ homeAuto = false, tiles = [], items = [], asking = [], runs = []
 test('web: a tile on Home is its keeper\'s head and its value, with no button under it', () => {
   const { ctx } = page();
   const mail = ctx.homeTileHTML({ title: 'Unread mail', bot: 'mail', value: '14' });
-  assert.match(mail, /<div class="home-card" role="button" tabindex="0" data-home-tile="">\s*<div class="what"><i class="head" data-c="#7f77dd"><\/i><span>Unread mail<\/span><\/div>\s*<span class="kp-card">\|14<\/span>/, 'the value without a label of its own: the title is above it');
+  assert.match(mail, /<div class="home-card" role="button" tabindex="0" data-home-tile="">\s*<div class="what"><i class="head" data-c="#7f77dd" data-outfit="magnifier"><\/i><span>Unread mail<\/span><\/div>\s*<span class="kp-card">\|14<\/span>/, 'the value without a label of its own: the title is above it');
   assert.ok(!/open-btn|data-open-keeper|Open Inbox Triage/.test(mail), 'no "Open <bot>" button under the card: the tile itself is what acts');
   const none = ctx.homeTileHTML({ title: 'Disk', value: '62' });
   assert.match(none, /<i class="chief"><\/i>/, 'a tile nobody keeps is the Chief\'s');
-  assert.match(ctx.homeTileHTML({ title: 'Team', group: 'house', value: '1' }), /<i class="head" data-c="#1d9e75"><\/i><span>Team/, 'a group of tiles: the head of the bot whose tiles they are');
+  assert.match(ctx.homeTileHTML({ title: 'Team', group: 'house', value: '1' }), /<i class="head" data-c="#1d9e75" data-outfit="wrench"><\/i><span>Team/, 'a group of tiles: the head of the bot whose tiles they are');
 });
 
 test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and the Board\'s own page behind All tiles', () => {
@@ -85,6 +85,16 @@ test('web: Needs you is the first section: a row for each card, then each questi
   assert.ok(at('data-need-row="a"') > 0 && at('data-need-row="a"') < at('data-asking-row') && at('data-asking-row') < at('data-failed-row'), 'cards, questions, failed runs');
   assert.match(h, /<div class="kp-need asking" data-asking-row="asks:bot:mail">.*Which invoice\?.*data-home-reply="0">Reply<\/button>/);
   assert.equal(page().ctx.homeNeedsHTML(), '', 'nothing waits: no section, no "All done."');
+});
+
+test('web: a card in Needs you draws its bot with the bot\'s own icon, as the list does, and not the default one', () => {
+  // The bot a card names is a lean copy with no outfit; the bot in `state.bots` has it.
+  const lean = { id: 'mail', name: 'Inbox Triage', color: '#7f77dd' };
+  const { ctx } = page({ items: [{ key: 'a', title: 'Allow it', bot: lean }], asking: [{ key: 'asks:bot:house', bot: BOTS[1], text: 'Which invoice?' }], botRuns: [failedRun('r1', 'house')], features: ['run-retry'] });
+  const h = ctx.homeNeedsHTML();
+  assert.match(h, /data-need-row="a"><i class="head" data-c="#7f77dd" data-outfit="magnifier"><\/i>/, 'the card');
+  assert.match(h, /data-asking-row="asks:bot:house"><i class="head" data-c="#1d9e75" data-outfit="wrench"><\/i>/, 'the ask');
+  assert.match(h, /data-failed-row="r1"><i class="head" data-c="#1d9e75" data-outfit="wrench"><\/i>/, 'the failed run');
 });
 
 test('web: Needs you keeps the Needs you page\'s Approve N, which a wide window has no page for', () => {

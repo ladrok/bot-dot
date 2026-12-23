@@ -156,6 +156,13 @@ test('a failed read is said once in the Chief chat and shown on the card; the ne
   await waitFor(async () => (await objective('o2')).source.triedAt !== '2020-01-01T00:00:00.000Z' || null, { what: 'the second read' });
   await new Promise((res) => setTimeout(res, 300));
   assert.equal((await notices()).length, before + 1, 'said once');
+  // A new source that fails is said again, now in the account's language (#2578).
+  await srv.api('/settings', { method: 'PUT', body: { language: 'pl' } });
+  try {
+    await srv.asChief('/company/objectives/o2', { method: 'PUT', body: { source: { app: 'stripe', what: 'Daily users' } } });
+    const more = await waitFor(async () => { const n = await notices(); return n.length > before + 1 ? n : null; }, { what: 'the Polish notice' });
+    assert.match(more.at(-1).text, /^Nie udało się zaktualizować „Weekly users” w Fernhill z .+: no access to analytics\. botdot spróbuje znowu jutro\.$/);
+  } finally { await srv.api('/settings', { method: 'PUT', body: { language: 'en' } }); }
 });
 
 test('a disconnected app fails without a run; the owner stops a source with null', async () => {

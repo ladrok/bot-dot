@@ -27,8 +27,10 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -61,6 +63,8 @@ class CompanyStepsUiTest {
     private val asked = CopyOnWriteArrayList<Asked>()
     /** Paths botdot refuses, each with its words. */
     private val refused = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** The team before the Chief's change of it, which Undo gives back. */
+    @Volatile private var before: JsonElement = JsonArray(emptyList())
     @Volatile private var now = json("""{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app"}""")
 
     private fun json(s: String) = Api.JSON.parseToJsonElement(s).jsonObject
@@ -85,7 +89,7 @@ class CompanyStepsUiTest {
                 val body = request.body?.utf8().orEmpty()
                 asked += Asked(request.method, path, body)
                 refused[path]?.let { return MockResponse.Builder().code(409).addHeader("Content-Type", "application/json").body("""{"error":"$it"}""").build() }
-                val answer = when {
+                val answer = synchronized(this@CompanyStepsUiTest) { when {
                     path == "/version" -> """{"features":["company","project-delivery","team-reaches","project-starter","project-conversation","setup-existing-bots"]}"""
                     path == "/bots" -> """[{"id":"b9","name":"Vera","description":"Buys seeds","color":"#e24b4a","outfit":{"hat":"cap"}},{"id":"b8","name":"Otto","description":"Waters","color":"#378add","outfit":{"hat":"cap"}}]"""
                     path == "/company" && request.method == "GET" -> """{"company":$now}"""
@@ -96,13 +100,17 @@ class CompanyStepsUiTest {
                     path == "/company/stories/suggest" -> """{"stories":["Plant seeds","Water on time"],"group":"partners"}"""
                     path == "/company/swot" -> with("""{"swot":{"strengths":["Fresh"],"weaknesses":["Slow"],"opportunities":["Spring"],"threats":["Snails"],"firstTest":"Ask ten gardeners"}}""")
                     path == "/company/proposal" -> with("{$proposal}")
-                    path == "/company/proposal/chat" -> with("""{"teamChat":[{"who":"you","text":"Add a cook"},{"who":"chief","text":"Added.","undo":true}],"canUndo":true}""")
+                    // The project, as botdot answers every change of it: an answer that is none is a refusal to the app, and it makes
+                    // no team after a change that was refused (#2595).
+                    path == "/company/proposal/duplicate" -> with("""{"proposal":${JsonArray(now.getValue("proposal").jsonArray + json("""{"name":"Otto (Garden)","from":"b8","color":"#378add","routines":""}"""))}}""")
+                    path == "/company/proposal/undo" -> with("""{"proposal":$before,"teamChat":[{"who":"you","text":"Add a cook"},{"who":"chief","text":"Added."}],"canUndo":false}""")
+                    path == "/company/proposal/chat" -> { before = now.getValue("proposal"); with("""{"teamChat":[{"who":"you","text":"Add a cook"},{"who":"chief","text":"Added.","undo":true}],"canUndo":true}""") }
                     path == "/company/start" -> now.toString()
                     path == "/connectors" -> """{"connections":[{"id":"x","toolkit":"gmail","status":"ACTIVE"}]}"""
                     path == "/connectors/connect" -> """{"noAuth":true}"""
                     path == "/vault" -> """[{"id":"v1","name":"Seeds login","kind":"login"},{"id":"v2","name":"A key","kind":"ssh-key"}]"""
                     else -> "{}"
-                }
+                } }
                 return MockResponse.Builder().addHeader("Content-Type", "application/json").body(answer).build()
             }
         }
@@ -248,6 +256,7 @@ class CompanyStepsUiTest {
         shot("team-existing")
         tap("Duplicate")
         until("a copy asked for") { sent("/company/proposal/duplicate").any { "b8" in it.body } }
+        see("Otto (Garden)"); see("Create 3 bots")
         tap("Add a bot"); see("Add a bot that ")
         field("Change the team…").performTextReplacement(" Add a cook ")
         tap("Send")
@@ -255,8 +264,9 @@ class CompanyStepsUiTest {
         see("Undo"); shot("team-changed"); tap("Undo")
         until("undone") { sent("/company/proposal/undo").size == 1 }
         refused["/company/start"] = "The proposal changed."
-        tap("Create 2 bots")
-        until("refused: back on the team") { sent("/company/start").size == 1 && there("Create 2 bots") }
+        tap("Create 3 bots")
+        until("refused: back on the team") { sent("/company/start").size == 1 && there("Create 3 bots") }
+        assertTrue("the Chief's change is undone", !there("Undo") && there("Added."))
         tap("Back"); see("Skip")
     }
 

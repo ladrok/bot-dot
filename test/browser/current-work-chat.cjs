@@ -16,7 +16,7 @@ const { startServer, makeBot, writeData } = require('../helpers');
     const work = [{ id: 'one', text: 'Write the first draft' }, { id: 'two', text: 'Gather installation screenshots' }];
     writeData(path.join(srv.data, 'company.json'), {
       id: 'launch', name: 'Launch', phase: 'running', bots: [bot.id, editor.id], board: ['work', 'replies'],
-      todos: [...work.map((item) => ({ ...item, bot: bot.id })), { id: 'three', text: 'Edit the draft', bot: editor.id }],
+      todos: [...work.map((item) => ({ ...item, bot: bot.id })), { id: 'three', text: 'Edit the draft', bot: editor.id }, { id: 'four', text: 'Check the links', bot: bot.id }],
     });
     browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
     for (const [width, colorScheme] of [[1280, 'dark'], [390, 'dark'], [1280, 'light'], [390, 'light']]) {
@@ -91,6 +91,19 @@ const { startServer, makeBot, writeData } = require('../helpers');
         await reply.click();
         await chip.getByText(`About ${work[1].text}`).waitFor();
         assert.equal(await box.inputValue(), 'Which screenshots can I take?');
+
+        // A row that finishes while the owner types does not stop the message (#2616).
+        await tile.getByText('Check the links', { exact: true }).click();
+        await chip.getByText('About Check the links').waitFor();
+        await box.fill('Were any links broken?');
+        assert.equal((await srv.api('/company/todos/four', { method: 'PUT', body: { done: true } })).status, 200);
+        await page.evaluate(() => ProjectOverview.refresh(state.company, true));
+        await tile.getByText('Check the links', { exact: true }).waitFor({ state: 'detached' });
+        assert.ok(await chip.isVisible(), 'the reference stays');
+        await send.click();
+        await chip.waitFor({ state: 'detached' });
+        await page.locator('#bot-thread .card-about').filter({ hasText: 'About Check the links' }).first().waitFor();
+        assert.equal(attempts.at(-1).card, 'work:four');
       }
       assert.deepEqual(errors, []);
       await page.close();

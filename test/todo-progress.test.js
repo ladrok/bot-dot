@@ -65,11 +65,16 @@ test('ticking an item clears doing and records who ticked it; unticking clears d
   assert.equal(t.done, true);
   assert.equal(t.doing, undefined, 'a done item is not being done');
   assert.equal(t.doneBy, bot.id);
+  assert.equal(t.didBy, bot.id, 'who was doing it is kept (#2616)');
   assert.equal(t.note, 'Waiting for the API key', 'what the bot wrote stays with the item');
   await srv.api(`/company/todos/${one.id}`, { method: 'PUT', body: { done: false } });
   t = await itemOf(one.id);
   assert.equal(t.doneBy, undefined);
+  assert.equal(t.didBy, undefined);
   assert.equal(t.doing, undefined);
+  await asBot(bot, 'set', { id: one.id, doing: true });
+  await asBot(bot, 'set', { id: one.id, doing: false, done: true });
+  assert.equal((await itemOf(one.id)).didBy, bot.id, 'also when the same call clears doing');
 });
 
 test('doing is for open items: a done item keeps none, even when asked in the same call', async () => {
@@ -206,7 +211,7 @@ test("a repeating item's next copy starts without doing, note or result", async 
   const done = r.data.todos.find((x) => x.id === one.id);
   assert.equal(done.result.ref, 'log.md', 'the ticked item keeps its result');
   const next = r.data.todos.find((x) => x.id === done.next);
-  for (const k of ['doing', 'note', 'noteBy', 'result', 'doneBy']) assert.equal(next[k], undefined, `the next copy has no ${k}`);
+  for (const k of ['doing', 'note', 'noteBy', 'result', 'doneBy', 'didBy']) assert.equal(next[k], undefined, `the next copy has no ${k}`);
 });
 
 test("the owner's own calls set none of the three: they only read them", async () => {

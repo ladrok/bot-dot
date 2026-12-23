@@ -15,9 +15,9 @@ An item gains four optional fields, each kept only while it is valid (`todo()` i
 - **`doing` `{ by, since }`:** who works on the item and from when; on open items only. `doing: true` sets it to the writer and now, `doing: false` clears it. Ticking the item clears it, and so does giving the item to another bot or to the owner (a change of `bot`); the same bot again changes nothing. botdot starting a bot on the owner's item (ADR 190, `todoStarted`) also sets it, to that bot.
 - **`note`:** one plain line of at most 140 characters (longer is cut), with `noteBy`, who wrote it. `""` clears it. A done item keeps its note.
 - **`result` `{ kind: "file" | "card" | "run", ref }`:** what came out of it. It is checked before it is kept, and a refused result changes nothing: a file is a path from the project's folder, or one under it (made relative), with no `..`, no empty or `.` part, no backslash and no control character; a card is an id in the project's cards; a run is the id of a run of the writing bot, and for the owner or the Chief of any run of a bot of the project. `result: null` clears it. A done item keeps it.
-- **`doneBy`** (already kept since #1887) is set when the item is ticked and gone when it is unticked.
+- **`doneBy`** (already kept since #1887) is set when the item is ticked and gone when it is unticked. So is `didBy`, who was doing it as it was ticked (#2616, [ADR 337](337-a-message-to-a-bot-may-point-at-a-row-of-current-work.md)).
 
-A repeating item's next copy starts without `doing`, `note` and `result`, as without `doneAt` and `doneBy`.
+A repeating item's next copy starts without `doing`, `note` and `result`, as without `doneAt`, `doneBy` and `didBy`.
 
 **Who writes them.** The project's bots (`add_project_todo` and `set_project_todo`, which take `doing`, `note` and `result`) and the Chief (the same tools, `PUT` and `POST` `/api/company/todos` with its key). **The owner only reads them**: the web page and the apps have no control for them (AGENTS.md rule 5), and the owner's own calls to the route leave the three out, so what a bot said cannot be erased or forged from the owner's session. The owner's tick still clears `doing`.
 

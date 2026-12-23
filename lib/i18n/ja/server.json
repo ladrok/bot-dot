@@ -886,6 +886,7 @@
   "Your own PC is away since {since}. Its screen can't be shown now.": "自分のPCは{since}から接続できません。画面は今は表示できません。",
   "Your own PC is away. Its screen can't be shown now.": "自分のPCに接続できません。画面は今は表示できません。",
   "The Project Manager changed. Open the file again.": "プロジェクトマネージャーが変わりました。ファイルを開き直してください。",
+  "Current work": "進行中の作業",
   "That item is no longer in Current work.": "この項目は進行中の作業に表示されていません。",
   "Connect an OpenAI project key or choose another model.": "OpenAIプロジェクトキーを接続するか、別のモデルを選んでください。",
   "Only the owner can manage the OpenAI project key.": "OpenAIプロジェクトキーを管理できるのはアカウントの所有者だけです。",

@@ -21,7 +21,9 @@ on:
       version:
         description: 'The version testers and the App Store see (1.0, 1.0.1)'
         required: true
-        default: '1.0'
+        # The version after the one in the store or in review: Build all uses it. Raise it when you submit a version
+        # (docs/app-store/README.md, An update).
+        default: '1.0.2'
 
 permissions:
   contents: read

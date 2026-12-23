@@ -49,7 +49,7 @@ const ANSWER = 'Yes, merge #241';
     await page.waitForTimeout(150);
     assert.equal(await buttons.count(), 0, 'the buttons go at the tap');
     assert.ok((await page.locator('#bot-thread .bubble.from-me').allInnerTexts()).includes(ANSWER), 'the message shows');
-    assert.match(await page.locator('#bot-thread .status-line').innerText(), /Working/);
+    assert.match(await page.locator('#bot-thread .run-block.live .step-now, #bot-thread .status-line').first().innerText(), /Working/);
     await page.waitForTimeout(1000); // the answer is in and the chat drawn again, the bot list not read yet
     assert.equal(await buttons.count(), 0, 'and they do not come back before the bot list says it');
     await page.waitForTimeout(4000);

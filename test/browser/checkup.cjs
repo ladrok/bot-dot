@@ -63,7 +63,7 @@ const ENV = { BOT_DOT_LOOK_ON_DEMAND: '1' };
     await page.reload(); // the page reads its address when it loads
     const message = page.locator('#chat-thread [data-msg="0"]');
     await message.locator('.choices').waitFor();
-    assert.deepEqual(await message.locator('.choices button').allInnerTexts(), ['Do it', 'Not now']);
+    assert.deepEqual(await message.locator('.choices [data-choice]').allInnerTexts(), ['Do it', 'Not now']);
     assert.equal(await page.locator('#chat-thread .rate').count(), 0, 'a checkup is not rated');
     assert.match(await message.locator('.bubble').innerText(), /Rule, Web Surfer: Use the saved X login straight away/);
     await shot(page, 'checkup-message');

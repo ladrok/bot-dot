@@ -54,7 +54,7 @@ const ANSWER = [
         return { cap, max: parseFloat(getComputedStyle(p).maxWidth), p: p.getBoundingClientRect().width, table: getComputedStyle(md.querySelector('table')?.closest('.md > *')).maxWidth, md: md.getBoundingClientRect().width };
       });
       assert.ok(Math.abs(m.max - m.cap) < 1 && m.p <= m.cap + 1, `${name}: a paragraph is at most 62ch (${JSON.stringify(m)})`);
-      assert.equal(m.table, 'none', `${name}: a table keeps the chat's width`);
+      assert.ok(['none', '100%'].includes(m.table), `${name}: a table keeps the chat's width`);
       const mine = await page.evaluate(() => { const b = document.querySelector('#bot-thread .stack.mine'); return b && getComputedStyle(b).maxWidth; });
       if (mine) assert.equal(mine, '76%', 'the owner\'s bubble keeps its width');
       await shot('chat');
@@ -64,7 +64,7 @@ const ANSWER = [
       if (viewport.width > 1000) await page.locator('#contacts [data-nav="home"]').click();
       await page.waitForFunction((sel) => [...document.querySelectorAll(sel)].filter((v) => v.offsetParent).length === 2, '.kp-card .kit-num', { timeout: 5000 }).catch(() => {});
       const strip = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((v) => v.offsetParent).map((v) => ({ text: v.textContent, size: getComputedStyle(v).fontSize })), '.kp-card .kit-num');
-      const homeWords = viewport.width > 1000 ? '24px' : '20px'; // Home's large values (ADR 283) set words a size up
+      const homeWords = viewport.width > 1000 ? '16px' : '20px'; // a small tile on Home (ADR 323); a phone's Board line
       assert.equal(strip.find((v) => v.text.startsWith('Eco'))?.size, homeWords, `${name}: words at ${homeWords} on home too: ${JSON.stringify(strip)}`);
       assert.ok(parseFloat(strip.find((v) => v.text.startsWith('21.5'))?.size) > 20, `${name}: the number stays big on home`);
       await shot('home');

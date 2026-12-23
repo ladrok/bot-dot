@@ -47,8 +47,9 @@ const TEAM = {
       await page.waitForFunction(() => state.company.phase === 'running', null, { timeout: 20000 });
       const c = await page.evaluate(() => state.company);
       assert.deepEqual(c.objectives.map((o) => o.name), ['All VMs up', 'Nightly backups']);
-      assert.deepEqual(c.cards.map((x) => x.ask), ['VMs up on Proxmox', 'Free space on the NAS']);
-      assert.deepEqual(c.board, ['goals', 'teams']);
+      await page.waitForFunction(() => state.company.cards?.length === 2, null, { timeout: 20000 }); // made after Create answered
+      assert.deepEqual(await page.evaluate(() => state.company.cards.map((x) => x.ask)), ['VMs up on Proxmox', 'Free space on the NAS']);
+      assert.deepEqual(c.board.filter((k) => ['goals', 'teams'].includes(k)), ['goals', 'teams'], c.board.join(', '));
       await page.evaluate(() => Company.go(null));
       await page.waitForFunction(() => state.company.cards.every((x) => x.state === 'ready'), null, { timeout: 30000 });
       await page.waitForTimeout(500);

@@ -44,10 +44,11 @@ const { startServer, makeBot, writeData } = require('../helpers');
         assert.deepEqual([d.text, d.why, d.by], ['No paid ads', 'it is too early', 'you']);
         assert.equal(await page.locator('.cf-decision').first().locator('.cf-row-text span').innerText(), 'it is too early');
       } else {
-        const [floor, list] = await Promise.all(['.cf-floor', '.cf-decisions'].map((s) => page.locator(s).boundingBox()));
-        assert.ok(list.y >= floor.y + floor.height, 'under the floor on a phone');
-        const panel = await page.locator('.cf-panel').boundingBox();
-        assert.ok(list.x >= panel.x && list.x + list.width <= panel.x + panel.width + 1, 'within the panel');
+        // Under the floor and within the panel, measured at one moment: the page may still be moving into place.
+        await page.waitForFunction(() => {
+          const [floor, list, panel] = ['.cf-floor', '.cf-decisions', '.cf-panel'].map((s) => document.querySelector(s).getBoundingClientRect());
+          return floor.height > 0 && list.top >= floor.bottom && list.left >= panel.left && list.right <= panel.right + 1;
+        }, null, { timeout: 5000 });
       }
       if (shots) {
         await page.locator('.cf-decisions').scrollIntoViewIfNeeded();

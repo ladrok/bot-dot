@@ -1414,7 +1414,11 @@ const replyDrafts = (() => {
     if (mdBox && text) drawDraftMd(mdBox, text);
     else if (old && text) old.innerHTML = draftMd(text);
     else if (old) (own || old).remove();
-    else if (text) (box || row).insertAdjacentHTML('afterbegin', draftHTML(text, !box));
+    else if (text) {
+      (box || row).insertAdjacentHTML('afterbegin', draftHTML(text, !box));
+      const fresh = $('.draft .md', row);
+      if (fresh) drawDraftMd(fresh, text); // so that what is the same in the next draft stays in the page
+    }
     if (near && thread) thread.scrollTop = thread.scrollHeight;
   };
   const tick = () => {

@@ -41,10 +41,10 @@ const path = require('node:path');
       const headBox = await work.nth(0).locator('.avatar').boundingBox(), nameBox = await work.nth(0).locator('.po-meta').boundingBox();
       assert.ok(headBox.x + headBox.width <= nameBox.x, 'the head stands left of the name');
       assert.equal(await page.locator('[data-po-root], [data-po-board], [data-po-back]').count(), 0, 'no separate overview');
-      assert.ok(await page.locator('[data-cf-ov="needs"]').getByText('Which headline?').isVisible(), 'a question is in Needs you');
+      await page.locator('[data-cf-needs]').getByText('Which headline?').waitFor(); // a question is in Needs you
       assert.equal(await page.locator('[data-cf-ov="blockers"]').getByText('Which headline?').count(), 0, 'not twice');
       assert.ok(await page.locator('[data-cf-ov="replies"]').getByText('Draft ready').isVisible());
-      assert.ok(await page.locator('[data-po-team]').isVisible(), 'Team stays');
+      if (viewport.width > 600) assert.ok(await page.locator('[data-po-team]').isVisible(), 'Team stays'); // on a phone it is in the "..." menu (team-chips.cjs)
       if (viewport.width > 600) {
         const replies = await page.locator('[data-cf-ov="replies"]').boundingBox();
         const work = await page.locator('[data-cf-ov="work"]').boundingBox();

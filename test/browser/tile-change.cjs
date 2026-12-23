@@ -61,8 +61,8 @@ const { startServer, makeBot, waitFor } = require('../helpers');
     await pop.waitFor({ state: 'detached' });
     const spareTile = page.locator(`#view-dashboard [data-tile="${spare.id}"]`);
     await spareTile.click({ button: 'right' });
-    page.once('dialog', (d) => d.accept());
     await page.locator('.ask-pop [data-ask-rm]').click();
+    await page.locator('#ask-first [data-ask-yes]').click();
     await waitFor(async () => (await spareTile.count()) === 0, { what: 'the tile removed' });
 
     // A phone: a long press opens a sheet with the tile's title.

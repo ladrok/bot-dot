@@ -75,6 +75,8 @@ async function run(name, viewport, extra, browser) {
     await page.locator('[data-cf-filter="all"]').click();
 
     // ---- a late to-do on the calendar ----
+    // The calendar tile leaves the to-dos to the To-do card while that is on the board: here it stands alone.
+    await srv.api('/company', { method: 'PATCH', body: { board: ['calendar'] } });
     const tile = page.locator('.cf-cal');
     await tile.locator('.cf-cal-row', { hasText: 'Call the bank' }).waitFor({ timeout: 20000 });
     const late = tile.locator('.cf-cal-row.late', { hasText: 'Call the bank' });

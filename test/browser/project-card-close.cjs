@@ -53,7 +53,7 @@ const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 
     await page.locator('[data-pc-menu="k3"]').click();
     await page.locator('[data-pc-remove="k3"]').click();
-    await page.locator('[data-pc-card="k3"]').waitFor({ state: 'detached', timeout: 1000 });
+    await page.locator('[data-pc-card="k3"] [data-pc-undo]').waitFor({ timeout: 1000 }); // "Removed · Undo" in its place at once (#1882)
     await release();
     await waitFor(async () => !(await ids()).includes('k3'), { what: 'k3 gone' });
 

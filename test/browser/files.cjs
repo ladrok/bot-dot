@@ -59,10 +59,10 @@ const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'icon-192
 
     await fx.locator('[data-fx="view"][data-show="grid"]').click();
     await fx.locator('.fx-card[data-path="supplier-acme.png"] img').waitFor();
-    assert.ok(await fx.locator('.fx-card[data-path="supplier-acme.png"] img').evaluate((img) => img.complete && img.naturalWidth === 192), 'the image as itself');
+    assert.equal(await fx.locator('.fx-card[data-path="supplier-acme.png"] img').evaluate(async (img) => { await img.decode(); return img.naturalWidth; }), 192, 'the image as itself');
     await fx.locator('.fx-card[data-path="prices-w43.csv"]').click();
-    await fx.locator('.fx-card[data-path="prices-w42.csv"]').click({ modifiers: ['Control'] });
-    await fx.locator('.fx-card[data-path="supplier-acme.png"]').click({ modifiers: ['Control'] });
+    await fx.locator('.fx-card[data-path="prices-w42.csv"]').click({ modifiers: ['ControlOrMeta'] });
+    await fx.locator('.fx-card[data-path="supplier-acme.png"]').click({ modifiers: ['ControlOrMeta'] });
     await fx.locator('.fx-float', { hasText: '3 selected' }).waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, '02-grid.png') });
 

@@ -69,7 +69,7 @@ const WARNING = 'Not from the approved list. Make sure you trust the source.';
     page.on('pageerror', (e) => errors.push(e.message));
     const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
     const card = (a, root = '#view-needs') => page.locator(`${root} .need-card.need-tool[data-need="ask:${a.id}"]`);
-    const toastText = () => page.locator('#toast').innerText();
+    const said = () => card(STRIPE).locator('.req-error').innerText();
     // Nothing of the open card reaches past its edge, nothing in it scrolls sideways, and neither does the page.
     const sideways = (a) => card(a).evaluate((el) => {
       const box = el.getBoundingClientRect();
@@ -174,10 +174,10 @@ const WARNING = 'Not from the approved list. Make sure you trust the source.';
     await shot('tool-card-desktop');
     await page.setViewportSize(PHONE);
 
-    // A refused answer, and a server that is away: the card stays with its buttons, and a toast says why.
+    // A refused answer, and a server that is away: the card stays with its buttons, and says why itself.
     next = 'refused';
     await card(STRIPE).getByRole('button', { name: 'Install' }).click();
-    await waitFor(async () => /That request was already answered\./.test(await toastText()), { what: 'the refusal as a toast' });
+    await waitFor(async () => /That request was already answered\./.test(await said()), { what: 'the refusal on the card' });
     assert.deepEqual(answers.pop(), { id: 'stripe1', body: { yes: true, always: false } });
     assert.doesNotMatch(await card(STRIPE).getAttribute('class'), /\bdone\b/);
     assert.deepEqual(await card(STRIPE).locator('.need-actions button').allInnerTexts(), ['Decline', 'Install']);
@@ -185,7 +185,7 @@ const WARNING = 'Not from the approved list. Make sure you trust the source.';
     await card(STRIPE).getByRole('button', { name: 'Decline' }).click();
     await waitFor(() => answers.length === 1, { what: 'the answer that does not arrive' });
     assert.deepEqual(answers.pop(), { id: 'stripe1', body: { yes: false, always: false } });
-    await waitFor(async () => !/already answered/.test(await toastText()) && (await toastText()).trim().length > 0, { what: 'the failed request as a toast' });
+    await waitFor(async () => !/already answered/.test(await said()) && (await said()).trim().length > 0, { what: 'the failed request on the card' });
     assert.doesNotMatch(await card(STRIPE).getAttribute('class'), /\bdone\b/);
     assert.equal(await card(STRIPE).locator('.need-actions button').count(), 2);
     next = 'ok';

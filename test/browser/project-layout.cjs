@@ -58,7 +58,7 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
     await page.mouse.down();
     await page.mouse.move(todo.x + room.width / 2 + 5, todo.y + room.height / 2 + 5, { steps: 8 });
     const ids = await page.locator('.bc-tile').evaluateAll((l) => l.map((t) => t.dataset.tile).sort());
-    for (const id of ['days', 'goal:o1', 'work', 'todo', 'new-card']) assert.ok(ids.includes(id), `${id} on the canvas: ${ids}`);
+    for (const id of ['days', 'goal:o1', 'work', 'todo', 'files']) assert.ok(ids.includes(id), `${id} on the canvas: ${ids}`);
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-drag.png') });
     await answered(page);
     await page.mouse.up();
@@ -86,31 +86,31 @@ const clear = (l) => { for (const a of Object.keys(l)) for (const b of Object.ke
 
     // The arrows move the focused tile, and it is still the focused one once botdot's answer has drawn the page again
     // with the new place in it (ADR 130, #1876).
-    const placed = l['new-card'];
+    const placed = l.files;
     const focused = () => page.evaluate(() => document.activeElement?.dataset?.tile || document.activeElement?.tagName);
     await page.waitForTimeout(600); // botdot's `project` event for the last save has drawn the page too
-    await page.locator('.bc-tile[data-tile="new-card"]').focus();
+    await page.locator('.bc-tile[data-tile="files"]').focus();
     await answered(page);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await waitFor(async () => (await layout())['new-card'][0] !== placed[0], { what: 'moved by the keys' });
+    await waitFor(async () => (await layout()).files[0] !== placed[0], { what: 'moved by the keys' });
     await answer(page);
-    assert.equal(await focused(), 'new-card', 'the tile moved by the arrows keeps the focus after the save');
-    const moved = (await layout())['new-card'][0];
+    assert.equal(await focused(), 'files', 'the tile moved by the arrows keeps the focus after the save');
+    const moved = (await layout()).files[0];
     await page.keyboard.press('ArrowRight'); // and the keys still work on it
-    await waitFor(async () => (await layout())['new-card'][0] > moved, { what: 'moved again' });
+    await waitFor(async () => (await layout()).files[0] > moved, { what: 'moved again' });
     clear(await layout());
 
     // A save botdot refuses (#1884) goes back to botdot's board: the tile is drawn where botdot has it, not where it was moved.
-    const held = (await layout())['new-card'];
+    const held = (await layout()).files;
     await page.route('**/api/company/layout*', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 400, json: { error: 'Refused fixture' } }) : r.continue()));
-    await page.locator('.bc-tile[data-tile="new-card"]').focus();
+    await page.locator('.bc-tile[data-tile="files"]').focus();
     await page.keyboard.press('ArrowRight');
     await page.getByText('Refused fixture').waitFor({ timeout: 10000 });
     const scale = (await page.locator('.bc-wrap').boundingBox()).width / B.W;
     const wrapLeft = (await page.locator('.bc-wrap').boundingBox()).x;
-    await waitFor(async () => Math.abs((await box(page, 'new-card')).x - wrapLeft - held[0] * scale) < 2, { what: 'the refused move taken back' });
-    assert.deepEqual((await layout())['new-card'], held, 'botdot kept its own');
+    await waitFor(async () => Math.abs((await box(page, 'files')).x - wrapLeft - held[0] * scale) < 2, { what: 'the refused move taken back' });
+    assert.deepEqual((await layout()).files, held, 'botdot kept its own');
     await page.unroute('**/api/company/layout*');
 
     // A reload: the same places, and a click on a tile still clicks.

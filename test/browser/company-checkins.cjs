@@ -8,6 +8,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 const { unfoldTeams } = require('../helpers');
+const { openTeam } = require('../space-helpers');
 
 (async () => {
   const shots = process.argv[2] || null;
@@ -57,16 +58,19 @@ const { unfoldTeams } = require('../helpers');
         await page.locator('#cf-change input').press('Enter');
         await waitFor(async () => (await srv.api('/chief')).data.chats.some((x) => x.title === 'Mealwise'), { what: 'the Chief told of the change, in the project\'s own chat' });
         await page.locator('[data-cf-plan-approve]').click();
-        await page.locator('.cf-plan.approved').waitFor();
+        await page.locator('.cf-plan').waitFor({ state: 'detached' }); // approved, the plan is to-dos (#2081)
+        await page.locator('.cf-todo', { hasText: 'Book 5 parent interviews' }).waitFor();
         assert.equal((await srv.api('/company')).data.company.plan.approved, true);
 
         await page.locator('[data-cf-suggest-add]').click();
+        await page.locator('.cf-suggest').waitFor({ state: 'detached' });
+        await openTeam(page);
         await unfoldTeams(page, '.sp-keys [title^="Support Desk"]');
-        assert.equal(await page.locator('.cf-suggest').count(), 0);
         if (shots) await page.screenshot({ path: path.join(shots, `${name}-after.png`), fullPage: true });
 
         on(61, { checkins: [{ day: 30, decision: 'keep', at: null }], suggestion: null });
-        await page.reload();
+        await page.goto(srv.base); // the project again, without the chat that Change opened
+        await page.goto(`${srv.base}/#company`);
         await page.locator('.cf-checkin h2', { hasText: 'Day 60 check-in' }).waitFor({ timeout: 20000 });
         await page.locator('[data-cf-checkin="change"]').click();
         await page.locator('#view-chief textarea').waitFor();

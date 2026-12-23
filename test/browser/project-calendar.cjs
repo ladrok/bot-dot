@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { startServer, makeBot, writeData } = require('../helpers');
+const { startServer, makeBot, writeData, waitFor } = require('../helpers');
 const CAL = require('../../public/company-calendar.js');
 
 (async () => {
@@ -17,7 +17,7 @@ const CAL = require('../../public/company-calendar.js');
     const a = await makeBot(srv, { name: 'Launch Poster', color: '#e24b8a' });
     const b = await makeBot(srv, { name: 'Weekly Tracker', color: '#d9a31a' });
     assert.equal((await srv.api('/company', { method: 'POST', body: { start: 'botdot.app' } })).status, 201);
-    const base = { ...(await srv.api('/company')).data.company, board: undefined }; // every piece on the board (#780)
+    const base = { ...(await srv.api('/company')).data.company, board: ['calendar'] }; // without the To-do card, which would take the to-dos off the calendar tile
     const now = CAL.today();
     const tomorrow = CAL.addDays(now, 1);
     writeData(path.join(srv.data, 'company.json'), {
@@ -49,13 +49,21 @@ const CAL = require('../../public/company-calendar.js');
         await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
       }
 
+      let release;
+      if (name === 'wide') await page.route('**/api/company/calendar?*', async (r) => { await new Promise((done) => { release = done; }); await r.continue(); }, { times: 1 });
       await tile.locator(`[data-cf-cal-day="${tomorrow}"]`).click();
       const modal = page.locator('dialog.cf-cal-modal');
       await modal.locator('.cf-cal-list .cf-cal-row', { hasText: 'Demo call: Ana' }).waitFor();
       assert.ok((await modal.locator('.cf-month-cell').count()) % 7 === 0);
       await modal.locator(`.cf-month-cell.sel[data-cf-month-day="${tomorrow}"]`).waitFor();
       if (name === 'wide') {
+        // The month's items come in while the owner types: the words typed and the focus stay.
         await modal.locator('#cf-cal-add input[name=title]').fill('Investor call');
+        await modal.locator('#cf-cal-add').evaluate((form) => { form.dataset.old = 'yes'; });
+        await waitFor(() => !!release, { what: 'the month to be asked for' });
+        release();
+        await page.waitForFunction(() => !document.querySelector('#cf-cal-add').dataset.old);
+        assert.deepEqual(await page.evaluate(() => [document.activeElement.name, document.activeElement.value]), ['title', 'Investor call'], 'what is typed stays');
         await modal.locator('#cf-cal-add input[name=time]').fill('15:30');
         await modal.locator('#cf-cal-add .co-go').click();
         await modal.locator('.cf-cal-row', { hasText: 'Investor call' }).waitFor();
@@ -73,9 +81,12 @@ const CAL = require('../../public/company-calendar.js');
 
         await modal.locator(`[data-cf-month-day="${CAL.addDays(tomorrow, 1)}"]`).click();
         await modal.locator('.cf-cal-row', { hasText: 'Investor call (moved)' }).hover();
+        await modal.locator(`[data-cf-ev="${ev.id}"]`).click(); // deleted while it is open for a change
+        await modal.locator('#cf-cal-add input[name=day]').waitFor();
         await modal.locator(`[data-cf-ev-del="${ev.id}"]`).click();
         await page.waitForFunction((id) => !document.querySelector(`[data-cf-ev="${id}"]`), ev.id);
         assert.ok(!(await srv.api('/company')).data.company.events.some((e) => e.id === ev.id));
+        assert.deepEqual(await modal.locator('#cf-cal-add').evaluate((f) => [f.title.value, f.time.value, !!f.day]), ['', '', false], 'the fields are empty again, for a new event');
 
         const was = await modal.locator('.cf-month-head h2').innerText();
         await modal.locator('[data-cf-month="1"]').click();

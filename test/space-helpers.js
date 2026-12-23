@@ -31,6 +31,21 @@ async function headItem(page, attr) {
   await page.locator('[data-cf-head-more]').click();
   await page.locator(`[${attr}]`).click();
 }
+// A server from before `feature`: without `project-conversation` the setup is its own steps (About, Team, Start), with
+// About and the step bar, which a project set up in its conversation leaves out.
+async function withoutFeature(page, feature) {
+  await page.route('**/api/version', async (route) => {
+    const res = await route.fetch();
+    const data = await res.json();
+    await route.fulfill({ json: { ...data, features: data.features.filter((f) => f !== feature) } });
+  });
+}
+// The project's Team page: a button beside the title from 1001 px, an item of the "..." menu below it (#2547).
+async function openTeam(page) {
+  await page.locator('[data-cf-head-more]').waitFor({ timeout: 20000 });
+  if (page.viewportSize().width < 1001) await headItem(page, 'data-head-team'); else await page.locator('[data-po-team]').click();
+  await page.locator('[data-pt-root]').waitFor();
+}
 const openProjectSettings = (page) => headItem(page, 'data-head-settings');
 
-module.exports = { goSpace, openProjectBoard, headItem, openProjectSettings };
+module.exports = { goSpace, openProjectBoard, headItem, openTeam, withoutFeature, openProjectSettings };

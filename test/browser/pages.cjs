@@ -72,6 +72,7 @@ Week 43 · 16–22 Oct · from the server's own numbers
     await page.setViewportSize({ width: 1440, height: 900 });
     await viewer.locator('.dv-close').click(); // while a page is open, the settings panel waits (viewer.js)
     await page.locator('#bot-settings').click();
+    await page.locator('#bs-pages > summary').click(); // folded until opened
     const row = page.locator('#page-list .pg-row', { hasText: 'hq weekly health' });
     await row.waitFor({ timeout: 20000 });
     assert.match(await row.innerText(), /Daily at 07:00/);

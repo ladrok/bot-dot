@@ -244,11 +244,16 @@
         if (ui.reach) { try { ui.vault = await api('/vault'); } catch (err) { toast(err.message, true); ui.reach = null; } }
         Company.redraw();
         if (ui.reach) document.addEventListener('click', () => { if (ui.reach) { ui.reach = null; Company.redraw(); } }, { once: true });
-        const pick = (id) => { ui.reach = null; if (state.company?.id === c.id) edit(key, (now) => ({ [kind]: now[kind].map((n) => (n.need === need ? { need, id } : n)) })); Company.redraw(); };
-        $$('[data-reach-pick]').forEach((x) => (x.onclick = () => pick(x.dataset.reachPick)));
-        const fresh = $('[data-reach-new]');
-        if (fresh) fresh.onclick = () => { ui.reach = null; Company.redraw(); (kind === 'ssh' ? openSshKeyEditor : openLoginEditor)(...(kind === 'ssh' ? [{ onSaved: (k) => pick(k.id) }] : [null, { onSaved: (l) => pick(l.id) }])); };
       }));
+      // The open menu's entries: wired at every draw, since the page may be drawn again while it is open.
+      const gap = $('[data-reach][aria-expanded="true"]', el);
+      if (gap) {
+        const { reach: kind, need } = gap.dataset;
+        const pick = (id) => { ui.reach = null; if (state.company?.id === c.id) edit(key, (now) => ({ [kind]: now[kind].map((n) => (n.need === need ? { need, id } : n)) })); Company.redraw(); };
+        $$('[data-reach-pick]', el).forEach((x) => (x.onclick = () => pick(x.dataset.reachPick)));
+        const fresh = $('[data-reach-new]', el);
+        if (fresh) fresh.onclick = () => { ui.reach = null; Company.redraw(); (kind === 'ssh' ? openSshKeyEditor : openLoginEditor)(...(kind === 'ssh' ? [{ onSaved: (k) => pick(k.id) }] : [null, { onSaved: (l) => pick(l.id) }])); };
+      }
     });
   }
 

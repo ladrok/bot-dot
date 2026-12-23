@@ -1,5 +1,5 @@
 // Optional browser check of a team's settings (ADR 205): node test/browser/team-panel.cjs [shots dir]
-// A team's ⋯ on a project's page opens its chat's settings in the panel on the right, not a card over the board:
+// A team's ⋯ on a project's Team page opens its chat's settings in the panel on the right, not a card over the board:
 // its members with Lead and Make lead, and its reports. Both save. "Add a bot" there is the team's own picker
 // (#1051): a bot in another team says which, and the ticked one joins; ✕ takes a member out, none on the last one.
 // Scratch data only.
@@ -7,6 +7,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { startServer, makeBot, writeData } = require('../helpers');
+const { openTeam } = require('../space-helpers');
 (async () => {
   const out = process.argv[2] || null;
   const srv = await startServer();
@@ -30,16 +31,15 @@ const { startServer, makeBot, writeData } = require('../helpers');
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${srv.base}/#company`);
     await page.locator('.cf-top h1', { hasText: 'Qwotz' }).waitFor({ timeout: 20000 });
+    await openTeam(page);
     await page.locator(`[data-cf-team="${team.id}"]`).click();
-    await page.locator('#panel:not(.hidden) #view-groupsettings .gs-team').waitFor();
+    await page.locator('#panel:not(.hidden) #view-groupsettings .cf-lead-chip').waitFor();
     assert.equal(await page.locator('.cf-panel h2', { hasText: 'Dev Team' }).count(), 0, 'no floating card');
     assert.equal(await page.locator('#view-groupsettings .cf-lead-chip').count(), 1);
     await page.locator(`#view-groupsettings [data-cf-lead="${b.id}"]`).click();
     await page.waitForFunction((id) => !document.querySelector(`#view-groupsettings [data-cf-lead="${id}"]`), b.id);
-    await page.locator('#view-groupsettings [data-cf-report]').selectOption('daily');
-    await new Promise((r) => setTimeout(r, 600));
-    const t = (await srv.api('/company')).data.company.teams[0];
-    assert.equal(t.lead, b.id); assert.equal(t.report, 'daily');
+    assert.equal((await srv.api('/company')).data.company.teams[0].lead, b.id);
+    assert.equal(await page.locator('#view-groupsettings [data-cf-report]').count(), 0, 'updates are the project\'s, not a team\'s (project-updates.cjs)');
     if (out) await page.screenshot({ path: path.join(out, 'team-panel-wide.png') });
     // "Add a bot": the team's picker, the bot in another team saying which.
     const teamNow = async () => (await srv.api('/company')).data.company.teams.find((x) => x.id === team.id);

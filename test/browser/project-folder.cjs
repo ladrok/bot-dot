@@ -51,7 +51,7 @@ const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
 
     // Delete Mealwise with its folder: asked, then rm on the computer.
     await page.locator('[data-ps-back]').click();
-    await page.locator('.ct-side [data-project="p2"], [data-project="p2"]').first().click();
+    await page.locator('#rail [data-space="p2"]').click();
     await page.locator('.cf-top h1', { hasText: 'Mealwise' }).waitFor();
     await openProjectSettings(page);
     await ps.locator('.ps-top h1', { hasText: 'Mealwise' }).waitFor();
@@ -61,7 +61,7 @@ const { startServer, makeBot, writeData, fakeDocker } = require('../helpers');
     if (shots) await page.screenshot({ path: path.join(shots, 'wide-delete.png') });
     docker.answer('exec.txt', 'ok\n');
     await ask.locator('[data-confirm-delete]').click();
-    await page.locator('.cf-top h1', { hasText: 'Botdot' }).waitFor();
+    await page.waitForFunction(() => state.view === 'home'); // Home in the place of a deleted project (#837)
     assert.deepEqual((await srv.api('/company/list')).data.projects.map((p) => p.id), ['p1']);
     assert.ok(docker.calls().some((x) => x.args[0] === 'exec' && x.args.join(' ').includes("rm -rf") && x.args.join(' ').includes('Mealwise')), 'its folder deleted on the computer');
     assert.ok(!(await srv.api('/projects')).data.projects.some((p) => p.name === 'Mealwise'));

@@ -1,5 +1,6 @@
 // A team's chat is one click from the project's page (overview-board, ADR 245): a chip per team under the title opens
-// it, on a wide window and on a phone, and Team stays beside the title for who is in a team. Scratch data only.
+// it, on a wide window and on a phone, and Team stays for who is in a team: beside the title, on a phone in the "..."
+// menu (#2547). Scratch data only.
 // node test/browser/team-chips.cjs [shots dir]
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -30,7 +31,13 @@ const { startServer, makeBot, writeData } = require('../helpers');
       const chips = page.locator('.cf-teamchips [data-cf-team-chat]');
       await chips.first().waitFor();
       assert.deepEqual(await chips.locator('.sp-name').allInnerTexts(), ['Infra', 'Releases'], 'a chip per team');
-      assert.ok(await page.locator('[data-po-team]').isVisible(), 'Team stays');
+      if (viewport.width > 1000) assert.ok(await page.locator('[data-po-team]').isVisible(), 'Team stays');
+      else {
+        await page.locator('[data-cf-head-more]').click();
+        await page.locator('[data-head-team]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('[data-head-team]').waitFor({ state: 'detached' });
+      }
       const top = await page.locator('.cf-top').boundingBox(), strip = await page.locator('.cf-teamchips').boundingBox();
       assert.ok(strip.y >= top.y + top.height - 1, 'the chips stand under the title');
       if (shots) await page.screenshot({ path: path.join(shots, `team-chips-${viewport.width}.png`) });

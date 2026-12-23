@@ -5,6 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
@@ -235,6 +236,37 @@ test('the feedback route takes a larger body, past which it says so in plain wor
   assert.match(huge.data.error, /too much to send at once: at most 3 screenshots of 5 MB/);
   assert.equal((await door.browser().post('/sign-in', { credential: { id: 'x'.repeat(70 * 1024) } })).status, 413);
   assert.equal((await (await admin()).post('/admin/share', { pad: 'x'.repeat(70 * 1024) })).status, 413);
+});
+
+// A sender that listens only once it has sent all of it, as Firefox does and an iPhone may: `size` bytes of a JSON text. Resolves
+// with the answer, how much of the body went, and the connection's error if it broke first.
+const sendsFirst = (p, cookie, size) => new Promise((resolve) => {
+  const s = net.connect(door.port, '127.0.0.1');
+  const chunk = Buffer.alloc(1024 * 1024, 'x');
+  let sent = 0;
+  let answer = '';
+  let broke = null;
+  s.pause();
+  s.on('data', (c) => { answer += c; });
+  s.on('error', (e) => { broke = e.code; });
+  s.on('close', () => resolve({ answer, sent, broke }));
+  const more = () => {
+    if (sent >= size) return s.resume();
+    const part = chunk.subarray(0, Math.min(chunk.length, size - sent));
+    s.write(part, (e) => { if (!e) { sent += part.length; more(); } });
+  };
+  s.write(`POST ${p} HTTP/1.1\r\nHost: ${new URL(door.origin).host}\r\nCookie: ${cookie}\r\nX-Bot-Dot: 1\r\nContent-Type: application/json\r\nContent-Length: ${size}\r\n\r\n`, more);
+});
+
+test('one who sends too much and listens only after it still gets the sentence; one who never stops is cut off', async () => {
+  const mia = await owner('mia');
+  const r = await sendsFirst('/front-door/feedback', mia.cookie(), 28 * 1024 * 1024);
+  assert.equal(r.broke, null, `the connection held to the end (${r.sent} bytes went)`);
+  assert.match(r.answer, /^HTTP\/1\.1 413 [\s\S]*That is too much to send at once: at most 3 screenshots of 5 MB/);
+  const other = await sendsFirst('/sign-in', '', 8 * 1024 * 1024);
+  assert.match(other.answer, /^HTTP\/1\.1 413 /, 'the same on a route that takes 64 KB');
+  const endless = await sendsFirst('/sign-in', '', 512 * 1024 * 1024);
+  assert.ok(endless.sent < 64 * 1024 * 1024, `not read on for ever (${endless.sent} bytes went)`);
 });
 
 test("deleting a report removes its screenshots, and deleting an account removes its reports' screenshots", async () => {

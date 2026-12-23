@@ -40,6 +40,9 @@ Object.assign(B.computers, STUBS);
 beforeEach(() => { asked = []; on.clear(); });
 const stops = (bot) => asked.filter(([what, id]) => what === 'stop' && id === bot.id).length;
 
+// When the bot's hold started, as botdot saved it. A hold starts as its run ends, however long that took.
+const heldSince = (bot) => Date.parse(JSON.parse(fs.readFileSync(path.join(process.env.BOT_DOT_DATA, 'computer-holds.json'), 'utf8'))[bot.id].since);
+
 // A run of the bot that uses its computer (unless told not to) and, with keepOn, keeps it on for the owner.
 async function run(bot, { keepOn = false, uses = true, ...how } = {}) {
   hold();
@@ -140,10 +143,12 @@ test('a hold ends by itself 1 hour after it started, and the computer is turned 
 
 test('the hour counts from when the hold started, not from a later run of a job or another bot', async () => {
   const bot = B.bots.create({ name: 'Counted', prompt: 'Keep the mail.', computer: 'linux' });
-  const started = Date.now();
   await run(bot, { keepOn: true });
+  const started = heldSince(bot);
   await run(bot, { prompt: 'The Chief asks', startedBy: 'chief' });
-  await B.keepHeldComputers(started + 60 * 60_000 + 1000);
+  await B.keepHeldComputers(started + 60 * 60_000 - 1);
+  assert.equal(stops(bot), 0, 'not before the hour');
+  await B.keepHeldComputers(started + 60 * 60_000);
   assert.equal(stops(bot), 1);
 });
 
@@ -246,8 +251,8 @@ test('"Turn off" while a held computer is being turned on again leaves it off', 
 
 test('a saved hold comes back after a restart of botdot, and the hour still counts from its start', async () => {
   const bot = B.bots.create({ name: 'Restarted', prompt: 'Keep the mail.', computer: 'linux' });
-  const started = Date.now();
   await run(bot, { keepOn: true });
+  const started = heldSince(bot);
   on.delete(bot.id);
   asked = [];
   // botdot starts again: a fresh lib/bots.js reads what was saved in the same data folder.
@@ -255,8 +260,8 @@ test('a saved hold comes back after a restart of botdot, and the hour still coun
   const again = require('../lib/bots');
   Object.assign(again.computers, STUBS); // its own view of the computers, by bot id (#105)
   const mine = () => asked.filter(([, id]) => id === bot.id).map(([what]) => what);
-  await again.keepHeldComputers(started + 59 * 60_000);
+  await again.keepHeldComputers(started + 60 * 60_000 - 1);
   assert.deepEqual(mine(), ['ensure']);
-  await again.keepHeldComputers(started + 60 * 60_000 + 1000);
+  await again.keepHeldComputers(started + 60 * 60_000);
   assert.deepEqual(mine(), ['ensure', 'stop']);
 });

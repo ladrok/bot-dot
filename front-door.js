@@ -69,7 +69,7 @@
 //                     it is the account's name. Unset: no Subscription row
 const fs = require('fs');
 const http = require('http');
-const { watchRequestBody } = require('./lib/routes/http');
+const { watchRequestBody, drained } = require('./lib/routes/http');
 const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
@@ -365,6 +365,8 @@ const { PUSH_SESSION_HEADER } = require('./lib/web-push');
 const chatgptPort = chatgpt.localPort({ origin: ORIGIN, host: HOST, port: PORT, account: ONE_ACCOUNT, managed: MANAGED });
 const COOKIE = 'botdot_session';
 const BODY_MAX = 64 * 1024;
+// What is still read, and dropped, of a body past its limit, before the front door hangs up on it (readJson).
+const DROPPED_MAX = 32 * 1024 * 1024;
 // A Feedback report with its screenshots (#223): three of 5 MB as base64, and the text. Every other route keeps BODY_MAX.
 const FEEDBACK_BODY_MAX = Math.ceil((store.SCREENSHOTS_MAX * store.SCREENSHOT_BYTES * 4) / 3) + BODY_MAX;
 const FEEDBACK_TOO_LARGE = `That is too much to send at once: at most ${store.SCREENSHOTS_MAX} screenshots of 5 MB each go in one report.`;
@@ -967,18 +969,23 @@ function html(res, status, text) {
 // The session's cookie, kept for 400 days (the most a browser keeps), or with no token, cleared.
 const sessionCookie = (token) => `${COOKIE}=${token || ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? 34560000 : 0}${ORIGIN.protocol === 'https:' ? '; Secure' : ''}`;
 
-// max: the most bytes read (BODY_MAX unless said); past it, a 413 with `tooLarge` as its sentence.
+// max: the most bytes kept (BODY_MAX unless said); past it, a 413 with `tooLarge` as its sentence. The rest is read and
+// dropped first: a sender whose connection closes while it still sends often never sees the answer, and its app says that
+// botdot can't be reached (#2601). One that sends more than DROPPED_MAX past the limit is cut off.
 function readJson(req, { max = BODY_MAX, tooLarge = 'Too large' } = {}) {
   return new Promise((resolve, reject) => {
     let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
+    let chunks = [];
+    const take = (c) => {
       size += c.length;
-      // Read no further: the answer says so, and the connection ends with it (Connection: close).
-      if (size > max) { req.removeAllListeners('data'); req.pause(); reject(Object.assign(new Error(tooLarge), { status: 413 })); return; }
-      chunks.push(c);
-    });
+      if (size <= max) return chunks.push(c);
+      chunks = null;
+      req.off('data', take);
+      drained(req, DROPPED_MAX).then(() => reject(Object.assign(new Error(tooLarge), { status: 413 }))); // the answer closes the connection
+    };
+    req.on('data', take);
     req.on('end', () => {
+      if (!chunks) return;
       try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(Object.assign(new Error('Not JSON'), { status: 400 })); }
     });
     req.on('error', reject);

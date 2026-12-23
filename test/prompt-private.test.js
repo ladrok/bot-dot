@@ -12,7 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startServer, restartServer, makeBot, heldRun, seedRuns, waitFor, self, writeData, BOT_TO_BOT_RUN } = require('./helpers');
-const { ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
+const { LIMIT_ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
 const { scratchMemory } = require('./memory-helpers');
 const { inert, fit, INERT_NOTE, nowNote, lookupLine } = require('../lib/prompt-text');
 const { claudeTooOld, friendlyProblem } = require('../lib/problems');
@@ -441,7 +441,7 @@ test('with a Claude Code too old for the prompt file, botdot says so at start an
 });
 
 test('the file is gone after the time limit, and one a killed botdot left is removed at the next start', async (t) => {
-  let b = await startServer({ env: ON_SIGNAL });
+  let b = await startServer({ env: LIMIT_ON_SIGNAL });
   t.after(async () => { b.unhold(); await b.stop(); fs.rmSync(b.dir, { recursive: true, force: true }); });
   const bot = await makeBot(b);
   const limited = await heldRun(b, bot, 'Work too long');

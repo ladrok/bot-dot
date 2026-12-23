@@ -244,6 +244,16 @@ test('every chart has a Data toggle with its numbers as a table, and its source 
   assert.doesNotMatch(html, /#[0-9a-f]{3,6}\b/i);
 });
 
+test('a pie\'s slices and its legend take the six colours in turn, and again fainter from the seventh', () => {
+  const html = draw({ type: 'pie', slices: Array.from({ length: 8 }, (_, i) => ({ label: `S${i}`, value: 1 })), source: 's' });
+  const want = [0, 1, 2, 3, 4, 5].map(String).concat('0 av-again', '1 av-again');
+  assert.deepEqual([...html.matchAll(/<circle class="av-s([^"]+)"/g)].map((m) => m[1]), want);
+  assert.deepEqual([...html.matchAll(/<i class="av-bg-s([^"]+)"/g)].map((m) => m[1]), want);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
+  assert.match(css, /\.av-pie \.av-again \{ opacity: \.6; \}/);
+  assert.match(css, /\.av-pie circle \{ fill: none; stroke-linecap: butt; \}/, 'round ends, as the page gives every svg, would run each slice into the next');
+});
+
 test('a histogram names its bins by their range, with the unit there and not on the counts', () => {
   const html = draw({ type: 'histogram', values: [1, 2, 2, 9], bins: 2, unit: 'min', source: 's' });
   assert.match(html, /<span class="kit-y top">3<\/span><span class="kit-y bottom">0<\/span>/);

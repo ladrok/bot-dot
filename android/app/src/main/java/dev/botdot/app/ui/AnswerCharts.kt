@@ -57,12 +57,11 @@ import kotlin.math.max
  * toggle that shows its numbers as a table, and TalkBack reads a chart as one line that says what it is and where its numbers are.
  */
 
-/** A series' colour by its number; colour is never the only way to tell them apart (the legend names each). */
+/** A series' colour by its number (ViewDraw.seriesColor); colour is never the only way to tell them apart (the legend names each). */
 @Composable
 internal fun seriesColor(i: Int): Color {
-    val p = LocalPaper.current
-    val base = listOf(p.mention, p.ok, p.warn, p.err, p.muted, p.dot)[i % 6]
-    return if (i < 6) base else base.copy(alpha = 0.6f)
+    val base = tint(ViewDraw.seriesColor(i), LocalPaper.current.mention)
+    return if (ViewDraw.seriesAgain(i)) base.copy(alpha = 0.6f) else base
 }
 
 /** A chart-like component, with its source under it and its Data toggle. */

@@ -4,14 +4,14 @@ import BotdotShared
 
 // The charts of an answer view (Android's AnswerCharts.kt): line, area, bar, stacked and horizontal bars and a histogram,
 // a pie or ring, a scatter, a sparkline and a gauge. A chart and a histogram are the Board's own (ChartBlock).
-// A bot names a series by its number, never a colour: the series take the system's colours in turn, and the legend names
+// A bot names a series by its number, never a colour: the series take the colours of ViewDraw.seriesColor in turn, and the legend names
 // each. Every chart has a "Data" toggle that shows its numbers as a table, and VoiceOver reads a chart as one line that
 // says what it is and where its numbers are (ViewDraw.chartSpoken).
 
-/// A series' colour by its number; colour is never the only way to tell them apart.
+/// A series' colour by its number (ViewDraw.seriesColor); colour is never the only way to tell them apart.
 func seriesColor(_ i: Int) -> Color {
-    let base: [Color] = [.accentColor, .green, .orange, .red, .gray, .primary]
-    return i < base.count ? base[i] : base[i % base.count].opacity(0.6)
+    let base = Board.tint(ViewDraw.shared.seriesColor(i: Int32(i)), .accentColor)
+    return ViewDraw.shared.seriesAgain(i: Int32(i)) ? base.opacity(0.6) : base
 }
 
 /// A chart-like component, with its source under it and its Data toggle.

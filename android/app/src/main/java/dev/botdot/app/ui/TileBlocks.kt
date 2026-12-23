@@ -103,6 +103,7 @@ fun tint(c: String?, fallback: Color, words: Boolean = false): Color {
         "faint" -> p.faint
         "muted" -> p.muted
         "text" -> p.text
+        "mention-text" -> p.mentionText // an answer's fourth series (ViewDraw.seriesColor)
         else -> parseColor(c, fallback)
     }
 }

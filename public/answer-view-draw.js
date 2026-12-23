@@ -112,18 +112,20 @@ const AnswerViews = (() => {
     return figure(n, ctx, path, kitChart(block, TINT.accent, seriesTint), 'pb-card');
   }
 
+  // A slice's class: its colour by its number, the six again and fainter from the seventh, as on the phones.
+  const sliceClass = (of, i) => `${of}${i % 6}${i < 6 ? '' : ' av-again'}`;
   // A pie or a ring: each slice a stroke of one circle, as long as its share (pathLength 100), and the legend with its numbers.
   function pie(n, ctx, path) {
     const total = n.slices.reduce((a, s) => a + s.value, 0);
     let at = 0;
     const slices = total > 0 ? n.slices.map((s, i) => {
       const share = (s.value / total) * 100;
-      const out = share > 0 ? `<circle class="av-s${i % 6}" r="${n.donut ? 15.9155 : 8}" cx="21" cy="21" pathLength="100" stroke-dasharray="${share.toFixed(3)} ${(100 - share).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}"></circle>` : '';
+      const out = share > 0 ? `<circle class="${sliceClass('av-s', i)}" r="${n.donut ? 15.9155 : 8}" cx="21" cy="21" pathLength="100" stroke-dasharray="${share.toFixed(3)} ${(100 - share).toFixed(3)}" stroke-dashoffset="${(-at).toFixed(3)}"></circle>` : '';
       at += share;
       return out;
     }).join('') : '';
     const unit = n.unit ? ` ${n.unit}` : '';
-    const legend = n.slices.map((s, i) => `<li><i class="av-bg-s${i % 6}"></i><span>${esc(s.label)}</span><b>${esc(num(s.value) + unit)}</b>${total > 0 ? `<small>${Math.round((s.value / total) * 100)}%</small>` : ''}</li>`).join('');
+    const legend = n.slices.map((s, i) => `<li><i class="${sliceClass('av-bg-s', i)}"></i><span>${esc(s.label)}</span><b>${esc(num(s.value) + unit)}</b>${total > 0 ? `<small>${Math.round((s.value / total) * 100)}%</small>` : ''}</li>`).join('');
     const drawing = `${n.title ? title(n.title, 'kit-chart-title') : ''}<div class="av-pie"><svg viewBox="0 0 42 42" class="${n.donut ? 'ring' : 'disc'}" aria-hidden="true">${slices}</svg><ul class="av-legend">${legend}</ul></div>`;
     return figure(n, ctx, path, drawing, 'pb-card', 'group'); // its legend is text a reader reads
   }

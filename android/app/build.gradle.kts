@@ -132,6 +132,9 @@ android {
         // Answer views, drawn from the catalog the server hands out (AnswerViewUiTest, #1626).
         val uiCatalog = rootProject.file("../lib/ui-catalog.json")
         unitTests.all { it.systemProperty("uiCatalog", uiCatalog.path); it.inputs.file(uiCatalog) }
+        // The colours an answer's series take in turn, as on the web page (SeriesColorTest, #2592).
+        val chartCases = rootProject.file("../test/fixtures/chart-cases.json")
+        unitTests.all { it.systemProperty("chartCases", chartCases.path); it.inputs.file(chartCases) }
         // Which reply is a document, as the web page decides it (DocumentOpenTest, #348).
         val documentCases = rootProject.file("../test/fixtures/document-cases.json")
         unitTests.all { it.systemProperty("documentCases", documentCases.path); it.inputs.file(documentCases) }

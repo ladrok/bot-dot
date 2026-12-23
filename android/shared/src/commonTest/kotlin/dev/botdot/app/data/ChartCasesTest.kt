@@ -1,5 +1,6 @@
 package dev.botdot.app.data
 
+import dev.botdot.app.answerview.ViewDraw
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -46,6 +47,14 @@ class ChartCasesTest {
             val block = Block(type = "chart", points = listOf(1.0, 2.0), color = c["block"]?.jsonPrimitive?.content, series = series)
             assertEquals(c.getValue("colors").jsonArray.map { it.jsonPrimitive.contentOrNull }, BoardChart.colors(block, c["tile"]?.jsonPrimitive?.content), c.getValue("name").jsonPrimitive.content)
         }
+    }
+
+    /** #2592: the first is the chart's own, the mention blue on a page and in an answer. */
+    @Test fun anAnswersSeriesHaveTheWebPagesColours() {
+        val want = Json.parseToJsonElement(fixture("chartCases")).jsonObject.getValue("answerColors").jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(want, (0..5).map { ViewDraw.seriesColor(it) ?: "mention" })
+        assertEquals(want, (6..11).map { ViewDraw.seriesColor(it) ?: "mention" }, "the same again")
+        assertEquals(listOf(5 to false, 6 to true), listOf(5, 6).map { it to ViewDraw.seriesAgain(it) }, "and fainter")
     }
 
     private fun numbers(rows: JsonArray): List<List<Double>> = rows.map { r -> r.jsonArray.map { it.jsonPrimitive.double } }

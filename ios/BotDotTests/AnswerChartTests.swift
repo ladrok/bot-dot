@@ -30,6 +30,7 @@ final class AnswerChartTests: XCTestCase {
         ("stacked-below", #"{"type":"chart","style":"stacked","title":"Cash","unit":"k","labels":["Mon","Fri"],"series":[{"label":"In","points":[2,5,3,0,-2]},{"label":"Out","points":[-3,1,-4,null,-1]},{"label":"Other","points":[1,0,-1,2,-3]}],"source":"CRM"}"#),
         ("bars-below", #"{"type":"chart","style":"bar","labels":["Mon","Wed"],"series":[{"points":[-2,-4,-1]}],"source":"CRM"}"#),
         ("hbar", #"{"type":"chart","style":"hbar","title":"Stores","unit":"k","labels":["Kraków","Warszawa","Gdynia"],"series":[{"points":[2,4,null]}],"source":"CRM"}"#),
+        ("six", #"{"type":"chart","style":"stacked","title":"Six","labels":["Mon","Tue"],"series":[{"label":"A","points":[2,3]},{"label":"B","points":[2,2]},{"label":"C","points":[2,3]},{"label":"D","points":[2,2]},{"label":"E","points":[2,3]},{"label":"F","points":[2,2]}],"source":"CRM"}"#),
         ("histogram", #"{"type":"histogram","title":"Calls","unit":"min","values":[1,2,2,3,5,8],"bins":3,"source":"Log"}"#),
         ("missing", #"{"type":"chart","title":"Visits","series":[{"label":"EU","points":[null,null]},{"label":"US","points":[null,null]}],"source":"Log"}"#),
     ]
@@ -172,10 +173,42 @@ final class AnswerChartTests: XCTestCase {
         }
     }
 
+    /// #2592: the series and slices take the web page's colours in turn (chart-cases.json, `answerColors`), and no two look alike.
+    func testTheSixColoursOfTheSeriesAreTheSharedOnesAndToldApart() throws {
+        let data = try Data(contentsOf: repo.appendingPathComponent("test/fixtures/chart-cases.json"))
+        let names = try XCTUnwrap((JSONSerialization.jsonObject(with: data) as? [String: Any])?["answerColors"] as? [String])
+        XCTAssertEqual(names.count, 6)
+        XCTAssertEqual((0..<6).map { ViewDraw.shared.seriesColor(i: $0) ?? "mention" }, names)
+        for scheme in [ColorScheme.light, .dark] {
+            let six = try (0..<6).map { i in try Pixels(seriesColor(i).frame(width: 4, height: 4), scheme).at(0.5, 0.5) }
+            let named = try names.map { n in try Pixels(Board.tint(n == "mention" ? nil : n, .accentColor).frame(width: 4, height: 4), scheme).at(0.5, 0.5) }
+            XCTAssertEqual(six, named, "\(scheme): each the colour of its name")
+            let seventh = try Pixels(seriesColor(6).frame(width: 4, height: 4), scheme).at(0.5, 0.5)
+            XCTAssertGreaterThan(apart(seventh, six[0]), 11, "\(scheme): the seventh is the first, fainter")
+            assertColor(six[3], scheme == .dark ? [0x7c, 0xc0, 0xff] : [0x15, 0x50, 0x8a], "\(scheme): the fourth, the web page's")
+            for i in 0..<6 {
+                for j in 0..<i { XCTAssertGreaterThan(apart(six[i], six[j]), 11, "\(scheme): \(names[j]) and \(names[i]), \(six[j]) \(six[i])") }
+            }
+        }
+    }
+
+    /// How far apart two colours look: 100 times their distance in OKLab, as test/chart-plot.test.js measures it.
+    private func apart(_ a: [Int], _ b: [Int]) -> Double {
+        func lab(_ c: [Int]) -> [Double] {
+            let v = c.map { Double($0) / 255 }.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            let l = cbrt(0.4122214708 * v[0] + 0.5363325363 * v[1] + 0.0514459929 * v[2])
+            let m = cbrt(0.2119034982 * v[0] + 0.6806995451 * v[1] + 0.1073969566 * v[2])
+            let s = cbrt(0.0883024619 * v[0] + 0.2817188376 * v[1] + 0.6299787005 * v[2])
+            return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+        }
+        return 100 * zip(lab(a), lab(b)).map { ($0 - $1) * ($0 - $1) }.reduce(0, +).squareRoot()
+    }
+
     /// With ANSWER_SHOTS set (TEST_RUNNER_ANSWER_SHOTS for xcodebuild), the charts as the simulator draws them in an answer, light and dark, to that folder.
     func testShots() throws {
         guard let dir = ProcessInfo.processInfo.environment["ANSWER_SHOTS"] else { throw XCTSkip("no ANSWER_SHOTS") }
-        let nodes = try charts.map { ($0.0, try node($0.1)) }
+        let pie = #"{"type":"pie","title":"Eight","slices":[\#((1...8).map { #"{"label":"S\#($0)","value":2}"# }.joined(separator: ","))],"source":"CRM"}"#
+        let nodes = try (charts + [("pie", pie)]).map { ($0.0, try node($0.1)) }
         for scheme in [ColorScheme.light, .dark] {
             let page = LazyVGrid(columns: [GridItem(), GridItem()], spacing: 24) { ForEach(nodes, id: \.0) { ViewChart(n: $0.1) } }
                 .padding().frame(width: 780).background(Color(.systemBackground)).environment(\.colorScheme, scheme)

@@ -6,7 +6,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, ownSeen } = require('./front-door-helpers');
 
 let door, stub;
 const stands = {};
@@ -80,7 +80,7 @@ test("the admin moves an account's computer on the admin page; its owner can't; 
   // The owner's own request, passed on by the front door, never carries the front door's header.
   const own = await bob.post('/api/settings/computer', { place: 'linux' }, { 'X-Botdot-Room': '1' });
   assert.equal(own.status, 403);
-  assert.equal(stands.bob.seen.at(-1).headers['x-botdot-room'], undefined);
+  assert.equal(ownSeen(stands.bob).at(-1).headers['x-botdot-room'], undefined);
 
   // The size of its Boat PC (ADR 163): the admin's too, and in the list only while the computer is there.
   const rows = Object.fromEntries((await a.get('/admin/accounts')).data.accounts.map((x) => [x.name, x.boatSize]));

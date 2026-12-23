@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, ownSeen } = require('./front-door-helpers');
 
 const SETUP_KEY = crypto.randomBytes(32).toString('base64url');
 
@@ -42,9 +42,9 @@ test('managed, one account: suspend pauses the owner, who signs in to "paused" o
   const page = await b.get('/');
   assert.equal(page.status, 503);
   assert.match(page.text, /paused by the admin/);
-  const before = owner.seen.length;
+  const before = ownSeen(owner).length;
   await b.get('/api/bots');
-  assert.equal(owner.seen.length, before, 'no request reaches its botdot server');
+  assert.equal(ownSeen(owner).length, before, 'no request reaches its botdot server');
   assert.deepEqual(ask(door, env, 'suspend'), { state: 'suspended', accounts: [] }, 'suspended already: nothing changes');
 
   assert.deepEqual(ask(door, env, 'resume'), { state: 'resumed', accounts: ['owner'] });

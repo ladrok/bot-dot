@@ -825,10 +825,10 @@ test('a failed job cancels the rest of its run, from a workflow that only that r
   assert.deepEqual(stop.permissions, { actions: 'write' });
   // Pull requests only: the Tests run on main keeps its full result.
   assert.equal(stop.jobs.watch.if, "github.event.workflow_run.event == 'pull_request'");
-  // The token has 1,000 calls an hour for every workflow: one call a loop (the attempt's jobs), a minute apart, and an
-  // end after a few errors in a row instead of a loop that hides them.
+  // The token has 1,000 calls an hour for every workflow: one call a loop (the attempt's jobs), a minute apart, one more
+  // once a job failed (the test below), and an end after a few errors in a row instead of a loop that hides them.
   const script = stop.jobs.watch.steps[0].run;
-  assert.equal(script.match(/gh api /g).length, 1, 'one API call in the loop');
+  assert.deepEqual(script.match(/gh api "[^"]*"/g), ['gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100"', 'gh api "repos/$GH_REPO/actions/runs/$RUN_ID"']);
   assert.match(script, /sleep 60\b/);
   assert.match(script, /errors" -ge \d+/);
   assert.doesNotMatch(script, /\|\| true\s*\)/, 'a failed read is not hidden');
@@ -841,4 +841,49 @@ test('a failed job cancels the rest of its run, from a workflow that only that r
   // The one check `server` passes only when every job it needs succeeded: a cancelled one is not a pass.
   const aggregate = workflows['tests.yml'].jobs.server;
   assert.match(aggregate.steps[0].run, /\[ "\$TESTS" = success \] && \[ "\$LINT" = success \]/);
+});
+
+// The script itself, with a stand-in `gh`: GitHub cancels a run, not one attempt of it, so the watcher of an attempt that is
+// over once cancelled the re-run started right after it (#2597).
+test('the watcher cancels only while the attempt it was started for goes on', () => {
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  const script = readWorkflows(WORKFLOWS)['stop-failed-run.yml'].jobs.watch.steps[0].run;
+  const FAILED = 'completed\tfailure\tserver-tests (2)\nin_progress\t\tandroid';
+  // jobs, runs: what each read of the attempt's jobs and of the run answers, in turn, the last one again and again; null: it fails.
+  const watch = ({ jobs, runs = [] }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-failed-run-'));
+    try {
+      const answers = (name, list) => list.forEach((a, i) => { if (a !== null) fs.writeFileSync(path.join(dir, `${name}-${i + 1}`), a); });
+      answers('jobs', jobs);
+      answers('run', runs);
+      fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/bash
+echo "$*" >> "${dir}/calls"
+[ "$1 $2" = "run cancel" ] && exit 0
+case "$2" in
+  */attempts/2/jobs*) name=jobs; last=${jobs.length} ;;
+  */runs/77) name=run; last=${runs.length} ;;
+  *) exit 9 ;;
+esac
+n=$(cat "${dir}/$name-n" 2>/dev/null || echo 0)
+n=$((n < last ? n + 1 : last))
+echo "$n" > "${dir}/$name-n"
+cat "${dir}/$name-$n" 2>/dev/null
+`, { mode: 0o755 });
+      fs.writeFileSync(path.join(dir, 'sleep'), '#!/bin/bash\n', { mode: 0o755 });
+      const r = spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', timeout: 30_000, env: { PATH: `${dir}:${process.env.PATH}`, GH_REPO: 'o/r', RUN_ID: '77', ATTEMPT: '2' } });
+      const calls = fs.readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n');
+      return { status: r.status, cancelled: calls.filter((c) => c.startsWith('run cancel')), calls: calls.length };
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  const going = 'in_progress\t\tserver-tests (2)';
+  assert.deepEqual(watch({ jobs: [FAILED], runs: ['3 in_progress'] }).cancelled, [], 'a re-run has started: it is left alone');
+  assert.deepEqual(watch({ jobs: [going, FAILED], runs: ['2 in_progress'] }), { status: 0, cancelled: ['run cancel 77'], calls: 4 }, 'a failure in the attempt that goes on');
+  assert.deepEqual(watch({ jobs: [FAILED], runs: ['3 queued'] }).cancelled, [], 'one that waits for a runner too');
+  assert.deepEqual(watch({ jobs: [FAILED], runs: ['2 completed'] }), { status: 0, cancelled: [], calls: 2 }, 'the attempt is over: nothing to cancel');
+  assert.deepEqual(watch({ jobs: [FAILED], runs: [null, '2 in_progress'] }).cancelled, ['run cancel 77'], 'a run that could not be read is asked again');
+  assert.deepEqual(watch({ jobs: [FAILED], runs: [null] }), { status: 1, cancelled: [], calls: 6 }, 'and given up after three times, not cancelled blindly');
+  assert.equal(watch({ jobs: [null, null, going, null, null, 'completed\tsuccess\tserver-tests (2)'] }).status, 0, 'only errors in a row count');
+  assert.deepEqual(watch({ jobs: [null] }), { status: 1, cancelled: [], calls: 3 }, 'jobs that cannot be read');
+  assert.deepEqual(watch({ jobs: [going, 'completed\tsuccess\tserver-tests (2)'] }), { status: 0, cancelled: [], calls: 2 }, 'a run where nothing failed');
 });

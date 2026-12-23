@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
+const { startFrontDoor, standIn, seenOf, ownSeen } = require('./front-door-helpers');
 const store = require('../lib/front-door/store');
 
 let door, requests, status;
@@ -258,11 +258,11 @@ test('Update asks the machine once, with a file no account can be named, and say
 
 test('only the admin\'s session reaches the update: another account is answered as if there were none', async () => {
   const b = await bob();
-  const was = stands.bob.seen.length;
+  const was = ownSeen(stands.bob).length;
   assert.equal((await b.get('/admin/update')).status, 404);
   assert.equal((await b.post('/admin/update', {})).status, 404);
   assert.deepEqual(asked().filter((f) => f === 'UPDATE'), []);
-  assert.equal(stands.bob.seen.length, was, 'not passed to its botdot server either');
+  assert.equal(ownSeen(stands.bob).length, was, 'not passed to its botdot server either');
   const nobody = door.browser();
   assert.equal((await nobody.post('/admin/update', {})).status, 401);
   // A write from another site's page, without the header.

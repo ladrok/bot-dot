@@ -201,6 +201,29 @@ test('the folder is listed whole, however long the answer, and names of any byte
   await waitFor(() => ![...boat.files.keys()].some((f) => SCRIPT.test(f)), { what: 'the answer to be gone from the machine' });
 });
 
+test('a listing that boat.dev gave up on leaves nothing in /tmp, whatever of the answer came', async () => {
+  const gaveUp = [
+    { timedOut: true, exitCode: null }, // before the script had written its size
+    { timedOut: true, exitCode: null, stdout: '12\nb2sgM' }, // in the middle of the answer
+    { exitCode: null }, // no end of it is known
+    { exitCode: 137 }, // killed there, with nothing said
+    { exitCode: 137, stdout: '12\nb2sgM' }, // or in the middle of its answer
+  ];
+  for (const answer of gaveUp) {
+    let left = null;
+    boat.state.run = (command, x) => {
+      const to = command.match(SCRIPT)?.[0];
+      if (!to || command.startsWith('rm ')) return played(command, x);
+      left = to;
+      boat.files.set(to, Buffer.from('half a list'));
+      return answer;
+    };
+    assert.equal((await srv.api(ws('ann', '?root=computer&path='))).status, 502, JSON.stringify(answer));
+    assert.ok(left, 'the script had begun');
+    await waitFor(() => !boat.files.has(left), { what: `the file to be gone after ${JSON.stringify(answer)}` });
+  }
+});
+
 test("the address of the screen's stream comes with what a drop onto it needs", async () => {
   boat.state.desktopUrl = 'https://stream.example/desk';
   const d = await srv.api('/bots/ann/computer/desktop', { method: 'POST', body: {} });

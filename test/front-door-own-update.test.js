@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
+const { startFrontDoor, standIn, seenOf, ownSeen } = require('./front-door-helpers');
 
 const DAY = 24 * 3600_000;
 let door, requests, status;
@@ -258,7 +258,7 @@ test('the front door on the new version serves an account still on the version b
   assert.equal(version.data.version, '0123456');
   const passed = await b.post('/api/bots', { name: 'x' });
   assert.equal(passed.status, 200);
-  assert.equal(stands.bob.seen.at(-1).headers['x-botdot-account'], 'bob');
+  assert.equal(ownSeen(stands.bob).at(-1).headers['x-botdot-account'], 'bob');
   const ws = await door.upgrade('/api/stream', { Cookie: b.cookie() });
   assert.match(ws, /^HTTP\/1\.1 101/);
   assert.match(ws, /Account: bob/);

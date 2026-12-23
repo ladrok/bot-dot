@@ -9,7 +9,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, ownSeen } = require('./front-door-helpers');
 const { waitFor } = require('./helpers');
 const rooms = require('../lib/front-door/rooms');
 
@@ -281,7 +281,7 @@ test("a person's own x-botdot-room never reaches an account, and a deleted accou
   const gus = await owner('gus');
   const sent = await gus.get('/api/anything', { 'x-botdot-room': '1' });
   assert.equal(sent.status, 200);
-  assert.equal(stands.gus.seen.at(-1).headers['x-botdot-room'], undefined);
+  assert.equal(ownSeen(stands.gus).at(-1).headers['x-botdot-room'], undefined);
   const room = (await a.post('/front-door/rooms', { name: 'With gus' })).data.room;
   await a.post(`/front-door/rooms/${room.id}/invite`, { account: 'gus' });
   await gus.post(`/front-door/rooms/${room.id}/accept`, {});

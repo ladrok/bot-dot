@@ -159,12 +159,22 @@ object ViewDraw {
     /** A product's line under its name: its price and its store. */
     fun productLine(o: ViewItem): String = listOfNotNull(o.text("price"), o.text("store")).filter { it.isNotEmpty() }.joinToString(" · ")
 
-    /** The colour names the series of a chart take in turn, as the block kit names them (each phone's seriesColor has the same order); null: the chart's own colour. */
-    private val SERIES_COLORS = listOf(null, "ok", "warn", "bad", "muted", "text")
+    /**
+     * The colour names the series of a chart and the slices of a pie take in turn (#2592), the web page's --av-s0 to
+     * --av-s5 (test/fixtures/chart-cases.json, `answerColors`); null: the chart's own, the mention blue. No red: it would say
+     * that a series is an error.
+     */
+    private val SERIES_COLORS = listOf(null, "ok", "warn", "mention-text", "muted", "text")
+
+    /** The colour name of series or slice [i]; from the seventh ([seriesAgain]) they come again, fainter. */
+    fun seriesColor(i: Int): String? = SERIES_COLORS[i % SERIES_COLORS.size]
+
+    /** Whether [i] is past the six colours. */
+    fun seriesAgain(i: Int): Boolean = i >= SERIES_COLORS.size
 
     /** A chart's series, in order: named in the legend when the bot named them, a gap as null. */
     private fun series(n: ViewNode): List<ChartSeries> = n.objects("series").mapIndexed { i, s ->
-        ChartSeries((s["points"] as? JsonArray).orEmpty().map { it.asNumber() }, s.text("label")?.takeIf { it.isNotEmpty() }, SERIES_COLORS[i % SERIES_COLORS.size])
+        ChartSeries((s["points"] as? JsonArray).orEmpty().map { it.asNumber() }, s.text("label")?.takeIf { it.isNotEmpty() }, seriesColor(i))
     }
 
     /** A chart or a histogram as the block kit's chart block, drawn as the Board's (BoardChart, #2560, #2571). */

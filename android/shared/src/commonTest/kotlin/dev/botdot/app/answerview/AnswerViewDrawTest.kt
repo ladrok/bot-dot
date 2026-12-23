@@ -38,6 +38,8 @@ class AnswerViewDrawTest {
         assertEquals("Sales", b.text)
         assertEquals(listOf("EU", null, null), b.series.map { it.label }, "a series the bot didn't name has no legend")
         assertEquals(listOf(null, "ok", "warn"), b.series.map { it.color }, "colours by its number, the first the chart's own")
+        val six = ViewDraw.chart(node("""{"type":"chart","series":[${List(6) { """{"points":[1,2]}""" }.joinToString()}],"source":"s"}"""))
+        assertEquals((0..5).map { ViewDraw.seriesColor(it) }, BoardChart.colors(six, null), "a chart's six are a pie's (#2592)")
         val plot = assertNotNull(BoardChart.plot(b))
         assertTrue(plot.filled)
         assertEquals(-1.0, plot.lo, "down to the lowest value")

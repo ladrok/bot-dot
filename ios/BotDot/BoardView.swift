@@ -305,7 +305,7 @@ enum Board {
         BoardKit.shared.ageWords(secs: (Int64(now.timeIntervalSince1970 * 1000) - ms) / 1000)
     }
 
-    /// A colour from a tile's look: a theme name (ok, warn, bad, faint, muted, text), "#rrggbb", or the tile's own.
+    /// A colour from a tile's look: a theme name (ok, warn, bad, faint, muted, text; mention-text in an answer), "#rrggbb", or the tile's own.
     static func tint(_ name: String?, _ own: Color) -> Color {
         switch name {
         case "ok": return .green
@@ -314,10 +314,16 @@ enum Board {
         case "faint": return Color(.tertiaryLabel)
         case "muted": return .secondary
         case "text": return .primary
+        case "mention-text": return mentionText // an answer's fourth series (ViewDraw.seriesColor)
         case nil: return own
         default: return FigurePaint.shared.colorOf(hex: name) != nil ? ContactRow.tint(name) : own
         }
     }
+
+    /// The mention blue for words, as the other apps have it (--mention-text): a dark blue in the light, a light one in the dark.
+    private static let mentionText = Color(uiColor: UIColor { look in
+        look.userInterfaceStyle == .dark ? UIColor(red: 0x7c / 255, green: 0xc0 / 255, blue: 1, alpha: 1) : UIColor(red: 0x15 / 255, green: 0x50 / 255, blue: 0x8a / 255, alpha: 1)
+    })
 
     /// A tile's colour as "#rrggbb", for the shared layer.
     static func hex(_ color: Color) -> String {

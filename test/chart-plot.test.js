@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { cut, esc, words } = require('./web-page');
-const { cases, colors, dot } = require('./fixtures/chart-cases.json');
+const { themes, hexOf, ratio } = require('./theme-tokens');
+const { answerColors, cases, colors, dot } = require('./fixtures/chart-cases.json');
 
 const ctx = vm.createContext({ ...words, esc });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'blocks.js'), 'utf8'), ctx);
@@ -47,6 +48,33 @@ test('web: a tile\'s chart does not take the tile\'s colour twice (#2581)', () =
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'blocks.js'), 'utf8') + cut('const tintOf = ', '\n') + '\n' + cut('function blockHTML(b, t, where) {', 'const fmtNum = '), board);
   const html = board.blockHTML({ type: 'chart', style: 'stacked', points: [2], series: [{ points: [2] }, { points: [2] }, { points: [4] }] }, { id: 't', color: '#1d9e75' }, 'panel');
   assert.deepEqual([...html.matchAll(/style="fill:([^"]+)"/g)].map((m) => m[1]), ['#1d9e75', 'var(--mention)', 'var(--warn)'], 'a bot\'s green is close to ok');
+});
+
+// How far apart two colours look: 100 times their distance in OKLab, which steps evenly for the eye (2 is just seen).
+function apart(a, b) {
+  const lab = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl].map(Math.cbrt);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+  const [x, y] = [lab(a), lab(b)];
+  return 100 * Math.hypot(...x.map((v, i) => v - y[i]));
+}
+
+test('web: the six colours of an answer\'s series are the shared names, no two look alike, and each stands out from its card (#2592)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
+  assert.deepEqual([...css.matchAll(/--av-s(\d): ([^;]+);/g)].map((m) => [Number(m[1]), m[2]]), answerColors.map((name, i) => [i, `var(--${name})`]));
+  const t = themes(css);
+  for (const theme of ['light', 'dark']) {
+    const tokens = hexOf(t[theme]);
+    const six = answerColors.map((name) => tokens[name]);
+    six.forEach((c, i) => {
+      for (let j = 0; j < i; j++) assert.ok(apart(c, six[j]) >= 11, `${theme}: ${answerColors[j]} and ${answerColors[i]} are ${apart(c, six[j]).toFixed(1)} apart`);
+      // The light ok, mention and warn are the product's fills, under 3:1 on its grey card as on the Board; the legend and the Data table say what each is.
+      const least = theme === 'light' && ['mention', 'ok', 'warn'].includes(answerColors[i]) ? 2.2 : 3;
+      assert.ok(ratio(c, tokens['raise-2']) >= least, `${theme}: ${answerColors[i]} is ${ratio(c, tokens['raise-2']).toFixed(2)}:1 on the card`);
+    });
+  }
 });
 
 test('web: every bar is drawn inside the plot, from its foot to its end', () => {

@@ -135,6 +135,9 @@ function kitPlot(style, series) {
   return { bars, n, lo, hi, marks, zero: bars && lo < 0 && hi > 0 };
 }
 
+// The dashed lines behind a plot [H] high, at its top, middle and bottom: as thin however far the drawing is stretched.
+const kitGrid = (H) => [0, 0.5, 1].map((f) => `<line x1="0" x2="100" y1="${(f * H).toFixed(2)}" y2="${(f * H).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('');
+
 // A chart. axes: the numbers of its axes (not on a small tile's face). tint: a colour name as CSS. tile: the colour ("#rrggbb") of the tile it is on.
 function kitChart(b, c, tint = (x) => x, { axes = true, tile } = {}) {
   const head = b.text ? `<span class="kit-chart-title">${esc(b.text)}</span>` : '';
@@ -175,7 +178,7 @@ function kitChart(b, c, tint = (x) => x, { axes = true, tile } = {}) {
       marks += `<polyline points="${run.length === 1 ? `${line} ${line}` : line}" style="stroke:${s.color}${run.length === 1 ? `;stroke-width:${KIT_DOT}` : ''}" vector-effect="non-scaling-stroke"/>`;
     }
   }
-  const grid = [0, 0.5, 1].map((f) => `<line x1="0" x2="100" y1="${(f * H).toFixed(2)}" y2="${(f * H).toFixed(2)}" vector-effect="non-scaling-stroke"/>`).join('') + (plot.zero ? `<line class="zero" x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : '');
+  const grid = kitGrid(H) + (plot.zero ? `<line class="zero" x1="0" x2="100" y1="${y(0).toFixed(2)}" y2="${y(0).toFixed(2)}" vector-effect="non-scaling-stroke"/>` : '');
   const unit = b.unit ? ` ${b.unit}` : '';
   const yAxis = axes ? `<span class="kit-y top">${esc(kitNum(hi) + unit)}</span><span class="kit-y bottom">${esc(kitNum(lo) + unit)}</span>` : '';
   const xs = b.labels?.length ? [b.labels[0], b.labels[b.labels.length - 1]] : b.times?.length ? [kitClock(b.times[0]), kitClock(b.times[b.times.length - 1])] : null;

@@ -40,7 +40,7 @@
   --dot: #d85a30;          /* the logo's dot */
   --dot-text: #8a3616;     /* what is said in the dot's colour: a "New" line, a count that asks */
   --mention: #378add;      /* jobs and skills mentioned in your bubbles: one blue, as in the apps */
-  --mention-text: #15508a; /* a word in that blue on a surface: a SWOT's Opportunities, a work chip */
+  --mention-text: #15508a; /* a word in that blue on a surface: a SWOT's Opportunities, a work chip; the fourth series of an answer's chart */
   --warn-line: #ef9f27;    /* the border of a warning on a card */
   --cal-dot: #5b45d6;      /* the Calendar tile's dot and the project's items in it; web only, as the check-in and Files accents (#1889) */
   --files-dot: #8a5a00;    /* the Files tile's dot */
@@ -4493,9 +4493,10 @@ button.po-meta:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 
 /* ---------- answer views (#1624, ADR 264) ----------
    A bot's ```ui fence drawn in a reply (answer-view-draw.js): the page's own tokens and the block kit's own parts (kit-*, pb-*), so a
-   chat and a page look alike. A bot sets no colour or size: a tone is a class, a series a number (av-s0 to av-s5). */
+   chat and a page look alike. A bot sets no colour or size: a tone is a class, a series a number (av-s0 to av-s5,
+   the phones' ViewDraw.seriesColor: test/fixtures/chart-cases.json, `answerColors`); from the seventh slice they come again, fainter. */
 .bubble:has(.md .av) { width: 100%; max-width: min(680px, 100%); }
-.md .av { --av-s0: var(--mention); --av-s1: var(--ok); --av-s2: var(--warn); --av-s3: color-mix(in srgb, var(--mention) 55%, var(--text)); --av-s4: var(--muted); --av-s5: color-mix(in srgb, var(--ok) 50%, var(--text));
+.md .av { --av-s0: var(--mention); --av-s1: var(--ok); --av-s2: var(--warn); --av-s3: var(--mention-text); --av-s4: var(--muted); --av-s5: var(--text);
   display: flex; flex-direction: column; gap: var(--sp-12); margin: var(--sp-12) 0; min-width: 0; text-align: left; }
 .av p, .av h1, .av h2, .av h3, .av ul, .av ol, .av dl, .av dd, .av figure, .av blockquote { margin: 0; }
 .av > *, .av-stack > *, .av-card > *, .av-section > *, .av-panel-body > *, .av-tabpanel > * { min-width: 0; }
@@ -4599,7 +4600,7 @@ h3.av-heading { font-size: var(--fs-16); }
 .kit-chart-title { font-weight: 600; color: var(--text); font-size: var(--fs-14); }
 .av-pie { display: flex; align-items: center; gap: var(--sp-24); flex-wrap: wrap; }
 .av-pie svg { width: 140px; height: 140px; transform: rotate(-90deg); flex: none; }
-.av-pie circle { fill: none; }
+.av-pie circle { fill: none; stroke-linecap: butt; } /* a slice ends where the next one starts: the page rounds the ends of every other drawing */
 .av-pie .ring circle { stroke-width: 6; }
 .av-pie .disc circle { stroke-width: 16; }
 .av .av-legend { list-style: none; padding: 0; flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: var(--sp-8); }
@@ -4610,6 +4611,7 @@ h3.av-heading { font-size: var(--fs-16); }
 .av-legend i, .kit-legend i.av-bg-s0, .kit-legend i[class*="av-bg-s"] { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-8); flex: none; }
 .av-s0 { stroke: var(--av-s0); } .av-s1 { stroke: var(--av-s1); } .av-s2 { stroke: var(--av-s2); } .av-s3 { stroke: var(--av-s3); } .av-s4 { stroke: var(--av-s4); } .av-s5 { stroke: var(--av-s5); }
 .av-bg-s0 { background: var(--av-s0); } .av-bg-s1 { background: var(--av-s1); } .av-bg-s2 { background: var(--av-s2); } .av-bg-s3 { background: var(--av-s3); } .av-bg-s4 { background: var(--av-s4); } .av-bg-s5 { background: var(--av-s5); }
+.av-pie .av-again { opacity: .6; }
 .kit-plot path.av-dots { fill: none; stroke-width: 7; stroke-linecap: round; }
 .av-gauge { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); text-align: center; }
 .av-gauge svg { width: 180px; max-width: 100%; height: auto; }

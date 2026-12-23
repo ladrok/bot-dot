@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const boatLib = require('../lib/boat');
 const screensLib = require('../lib/computer-screens');
-const { boatShown } = require('./helpers');
+const { boatShown, waitFor } = require('./helpers');
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-boat-'));
 const KEY = `boat_${'x'.repeat(16)}`; // no real key
@@ -70,6 +70,33 @@ test('the admin key is checked with one call to boat.dev before it is kept', asy
   assert.equal(await boatLib.checkKey('no', { fetch: b.fetch }), 'refused', 'no call for what is no key');
   assert.equal(await boatLib.checkKey(KEY, { fetch: async () => { throw new Error('down'); } }), 'unreachable');
   assert.equal(await boatLib.checkKey(KEY, { fetch: async () => ({ ok: false, status: 402, json: async () => ({ code: 'billing_required' }) }) }), 'billing', 'a good key on an account without a plan');
+});
+
+test('a folder that boat.dev gave up on packing leaves no tar in /tmp', async (t) => {
+  const b = fakeBoat();
+  const left = new Set();
+  let packed; // how the packing ends: boat.dev's answer
+  const fetch = async (url, o = {}) => {
+    const command = o.body && JSON.parse(o.body).command;
+    const tmp = command?.match(/\/tmp\/botdot-[0-9a-f]{16}\.tar/)?.[0];
+    if (!tmp) return b.fetch(url, o);
+    if (command.startsWith('rm ')) { left.delete(tmp); return b.fetch(url, o); }
+    if (packed.exitCode !== 2) left.add(tmp); // its own refusal (2) leaves nothing
+    if (packed.lost) throw new Error('the connection broke');
+    return { ok: true, status: 200, json: async () => ({ ok: true, stdout: '', stderr: '', timedOut: false, ...packed }) };
+  };
+  boatLib.setKey(KEY);
+  t.after(() => boatLib.setKey(null));
+  const boat = boatLib.create(dir(), { kitOnStart: false, fetch, sleep: async () => {} });
+  for (packed of [{ timedOut: true, exitCode: null }, { exitCode: null }, { exitCode: 137 }, { lost: true }]) {
+    const r = await boat.packFolder('ann', { path: 'site' });
+    assert.notEqual(r.code, 0, JSON.stringify(packed));
+    assert.equal(r.tar, '');
+    await waitFor(() => !left.size, { what: `the tar to be gone after ${JSON.stringify(packed)}` });
+  }
+  packed = { exitCode: 0 };
+  assert.equal((await boat.packFolder('ann', { path: 'site' })).code, 0);
+  await waitFor(() => !left.size, { what: 'the tar to be gone once it was read' });
 });
 
 test("a bot's first command makes its machine, the next ones use it, and it stays the bot's across a restart", async (t) => {

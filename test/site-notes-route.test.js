@@ -65,7 +65,7 @@ test('a page opened with open_browser or browser_goto brings the notes of its we
   const concluded = (await remember(held, { text: 'The invoice page is slow to load.', site: 'energa.pl', quote: undefined })).note;
   assert.equal(concluded.source, 'bot', 'a note with a site and no quote is the bot\'s own conclusion, and saved');
   assert.equal(root.site, 'energa.pl', 'saved normalised');
-  srv.unhold();
+  // Held all along: let go for a moment, the first run could end, and its next call is refused (#2601).
   const theirs = await heldRun(srv, other, 'Another run.');
   t.after(() => srv.release(theirs.rec));
   await remember(theirs, { text: "Other's private note about the site.", site: 'energa.pl' });

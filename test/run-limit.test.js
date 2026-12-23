@@ -10,7 +10,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, makeBot, heldRun, feed, waitFor, fakeConnectedApp, connectorEnv } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
-const { ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
+const { LIMIT_ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
 
 const LIMIT = 'I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.';
 
@@ -18,8 +18,8 @@ let app; let srv; let withApp; let f;
 before(async () => {
   app = await fakeConnectedApp();
   [srv, withApp] = await Promise.all([
-    startServer({ env: ON_SIGNAL }),
-    startServer({ env: { ...app.env, ...ON_SIGNAL } }),
+    startServer({ env: LIMIT_ON_SIGNAL }),
+    startServer({ env: { ...app.env, ...LIMIT_ON_SIGNAL } }),
   ]);
   await app.connect(withApp);
   f = await feed(srv);

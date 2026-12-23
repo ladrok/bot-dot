@@ -1,19 +1,13 @@
-// Loaded into the test server only (NODE_OPTIONS). The 4 hours after which botdot ends a run (ADR 043, bots.js RUN_LIMIT_MS)
-// pass when the test says so: a timer of exactly that long is kept, and each SIGUSR2 fires those that were set by then. With
-// a limit of a second instead, a run on a busy machine was ended before its stand-in had started, which the tests wait for.
+// Loaded into the test server only (NODE_OPTIONS). The clock of a run (ADR 043, bots.js runClock) goes when the test says so:
+// RUN_CLOCK_ON_SIGNAL is "<length>:<step>", and each SIGUSR2 lets <step> ms go by for the timers of exactly <length> ms, the
+// 4 hours of RUN_LIMIT_MS or the 20 minutes of RUN_IDLE_MS (timers-by-hand.js). It says so in the log once it is done.
 const path = require('node:path');
-const LIMIT_MS = 4 * 60 * 60_000;
 if (path.basename(process.argv[1] || '') === 'server.js') {
-  const waiting = new Set();
-  const { setTimeout: set, clearTimeout: clear } = global;
-  global.setTimeout = Object.assign((fn, ms, ...args) => {
-    const timer = set(fn, ms, ...args);
-    if (ms === LIMIT_MS) { timer.fire = () => { clear(timer); fn(...args); }; waiting.add(timer); }
-    return timer;
-  }, set);
-  global.clearTimeout = (timer) => { waiting.delete(timer); clear(timer); };
+  const [length, step] = process.env.RUN_CLOCK_ON_SIGNAL.split(':').map(Number);
+  const timers = require('./timers-by-hand').takeOver([length]);
   process.on('SIGUSR2', () => {
-    if (!waiting.size) console.error(`run-limit-on-signal: nothing here ends after ${LIMIT_MS} ms; is RUN_LIMIT_MS still that?`);
-    for (const timer of [...waiting]) { waiting.delete(timer); timer.fire(); }
+    if (!timers.pass(step)) console.error(`run-limit-on-signal: nothing here ends after ${length} ms; is that still the limit in bots.js?`);
+    // The line that fifteenMinutesPass (run-limit-helpers.js) waits for.
+    console.log(`run-limit-on-signal: ${step} ms went by`);
   });
 }

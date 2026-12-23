@@ -8,14 +8,11 @@
 process.env.BOT_DOT_RUNS_MAX = '1';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('path');
 const { startServer, makeBot, heldRun, feed, waitFor, fakeConnectedApp, connectorEnv } = require('./helpers');
 const { rpcClient } = require('./memory-helpers');
+const { ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
 
 const LIMIT = 'I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.';
-// The limit as it is, 4 hours, over for every run and turn that goes on now on that server, and for none that starts later.
-const ON_SIGNAL = { NODE_OPTIONS: `--require=${JSON.stringify(path.join(__dirname, 'fixtures', 'run-limit-on-signal.js'))}` };
-const fourHoursPass = (server) => process.kill(server.pid, 'SIGUSR2');
 
 let app; let srv; let withApp; let f;
 before(async () => {

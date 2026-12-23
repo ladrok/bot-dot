@@ -7,17 +7,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { startServer, restartServer, feed, waitFor, sleep } = require('./helpers');
+const { chatPath, breakChat } = require('./break-chat-helpers');
 
 const soon = (ms) => new Date(Date.now() + ms).toISOString(); // past the run addReminder starts
-const chatPath = (srv, id) => path.join(srv.data, 'chief', `${id}.json`);
-// Put a directory where the chat's file is; mend() puts the file back as it was.
-function breakChat(srv, id) {
-  const file = chatPath(srv, id);
-  const kept = fs.readFileSync(file);
-  fs.rmSync(file);
-  fs.mkdirSync(file);
-  return () => { fs.rmSync(file, { recursive: true }); fs.writeFileSync(file, kept); };
-}
 const bells = (chat, text) => chat.messages.filter((m) => m.text === `⏰ ${text}`);
 const reminderTexts = async (srv) => (await srv.api('/chief/reminders')).data.map((r) => r.text);
 // A ⏰ message for this chat on the feed: the reminder runs come every second in the tests (helpers.js).

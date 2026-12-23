@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { startServer, restartServer, makeBot, heldRun, seedRuns, waitFor, self, writeData, BOT_TO_BOT_RUN } = require('./helpers');
+const { ON_SIGNAL, fourHoursPass } = require('./run-limit-helpers');
 const { scratchMemory } = require('./memory-helpers');
 const { inert, fit, INERT_NOTE, nowNote, lookupLine } = require('../lib/prompt-text');
 const { claudeTooOld, friendlyProblem } = require('../lib/problems');
@@ -440,7 +441,7 @@ test('with a Claude Code too old for the prompt file, botdot says so at start an
 });
 
 test('the file is gone after the time limit, and one a killed botdot left is removed at the next start', async (t) => {
-  let b = await startServer({ env: { BOT_DOT_RUN_LIMIT_MS: '2000' } });
+  let b = await startServer({ env: ON_SIGNAL });
   t.after(async () => { b.unhold(); await b.stop(); fs.rmSync(b.dir, { recursive: true, force: true }); });
   const bot = await makeBot(b);
   const limited = await heldRun(b, bot, 'Work too long');
@@ -448,6 +449,7 @@ test('the file is gone after the time limit, and one a killed botdot left is rem
   await b.api(`/chief/chats/${chat.id}/messages`, { method: 'POST', body: { text: 'Reply too long' } });
   const turn = await b.nextRun((x) => x.args.includes('🧭 Chief of Staff'), 'a Chief turn');
   assert.ok(!gone(limited.rec) && !gone(turn));
+  fourHoursPass(b);
   assert.equal((await b.finished(limited.run.id)).endedBy, 'limit');
   assert.ok(gone(limited.rec), 'gone after the time limit');
   await waitFor(async () => !(await b.api(`/chief/chats/${chat.id}`)).data.busy, { what: "the Chief's turn to reach its limit" });

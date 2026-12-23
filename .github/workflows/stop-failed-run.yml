@@ -37,30 +37,42 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
-          # One API call a minute: GITHUB_TOKEN has 1,000 calls an hour for the repository, shared by every workflow, and
-          # polling more often could starve the other workflows.
+          # One API call a minute, and one more once a job failed: GITHUB_TOKEN has 1,000 calls an hour for the repository,
+          # shared by every workflow, and polling more often could starve the other workflows.
           errors=0
           while :; do
             if jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
               --jq '.jobs[] | [.status, (.conclusion // ""), .name] | @tsv')"; then
-              errors=0
               failed="$(printf '%s\n' "$jobs" | awk -F '\t' '$2 == "failure" || $2 == "timed_out" { print $3 }')"
               if [ -n "$failed" ]; then
-                printf 'Failed: %s\nCancelling run %s.\n' "$failed" "$RUN_ID"
-                # The run may have ended by itself in the meantime: nothing left to cancel then.
-                gh run cancel "$RUN_ID" || true
-                exit 0
-              fi
-              # No job queued, waiting or running: the attempt is over and nothing failed.
-              if [ -n "$jobs" ] && ! printf '%s\n' "$jobs" | awk -F '\t' '$1 != "completed" { found = 1 } END { exit !found }'; then
+                printf 'Failed: %s\n' "$failed"
+                # GitHub cancels a run, never one attempt of it: a re-run started since this attempt ended would be cancelled
+                # with it. So the run is asked, at the last moment, whether this attempt is still the one that goes on.
+                if now="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '"\(.run_attempt) \(.status)"')"; then
+                  case "$now" in
+                    "$ATTEMPT completed") echo "The run is over: nothing to cancel." ;;
+                    "$ATTEMPT "*)
+                      echo "Cancelling run $RUN_ID, attempt $ATTEMPT."
+                      # It may have ended by itself in the meantime: nothing left to cancel then.
+                      gh run cancel "$RUN_ID" || true ;;
+                    *) echo "Attempt $ATTEMPT is over and the run is at \"$now\": left alone." ;;
+                  esac
+                  exit 0
+                fi
+                errors=$((errors + 1))
+                echo "Run $RUN_ID could not be read ($errors in a row): not cancelled yet."
+              elif [ -n "$jobs" ] && ! printf '%s\n' "$jobs" | awk -F '\t' '$1 != "completed" { found = 1 } END { exit !found }'; then
+                # No job queued, waiting or running: the attempt is over and nothing failed.
                 echo "The run is over."
                 exit 0
+              else
+                errors=0
               fi
             else
               errors=$((errors + 1))
               echo "The jobs of run $RUN_ID could not be read ($errors in a row)."
-              # An error never hides: after a few in a row (the rate limit, GitHub down) it stops instead of spinning.
-              [ "$errors" -ge 3 ] && { echo "Giving up: this run is not watched."; exit 1; }
             fi
+            # An error never hides: after a few in a row (the rate limit, GitHub down) it stops instead of spinning.
+            [ "$errors" -ge 3 ] && { echo "Giving up: this run is not watched."; exit 1; }
             sleep 60
           done

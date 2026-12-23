@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, ownSeen } = require('./front-door-helpers');
 const whatsNew = require('../lib/whats-new');
 
 const note = (title) => `${title}\n- Point one\n- Point two\n`;
@@ -73,9 +73,9 @@ test("in the account's language: a Polish account gets each note's Polish twin, 
 
 test("none while nothing waits, when the account's server doesn't say, or for nobody signed in", async () => {
   fs.rmSync(path.join(status, 'account-ann.json'), { force: true });
-  const asked = stand.seen.length;
+  const asked = ownSeen(stand).length;
   assert.deepEqual((await owner.get('/front-door/update/notes')).data, { entries: [] });
-  assert.equal(stand.seen.length, asked, 'nothing waits: its server is not asked');
+  assert.equal(ownSeen(stand).length, asked, 'nothing waits: its server is not asked');
   waiting();
   for (const v of [{ version: '0123456' }, { whatsNew: '../etc' }, { whatsNew: null }]) {
     version = v;

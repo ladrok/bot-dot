@@ -9,16 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { startServer, restartServer, makeBot, feed, waitFor, sleep } = require('./helpers');
+const { chatPath, breakChat } = require('./break-chat-helpers');
 
-const chatPath = (srv, id) => path.join(srv.data, 'chief', `${id}.json`);
-// Put a directory where the chat's file is; mend() puts the file back as it was.
-function breakChat(srv, id) {
-  const file = chatPath(srv, id);
-  const kept = fs.readFileSync(file);
-  fs.rmSync(file);
-  fs.mkdirSync(file);
-  return () => { fs.rmSync(file, { recursive: true }); fs.writeFileSync(file, kept); };
-}
 const failedSaveLogged = (srv) => waitFor(() => /\[chief\] .*EISDIR/.test(srv.log.join('')), { what: 'the failed save to be logged' });
 const onDisk = (srv, id) => JSON.parse(fs.readFileSync(chatPath(srv, id), 'utf8'));
 const chatNow = async (srv, id) => (await srv.api(`/chief/chats/${id}`)).data;

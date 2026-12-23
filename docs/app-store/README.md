@@ -11,16 +11,14 @@ The privacy policy and the account deletion page are the site's: `https://botdot
 
 ## The build
 
-The upload workflow, its script, the export compliance key and the key's section in [release signatures](../release-signing.md) come with pull request [#1470](https://github.com/ladrok/bot-dot/pull/1470); until it is merged they are not on `main`.
-
-- **Upload:** Actions → iOS release → Run workflow on `main`, with the version (`.github/workflows/ios-release.yml`, #1470; [ios/README.md](../../ios/README.md)). It tests the commit, archives the Release build, signs it by hand with the Apple Distribution certificate and App Store profiles ([release signatures](../release-signing.md#the-ios-apps-app-store-connect-key)) and uploads it to App Store Connect; the build number is the run number.
+- **Upload:** Actions → iOS release → Run workflow on `main`, with the version (`.github/workflows/ios-release.yml`; [ios/README.md](../../ios/README.md)). It tests the commit, archives the Release build, signs it by hand with the Apple Distribution certificate and App Store profiles ([release signatures](../release-signing.md#the-ios-apps-app-store-connect-key)) and uploads it to App Store Connect; the build number is the run number.
 - **Bundle ids:** `app.botdot` (the app, as on Google Play), `app.botdot.notify` (the notification extension), `app.botdot.share` (the share extension), App Group `group.app.botdot`. They are registered in Certificates, Identifiers & Profiles → Identifiers (a new target's id too, before its first release): the release makes their App Store profiles but registers no id.
-- **Export compliance** is answered in the app itself once #1470 is merged (`ITSAppUsesNonExemptEncryption` false in `ios/project.yml`: only Apple's own encryption), so a build needs no answer in App Store Connect. Without it, every build asks.
+- **Export compliance** is answered in the app itself (`ITSAppUsesNonExemptEncryption` false in `ios/project.yml`: only Apple's own encryption), so a build needs no answer in App Store Connect.
 
 ## Steps, in order
 
 1. **The Apple Developer account** (the owner): enrolled and active. The team id (ten characters) is in Membership details.
-2. **The App Store Connect API key** for the upload: see [release signatures](../release-signing.md), "The iOS app's App Store Connect key" (#1470). Its four secrets go in GitHub → Settings → Environments → `release`.
+2. **The App Store Connect API key** for the upload: see [release signatures](../release-signing.md), "The iOS app's App Store Connect key". Its four secrets and the certificate's two go in GitHub → Settings → Environments → `release`.
 3. **The push key and the relay** (notifications, [ADR 150](../adr/150-iphone-notifications-go-sealed-through-a-project-relay.md)): Certificates, Identifiers & Profiles → Keys → + → Apple Push Notifications service, download the `.p8` once. It goes on the project's relay (`relay/README.md`), never in this repository or a botdot server. Without the relay the app works, but rings nothing while closed.
 4. **Create the app.** App Store Connect → Apps → + → New App: iOS, name `botdot`, primary language English (U.S.), bundle id `app.botdot`, SKU `botdot-ios`, full access.
 5. **First build.** Run the iOS release workflow (step "Upload" above). After Apple's processing (10 to 30 minutes) it shows under TestFlight → iOS builds.
@@ -47,11 +45,20 @@ The upload workflow, its script, the export compliance key and the key's section
    | [listing-zh-Hans.md](listing-zh-Hans.md) | `zh-Hans` |
 8. **App Privacy, age rating, trader status.** As [connect-answers.md](connect-answers.md) says. The EU trader / non-trader declaration (Digital Services Act) is the owner's own: App Store Connect asks it once per account under Business.
 9. **App Review Information.** The demo server and its demo code, and the notes in [connect-answers.md](connect-answers.md#app-review-information). The owner types the demo code into App Store Connect himself; it is not kept in this repository or in botdot's Vault.
-10. **Submit for review.** Add the build to the version, Add for Review, Submit. A first review takes one to three days. Release: manual, so the owner picks the moment.
+10. **Submit for review.** Add the build to the version, Add for Review, Submit. A first review takes one to three days. Release: manual, so the owner picks the moment. 1.0 is in the store since 23 December 2026.
+
+## An update
+
+1. **Build.** Actions → iOS release → Run workflow on `main`, with the new version. The owner approves it once.
+2. **Release what waits.** While an approved version waits for its release ("Pending Developer Release"), App Store Connect lets you add no other ([Apple's forum](https://developer.apple.com/forums/thread/132412)).
+3. **Add the version.** App Store → + → its number. The texts, the screenshots and the review information come over from the last one.
+4. **What's New**, in each language: the titles of the notes in [whats-new/](../../whats-new/README.md) added since the tag of the build in the store (`ios-v1.0-8`) that are about something the iPhone app has.
+5. **Submit.** Release: automatically, so that an approved version does not wait and hold up the next one (step 2). Add the build, Add for Review, Submit.
+6. **Raise the default version** in `.github/workflows/ios-release.yml` to the one after it. **Build all** uses that default, and App Store Connect refuses new builds of a version that is out.
 
 ## Reviewers
 
-Apple's reviewers get the same review demo as Google's ([ADR 216](../adr/216-managed-computers-prepare-in-the-background-and-demo-access-is-explicit.md), [docs/api.md](../api.md#dedicated-review-demo)): a separate managed one-account machine started with a demo code, whose sign-in page takes that code instead of a passkey. Deleting the demo account and "Sign out everywhere" do not touch it, so one reviewer does not lock out the next (#1465, which must be merged before submitting).
+Apple's reviewers get the same review demo as Google's ([ADR 216](../adr/216-managed-computers-prepare-in-the-background-and-demo-access-is-explicit.md), [docs/api.md](../api.md#dedicated-review-demo)): a separate managed one-account machine started with a demo code, whose sign-in page takes that code instead of a passkey. Deleting the demo account and "Sign out everywhere" do not touch it, so one reviewer does not lock out the next (#1465).
 
 ## What Apple's guidelines ask of this app
 

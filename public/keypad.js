@@ -124,6 +124,9 @@ function status({ running = false, runs = 0, needs = false, unread = 0, last = n
   if (last && last !== 'stopped' && last !== 'running') return { kind: 'failed', text: tr("Couldn't finish") };
   return idle();
 }
+// Whether a status is quiet (the list's rows leave it unsaid): a bot that is idle or whose last run is done has nothing to tell. A phone's
+// key is drawn the same way: only the states that are not quiet put a dot on its head.
+const quiet = (s) => s.kind === 'idle' || s.kind === 'done';
 // Whether the owner read a chat after its last run ended: `readAt` is the chat's read position (docs/api.md, New
 // replies), `endedAt` when that run ended, both ISO times. A server without `readAt`: never, and Done stays.
 const seen = (readAt, endedAt) => typeof readAt === 'string' && typeof endedAt === 'string' && !!endedAt && readAt >= endedAt;
@@ -273,7 +276,7 @@ function waitTarget(key, c = {}) {
   return null;
 }
 
-const api = { byPlace, byPin, categoryNames, pages, waits, only, digits, digitOf, press, move, pin, status, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting, waitTarget };
+const api = { byPlace, byPin, categoryNames, pages, waits, only, digits, digitOf, press, move, pin, status, quiet, seen, projectOf, asksOf, blockersFirst, leadOf, homeTeam, teamWaits, projectWaits, teamKeysWaiting, waitTarget };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.Keypad = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

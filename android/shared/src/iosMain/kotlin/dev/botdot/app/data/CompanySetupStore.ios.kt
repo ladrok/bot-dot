@@ -50,9 +50,10 @@ class CompanySetupStore(private val home: HomeStore) {
     fun tick(key: String, on: Boolean) = desk.tick(key, on)
     fun removeNever(index: Int) = desk.removeNever(index)
 
+    @Throws(Exception::class) suspend fun join(picked: List<String>): Boolean = desk.joinOrSay(picked)
     @Throws(Exception::class) suspend fun changeTeam(typed: String): Boolean = desk.changeTeam(typed)
     @Throws(Exception::class) suspend fun undo() = desk.undo()
-    @Throws(Exception::class) suspend fun approve(): Boolean = desk.approve()
+    @Throws(Exception::class) suspend fun approve(review: String?): Boolean = desk.approve(review)
     @Throws(Exception::class) suspend fun delete(dropFolder: Boolean): Boolean = desk.delete(dropFolder)
 
     fun close() = scope.cancel()

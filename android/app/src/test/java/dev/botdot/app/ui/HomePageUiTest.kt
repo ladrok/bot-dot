@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.FailedRows
 import dev.botdot.app.data.HomeTab
 import android.app.Application
 import androidx.activity.ComponentActivity
@@ -40,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles as large values, the Today tabs with their count, and a line of Activity. The page's data is the app's own
+ * Home's page (ADR 283), the parts a botdot server is not needed for: the Board's tiles, a run that could not finish, and a line of Activity. The page's data is the app's own
  * store, as for the list.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -58,28 +59,27 @@ class HomePageUiTest {
         rule.onNodeWithText("Open Coder").assertDoesNotExist()
     }
 
-    @Test fun theTabsAreNeedsYouWithItsCountAndActivityAndOneIsSelected() {
-        val picked = mutableListOf<HomeTab>()
-        rule.setContent {
-            var tab by remember { mutableStateOf(HomeTab.NEEDS) }
-            HomeTabs(tab, needs = 3) { picked += it; tab = it }
-        }
-        rule.onNodeWithTag("$HOME_TAB-needs").assertIsSelected()
-        rule.onNodeWithTag("$HOME_TAB-activity").assertIsNotSelected()
-        rule.onNodeWithTag(COUNT_HOT, useUnmergedTree = true).onChild().assertTextEquals("3")
-        rule.onNodeWithTag("$HOME_TAB-activity").performClick()
-        assertEquals(listOf(HomeTab.ACTIVITY), picked)
-        rule.onNodeWithTag("$HOME_TAB-activity").assertIsSelected()
-        rule.onNodeWithTag("$HOME_TAB-needs").assertIsNotSelected()
+    @Test fun aRunThatCouldNotFinishSaysWhatWentWrongWithDetailsAndTryAgain() {
+        val run = Run(id = "r1", botId = "coder", botName = "Coder", status = "error", startedAt = "2026-12-22T09:05:00Z")
+        var details = 0
+        var again = 0
+        rule.setContent { FailedLine(FailedRows.Row(coder, run, "The site said no", true), coder, onDetails = { details++ }, onRetry = { again++ }) }
+        rule.onNodeWithTag(FAILED_ROW).assertIsDisplayed()
+        rule.onNodeWithText("The site said no").assertIsDisplayed()
+        rule.onNodeWithText("Details").performClick()
+        rule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf(1, 1), listOf(details, again))
     }
 
-    @Test fun noCountIsShownWhileNothingWaits() {
-        rule.setContent { HomeTabs(HomeTab.NEEDS, needs = 0) {} }
-        rule.onNodeWithTag(COUNT_HOT, useUnmergedTree = true).assertDoesNotExist()
+    @Test fun aRunTheServerCannotTryAgainHasNoTryAgain() {
+        val run = Run(id = "r1", botId = "coder", botName = "Coder", status = "error", startedAt = "2026-12-22T09:05:00Z")
+        rule.setContent { FailedLine(FailedRows.Row(coder, run, "The site said no", false), coder, onDetails = {}, onRetry = {}) }
+        rule.onNodeWithText("Try again").assertDoesNotExist()
+        rule.onNodeWithText("Details").assertIsDisplayed()
     }
 
-    @Test fun theListsRowAndTheTabCountTheSameThing() {
-        // Both are waitingCount: one per card that waits.
+    @Test fun theListsRowCountsWhatWaitsAndARunThatCouldNotFinishIsNoWait() {
+        // Both are waitingCount: one per card that waits; a failed run is a row of Needs you, not a wait.
         val waiting = listOf(Waiting(color = null, text = "Send 3 reminders"), Waiting(color = "#378add", text = "Install ripgrep"))
         assertEquals(2, waitingCount(waiting))
         assertEquals(0, waitingCount(emptyList()))

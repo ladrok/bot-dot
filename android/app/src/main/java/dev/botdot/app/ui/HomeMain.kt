@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,14 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -50,6 +47,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import dev.botdot.app.BotDotApp
 import dev.botdot.app.data.BoardKit
 import dev.botdot.app.data.BoardTap
-import dev.botdot.app.data.HomeTab
 import dev.botdot.app.data.HomeTap
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.ChiefChatSummary
@@ -76,84 +74,82 @@ import dev.botdot.app.data.tileKeeper
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
 
-// Home, the main panel's first page (ADR 283): the Board's tiles as large values, then "Today" with its tabs: Needs you
-// (its cards, answered here as on the Needs you screen) and Activity (today's runs). From 840 dp the list stands on the left and this page, or the chat that is open, on the right.
+// Home, the main panel's first page (ADR 283, #2558): Needs you first, only when something waits (its cards, answered here as on the
+// Needs you screen, and the runs that could not finish, each with Try again), then the Board's tiles, then Today's runs. From 840 dp the
+// list stands on the left and this page, or the chat that is open, on the right.
 
 /**
- * What Home puts above the cards of its Today tab, in one list with them: [top] (the Board, the tabs) and the list's
- * [state], so that the list's Needs you row can scroll to Today ([HomePage]).
+ * What Home puts around the cards of Needs you, in one list with them: [head] (the heading, when something waits: whether
+ * cards do), the list's [state], and [below] (the runs that could not finish, the Board, Today).
  */
-class HomeEmbed(val state: LazyListState, val top: LazyListScope.() -> Unit)
+class HomeEmbed(val state: LazyListState, val head: LazyListScope.(Boolean) -> Unit, val below: LazyListScope.() -> Unit = {})
 
 /** Home as the shared module decides it for both phones ([homeStates], ADR 376), with what this phone keeps; what the [BotDotApp]'s store holds is there in the first frame. */
 @Composable
 internal fun rememberHome(app: BotDotApp): State<HomeState> =
     remember(app) { homeStates(app.store, HomeKept.of(app.settings)) }.collectAsState(initial = remember(app) { homeNow(app.store) })
 
-/** The tag of Home's page, of its tabs and of an Activity line (the tests of Home). */
+/** The tag of Home's page, of a run that could not finish and of an Activity line (the tests of Home). */
 internal const val HOME_PAGE = "home-page"
-internal const val HOME_TAB = "home-tab"
+internal const val FAILED_ROW = "failed-row"
 internal const val ACTIVITY_LINE = "activity-line"
 internal const val HOME_TILE = "home-tile"
 
-/** How many cards wait for the owner: what the list's Needs you row and Home's Needs you tab both count. */
+/** How many cards wait for the owner: what the list's "Waiting on me" and the phone's Needs you count. */
 internal fun waitingCount(waiting: List<dev.botdot.app.data.Waiting>): Int = waiting.size
 
-/** The page: [onAllTiles] the Board's own page, [onTile] that page at one tile (a tile that is not a switch or a button). [scrollToToday]: the list's Needs you row was pressed, so Today comes into view ([onScrolled] says it did). */
+/** The page: [onAllTiles] the Board's own page, [onTile] that page at one tile (a tile that is not a switch or a button), [onBot] a bot's chat (Details of a run that could not finish). [scrollToNeeds]: a shortcut to what waits was pressed, so Needs you, the top of the page, comes into view ([onScrolled] says it did). */
 @Composable
-internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, onGroup: (String) -> Unit, scrollToToday: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomePage(app: BotDotApp, onAllTiles: () -> Unit, onTile: (String) -> Unit, onChat: (String) -> Unit, onGroup: (String) -> Unit, scrollToNeeds: Boolean, onScrolled: () -> Unit, modifier: Modifier = Modifier, onBot: (String) -> Unit = {}) {
     val p = LocalPaper.current
     val scope = rememberCoroutineScope()
     val state = rememberLazyListState()
     val home by rememberHome(app)
-    val tab = home.homeTab
-    val waiting = home.waiting
     val bots = home.bots.orEmpty()
+    val byId = remember(bots) { bots.associateBy { it.id } }
     val first = home.homeQuestion
+    val failed = home.failed
+    val api by app.api.collectAsState()
+    val retrying = remember { mutableSetOf<String>() }
     val snack = remember { SnackbarHostState() }
     val taps = rememberTileTaps(app) { msg -> scope.launch { snack.showSnackbar(msg) } }
-    // The list's Needs you row: Today, where the cards wait.
-    LaunchedEffect(scrollToToday) { if (scrollToToday) { state.animateScrollToItem(TODAY_ITEM); onScrolled() } }
-    val top: LazyListScope.() -> Unit = {
-        // A tile that waits for the owner's OK is answered among the cards under Today, as the Board's page sends it to Needs you.
-        item(key = "board") { BoardSection(app, bots, taps, onAllTiles, onTile, first, onChat, onNeeds = { scope.launch { app.settings.setHomeTab(HomeTab.NEEDS.id); state.animateScrollToItem(TODAY_ITEM) } }) }
-        item(key = "today") {
-            Column {
-                Text(tr("Today"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.s24))
-                HomeTabs(tab, waitingCount(waiting)) { scope.launch { app.settings.setHomeTab(it.id) } }
-            }
+    LaunchedEffect(scrollToNeeds) { if (scrollToNeeds) { state.animateScrollToItem(0); onScrolled() } }
+    // Needs you is first and hidden when empty: no heading over nothing.
+    val head: LazyListScope.(Boolean) -> Unit = { cards ->
+        if (cards || failed.isNotEmpty()) item(key = "needs-head") { Text(tr("Needs you"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) }
+    }
+    val below: LazyListScope.() -> Unit = {
+        // A run that could not finish stands under the asks, and is no wait: "Waiting on me" counts asks, cards and unread.
+        items(failed, key = { "failed:${it.run.id}" }) { f ->
+            FailedLine(f, byId[f.bot.id] ?: f.bot, onDetails = { onBot(f.bot.id) },
+                // One Try again at a time: a second tap while the first is going sends nothing.
+                onRetry = { if (retrying.add(f.run.id)) scope.launch { runCatching { (api ?: throw dev.botdot.app.data.ApiException(tr("Can't reach botdot."))).retryRun(f.run.id) }.onFailure { snack.showSnackbar(it.message ?: tr("Couldn't start it")) }; app.store.recent.refresh(); app.store.bots.refresh(); retrying.remove(f.run.id) } })
         }
+        // A tile that waits for the owner's OK is answered among the cards at the top.
+        item(key = "board") { BoardSection(app, bots, taps, onAllTiles, onTile, first, onChat, onNeeds = { scope.launch { state.animateScrollToItem(0) } }) }
+        item(key = "today") { Text(tr("Today"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Space.s24).semantics { heading() }) }
+        if (home.today.isEmpty()) item(key = "none") { Text(tr("No runs today yet."), color = p.muted, fontSize = Type.s16, modifier = Modifier.padding(vertical = Space.s12)) }
+        items(home.today, key = { "run:${it.id}" }) { r -> ActivityLine(r, byId[r.botId]) }
     }
     Box(modifier.fillMaxSize().testTag(HOME_PAGE)) {
-        when (tab) {
-            HomeTab.NEEDS -> NeedsYouScreen(app, onChat = onChat, onGroup = onGroup, onBack = {}, home = HomeEmbed(state, top))
-            HomeTab.ACTIVITY -> ActivityTab(bots, home.today, state, top)
-        }
+        NeedsYouScreen(app, onChat = onChat, onGroup = onGroup, onBack = {}, home = HomeEmbed(state, head, below))
         BotSnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/** The index of "Today" in Home's list: the Board is the first item. */
-private const val TODAY_ITEM = 1
-
-/** Needs you, with how many wait, and Activity: a line under them, the selected one's heavier. */
+/** A run that could not finish, under Needs you: its bot's head, what went wrong, Details (its chat) and, when the server offers it, Try again. */
 @Composable
-internal fun HomeTabs(selected: HomeTab, needs: Int, onPick: (HomeTab) -> Unit) {
+internal fun FailedLine(f: dev.botdot.app.data.FailedRows.Row, bot: Bot, onDetails: () -> Unit, onRetry: () -> Unit) {
     val p = LocalPaper.current
-    Row(Modifier.fillMaxWidth().padding(top = Space.s8, bottom = Space.s16).drawBehind { drawLine(p.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Space.s32)) {
-        for (t in HomeTab.entries) {
-            val on = t == selected
-            Row(
-                Modifier.testTag("$HOME_TAB-${t.id}").selectable(on, role = Role.Tab, onClick = { onPick(t) })
-                    .drawBehind { if (on) drawRoundRect(p.text.copy(alpha = 0.7f), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())) }
-                    .padding(top = Space.s8, bottom = Space.s12),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8),
-            ) {
-                Text(t.label, color = if (on) p.text else p.muted, fontSize = Type.s16)
-                if (t == HomeTab.NEEDS) CountChip(needs, hot = true)
-            }
+    Row(Modifier.fillMaxWidth().widthIn(max = 720.dp).testTag(FAILED_ROW).raised(Radius.card).padding(horizontal = Space.s16, vertical = Space.s12),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+        BotFigure(bot.color, "idle", 28, bot.outfit)
+        Column(Modifier.weight(1f)) {
+            Text(bot.name, color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold)
+            Text(f.text, color = p.muted, fontSize = Type.s14, lineHeight = Type.line20)
         }
+        Text(tr("Details"), color = p.muted, fontSize = Type.s14, modifier = Modifier.clip(Radius.card).clickable(role = Role.Button, onClick = onDetails).padding(horizontal = Space.s12, vertical = Space.s8))
+        if (f.retry) Text(tr("Try again"), color = p.inkText, fontSize = Type.s14, modifier = Modifier.clip(Radius.card).background(p.ink).clickable(role = Role.Button, onClick = onRetry).padding(horizontal = Space.s16, vertical = Space.s8))
     }
 }
 
@@ -197,7 +193,7 @@ private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllT
     taps.Question { t -> tap(t, asked = true) }
     Column {
         Row(Modifier.fillMaxWidth().padding(bottom = Space.s16), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-            Text(tr("Board"), color = p.text, fontSize = Type.s32, fontWeight = FontWeight.SemiBold, lineHeight = Type.line40, modifier = Modifier.weight(1f))
+            Text(tr("Board"), color = p.text, fontSize = Type.s24, fontWeight = FontWeight.SemiBold, lineHeight = Type.line32, modifier = Modifier.weight(1f).semantics { heading() })
             if (tiles != null && dev.botdot.app.data.HomeTiles.shows(server?.features)) RoundButton(Icons.Filled.Edit, HOME_TILES, size = 36.dp) { choosing = true }
             SecondaryButton(onClick = onAllTiles) { Text(tr("All tiles")) }
         }
@@ -208,9 +204,9 @@ private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllT
             return
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = (maxWidth / TILE_WIDTH).toInt().coerceIn(1, 4)
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s16)) {
-                for (row in tiles.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s16)) {
+            val columns = (maxWidth / TILE_WIDTH).toInt().coerceIn(1, 5)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                for (row in tiles.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
                     for (t in row) Box(Modifier.weight(1f)) {
                         val keeper = tileKeeper(t, dash?.tiles.orEmpty(), bots)
                         HomeTile(t, tileColor(t, dash?.tiles.orEmpty(), bots), keeper,
@@ -223,7 +219,7 @@ private fun BoardSection(app: BotDotApp, bots: List<Bot>, taps: TileTaps, onAllT
     }
 }
 
-private val TILE_WIDTH: Dp = 240.dp
+private val TILE_WIDTH: Dp = 200.dp
 
 /**
  * A tap on a tile of Home (ADR 283). A tile that waits for the owner's OK sends them to Needs you ([onNeeds]), as the Board's
@@ -251,14 +247,14 @@ internal fun HomeTile(t: Tile, color: String, keeper: Bot?, waiting: Boolean = f
     val toggles = BoardTap.actsInPlace(t) && t.look?.tap == "toggle"
     val card = Modifier.fillMaxWidth().graphicsLayer { scaleX = bump; scaleY = bump; alpha = if (waiting) 0.55f else 1f }.testTag(HOME_TILE).shadowed(p.sh.md, Radius.card).raised(Radius.card).clip(Radius.card)
         .let { if (toggles) it.toggleable(t.look?.dot?.filled == true, role = Role.Switch, onValueChange = { onTap() }) else it.clickable(role = Role.Button, onClick = onTap) }
-        .padding(start = Space.s24, end = Space.s24, top = Space.s16, bottom = Space.s24)
+        .padding(start = Space.s16, end = Space.s16, top = Space.s12, bottom = Space.s16)
     val c = parseColor(color, p.faint)
     Column(card) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             if (keeper != null) BotFigure(keeper.color, keeper.state, 20, keeper.outfit) else BotFigure(dev.botdot.app.data.CHIEF_COLOR, "idle", 20, dev.botdot.app.data.FigureDef.CHIEF)
             Text(t.title, color = p.text, fontSize = Type.s16, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(Space.s16))
+        Spacer(Modifier.height(Space.s12))
         val kpi = dev.botdot.app.data.stripKpi(t)
         val note = dev.botdot.app.data.stripNote(t)
         val blocks = dev.botdot.app.data.homeBlocks(t)
@@ -279,18 +275,6 @@ internal fun HomeTile(t: Tile, color: String, keeper: Bot?, waiting: Boolean = f
 
 /** The controls of a tile's blocks on Home: none, as its view there only shows (home-view); a tap is the card's. */
 private val HOME_SHOWS_ONLY = TileControls(act = { _, _, _ -> }, openColor = {}, openChat = null, chatName = null, chatColor = null, chatOutfit = null, imageUrl = { null })
-
-/** Today's runs, newest first: the bot's head, what it did and the time. With none, one plain line. */
-@Composable
-private fun ActivityTab(bots: List<Bot>, runs: List<Run>, state: LazyListState, top: LazyListScope.() -> Unit) {
-    val p = LocalPaper.current
-    val byId = remember(bots) { bots.associateBy { it.id } }
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(Space.s16)) {
-        top()
-        if (runs.isEmpty()) item(key = "none") { Text(tr("No runs today yet."), color = p.muted, fontSize = Type.s16, modifier = Modifier.padding(vertical = Space.s12)) }
-        items(runs, key = { "run:${it.id}" }) { r -> ActivityLine(r, byId[r.botId]) }
-    }
-}
 
 /** One run: the bot's small head, its name and what it did (cut to one line), the time after. */
 @Composable

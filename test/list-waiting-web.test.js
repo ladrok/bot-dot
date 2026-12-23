@@ -16,7 +16,7 @@ function page({ asks = [], waiting = [], teams = [], unread = {}, view = 'home',
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
     tr: (s) => s, esc: (s) => String(s), $$: () => [],
   });
-  vm.runInContext(`${cut('// "Waiting on me" (#2074)', "// A key's state as one line under its name")}
+  vm.runInContext(`${cut('// "Waiting on me" (#2074)', "// A key's state (#664)")}
     function renderContacts() { drawn++; }
     Object.assign(this, { listWaiting, setListWaiting, keyWaits, shownPages, waitingSwitchHTML });`, ctx);
   return { ctx, store };

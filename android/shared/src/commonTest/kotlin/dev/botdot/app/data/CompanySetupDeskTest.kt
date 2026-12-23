@@ -8,10 +8,16 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,6 +30,8 @@ import kotlinx.io.writeString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -61,13 +69,25 @@ class CompanySetupDeskTest {
         "proposal":[{"key":"a","name":"Ada","description":"Writes the menu","color":"#7f77dd"},{"key":"b","name":"Bo","description":"Checks prices"}]}"""
 
     /** [reads]: the Store reads botdot itself too (a refused save reads the project back). */
-    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = talks, c: String? = null, reads: Boolean = false): Pair<Store, CompanySetupDesk> {
+    private fun TestScope.desk(fake: FakeBotdot, features: List<String> = talks, c: String? = null, reads: Boolean = false, scope: CoroutineScope = backgroundScope): Pair<Store, CompanySetupDesk> {
         val store = Store(backgroundScope, MutableStateFlow(if (reads) fake.api else null))
         runCurrent() // the Store takes its botdot first, and starts from nothing: what is set here comes after
         store.version.set(VersionInfo(features = features))
         store.bots.set(emptyList())
         store.company.set(CompanyHeld(c?.let(CompanySetup::of)))
-        return store to CompanySetupDesk(store, fake.api, backgroundScope)
+        return store to CompanySetupDesk(store, fake.api, scope)
+    }
+
+    /** Runs all as [base] does, but for the [nth] piece of work handed to it once [on]: that one waits for [letGo]. */
+    private class OneLate(private val base: CoroutineDispatcher, private val nth: Int) : CoroutineDispatcher() {
+        var on = false
+        private var seen = 0
+        private var late: Pair<CoroutineContext, Runnable>? = null
+        val held get() = late != null
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (on && seen++ == nth) late = context to block else base.dispatch(context, block)
+        }
+        fun letGo() { on = false; late?.let { (c, b) -> base.dispatch(c, b) } }
     }
 
     // A wait of real time, not of a count of tries: on a busy simulator a delay of 5 ms takes far longer, and 2000 of
@@ -185,7 +205,7 @@ class CompanySetupDeskTest {
         assertEquals(listOf("Menu · 10", "Orders"), r.starter.map { it.label })
         assertEquals("Approve first step", r.approve)
         assertTrue(r.approveOn)
-        assertTrue(desk.approve())
+        assertTrue(desk.approve(desk.state.value.company?.creationReview))
         assertEquals("""{"review":"r1"}""", fake.asked().single { it.path == "/company/start" }.body, "the proposal reviewed")
         until("it runs") { desk.state.value.phase == SetupPhase.RUNNING }
     }
@@ -258,11 +278,11 @@ class CompanySetupDeskTest {
         desk.rename("a", " Ada Lovelace ")
         until("drawn at once") { desk.state.value.proposed.first().name == "Ada Lovelace" }
         until("an edit on its way: Approve is off") { !desk.state.value.approveOn }
-        assertFalse(desk.approve())
+        assertFalse(desk.approve(desk.state.value.company?.creationReview))
         held.complete(Unit)
         until("saved") { desk.state.value.approveOn }
         assertTrue(Api.JSON.parseToJsonElement(fake.asked().single { it.method == "PATCH" }.body).toString().contains("Ada Lovelace"))
-        assertFalse(desk.approve())
+        assertFalse(desk.approve(desk.state.value.company?.creationReview))
         until("refused: back on the review, saying why") { desk.state.value.phase == SetupPhase.REVIEW && desk.state.value.notice == "The proposal changed." }
         assertEquals("p1", store.company.value.value?.company?.id)
     }
@@ -324,7 +344,7 @@ class CompanySetupDeskTest {
         val change = async(Dispatchers.Default) { desk.changeTeam("Add a cook") }
         until("the change is on its way") { desk.state.value.sending }
         assertFalse(desk.state.value.approveOn)
-        assertFalse(desk.approve(), "not while the Chief changes the team")
+        assertFalse(desk.approve(desk.state.value.company?.creationReview), "not while the Chief changes the team")
         assertTrue(fake.asked().none { it.path == "/company/start" })
         held.complete(Unit)
         assertTrue(change.await())
@@ -619,8 +639,484 @@ class CompanySetupDeskTest {
         assertTrue(proposal.contains("\"routinesOn\":false") && proposal.contains("\"asksFirst\":\"every\""), proposal)
         desk.steps.asksFirst("a", "sometimes")
         assertEquals("https://auth.example/notion", desk.steps.connect("notion"), "its sign-in, to open")
-        assertTrue(desk.approve(), "Create 2 bots")
+        assertTrue(desk.approve(desk.state.value.company?.creationReview), "Create 2 bots")
         assertTrue(g.fake.asked().any { it.method == "POST" && it.path == "/company/start" })
+    }
+
+    // ---------- what Android's own screens did, now for both phones (#2356) ----------
+
+    @Test fun anOwnersBotAddedOnTheReviewJoinsAsItIsAndARefusalIsHandedToThePicker() = runTest {
+        var refuse = true
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "PATCH" && refuse -> 409 to """{"error":"This proposal is approved already."}"""
+                a.method == "PATCH" -> 200 to JsonObject(Api.JSON.parseToJsonElement(proposed).jsonObject + Api.JSON.parseToJsonElement(
+                    a.body.replace("\"existing\":true", "\"key\":\"c\",\"existing\":true")).jsonObject).toString()
+                else -> 200 to "{}"
+            }
+        }
+        val (store, desk) = desk(fake, features = talks + CompanySetup.EXISTING_FEATURE, c = proposed)
+        val hat = Api.JSON.parseToJsonElement("""{"hat":"cap"}""")
+        store.bots.set(listOf(Bot(id = "b8", name = "Otto", description = "Waters", color = "#378add", outfit = hat)))
+        runCurrent()
+        assertTrue(desk.state.value.joinable.isEmpty(), "not before the review")
+        desk.review()
+        until("the owner's bots offered") { desk.state.value.joinable.map { it.id } == listOf("b8") }
+        assertEquals("This proposal is approved already.", runCatching { desk.join(listOf("b8")) }.exceptionOrNull()?.message, "for a picker that stays open")
+        assertEquals(null, desk.state.value.notice, "the picker says it, not a notice too")
+        assertFalse(desk.joinOrSay(listOf("b8")))
+        until("said, for a picker that closed") { desk.state.value.notice == "This proposal is approved already." }
+        refuse = false
+        assertTrue(desk.joinOrSay(listOf("b8")))
+        until("Otto is in the team") { desk.state.value.cards.lastOrNull()?.name == "Otto" }
+        val otto = desk.state.value.cards.last()
+        assertTrue(otto.existing)
+        assertEquals("Waters", otto.description)
+        assertEquals(hat, otto.outfit, "with what it wears")
+        assertTrue(desk.state.value.joinable.isEmpty(), "and no longer offered")
+        until("Approve is on again") { desk.state.value.approveOn }
+
+        val (oldStore, old) = desk(fake, c = proposed)
+        oldStore.bots.set(listOf(Bot(id = "b8", name = "Otto")))
+        old.review()
+        until("the review") { old.state.value.phase == SetupPhase.REVIEW }
+        assertTrue(old.state.value.joinable.isEmpty(), "a botdot without it: Add a bot asks the Chief")
+    }
+
+    @Test fun approveSendsTheReviewTheScreenShowed() = runTest {
+        val fake = FakeBotdot { a -> if (a.path == "/company/start") 409 to """{"error":"The proposal changed. Review it again."}""" else 200 to "{}" }
+        val (store, desk) = desk(fake, c = proposed)
+        runCurrent()
+        desk.review()
+        val shown = desk.state.value.company?.creationReview
+        store.company.set(CompanyHeld(CompanySetup.of(proposed.replace("\"r1\"", "\"r2\""))))
+        assertFalse(desk.approve(shown))
+        assertEquals("""{"review":"r1"}""", fake.asked().single { it.path == "/company/start" }.body, "not the one that came under the tap")
+    }
+
+    @Test fun aRefusedCallReadsTheProjectAgain() = runTest {
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/company/proposal/undo" -> 409 to """{"error":"There is nothing to undo."}"""
+                a.method == "GET" && a.path == "/company" -> 200 to """{"company":${proposed.replace("Checks prices", "Checks prices daily")}}"""
+                a.path == "/version" -> 200 to """{"features":["${CompanySetup.FEATURE}","${CompanySetupDesk.CONVERSATION}"]}"""
+                else -> 200 to "{}"
+            }
+        }
+        val (store, desk) = desk(fake, c = proposed, reads = true)
+        store.company.set(CompanyHeld(CompanySetup.of(proposed)))
+        desk.undo()
+        until("why") { desk.state.value.notice == "There is nothing to undo." }
+        until("and what botdot has now") { desk.state.value.proposed.lastOrNull()?.description == "Checks prices daily" }
+    }
+
+    @Test fun aNameThatIsNotChangedSavesNothing() = runTest {
+        val fake = FakeBotdot { 200 to proposed }
+        val (_, desk) = desk(fake, c = proposed)
+        runCurrent()
+        desk.review()
+        desk.rename("a", " Ada ")
+        desk.rename("a", "  ")
+        desk.rename("b", "Bob")
+        until("the one changed saved") { fake.asked().any { it.method == "PATCH" } }
+        assertTrue("Bob" in fake.asked().single { it.method == "PATCH" }.body, "one save, of the name that changed")
+    }
+
+    @Test fun aVaultThatCouldNotBeReadOpensNoListAndAnEmptyOneAnEmptyList() = runTest {
+        var refuse = true
+        val fake = FakeBotdot { a -> if (a.path == "/vault") { if (refuse) 423 to """{"error":"The Vault is locked."}""" else 200 to """[{"id":"k","name":"A key","kind":"ssh-key"}]""" } else 200 to "{}" }
+        val (_, desk) = desk(fake, c = proposed)
+        runCurrent()
+        assertEquals(null, desk.steps.pickable(TeamReaches.LOGINS))
+        until("why") { desk.state.value.notice == "The Vault is locked." }
+        refuse = false
+        assertEquals(emptyList(), desk.steps.pickable(TeamReaches.LOGINS), "read, with no login in it")
+        assertEquals(listOf("k"), desk.steps.pickable(TeamReaches.SSH)?.map { it.id })
+    }
+
+    @Test fun aProjectLeftWhileTheChiefReadsItNeitherHoldsTheNextOnesReadNorShowsItsRefusalThere() = runTest {
+        val held = CompletableDeferred<Unit>()
+        val g = Garden()
+        var reads = 0
+        val fake = FakeBotdot { a ->
+            if (a.path == "/company/read" && ++reads == 1) { held.await(); 502 to """{"error":"The Chief is busy."}""" }
+            else if (a.path == "/company/read") 200 to """{"id":"p3","name":"Shed","phase":"setup","about":[{"key":"who","open":true}]}"""
+            else 200 to g.now.toString()
+        }
+        val (store, desk) = desk(fake, features = steps, c = g.now.toString())
+        until("the first project read") { fake.asked().count { it.path == "/company/read" } == 1 }
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p3","name":"Shed","phase":"setup","start":"A shed"}""")))
+        until("the next one read meanwhile") { desk.state.value.company?.id == "p3" && desk.state.value.steps?.about?.screen == "question" }
+        held.complete(Unit)
+        until("the first one's refusal said") { desk.state.value.notice == "The Chief is busy." }
+        assertFalse(desk.steps.held.value.readFailed, "and not shown as the next one's")
+    }
+
+    @Test fun aProjectLeftForARunningOneIsAskedForAgainOnComingBack() = runTest {
+        var reads = 0
+        val g = Garden()
+        val fake = FakeBotdot { a ->
+            if (a.path == "/company/read") { if (++reads == 1) 502 to """{"error":"The Chief is busy."}""" else 200 to """{"id":"p2","name":"Garden","phase":"setup","about":[{"key":"who","open":true}]}""" }
+            else 200 to g.now.toString()
+        }
+        val unread = """{"id":"p2","name":"Garden","phase":"setup","start":"A garden app"}"""
+        val (store, desk) = desk(fake, features = steps, c = unread)
+        until("the refusal") { desk.state.value.steps?.about?.readFailed == true }
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p9","name":"Shop","phase":"running"}""")))
+        until("the running one") { desk.state.value.phase == SetupPhase.RUNNING }
+        until("nothing kept of the one left") { !desk.steps.held.value.readFailed }
+        store.company.set(CompanyHeld(CompanySetup.of(unread)))
+        until("read again by itself") { desk.state.value.steps?.about?.screen == "question" }
+    }
+
+    @Test fun theFirstStateIsTheProjectAlreadyHeldNotLoading() = runTest {
+        val fake = FakeBotdot { 200 to proposed }
+        val (store, _) = desk(fake, c = proposed)
+        val again = CompanySetupDesk(store, fake.api, backgroundScope)
+        assertEquals("Kitchen", again.state.value.company?.name, "a screen drawn again has its project from the first frame")
+    }
+
+    @Test fun anotherProjectStartsAtItsOwnStep() = runTest {
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"about":[{"key":"who","answer":"Kids"}]}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        runCurrent()
+        desk.stepTo("team")
+        until("Team") { desk.state.value.steps?.at == "team" }
+        desk.startOver()
+        until("About") { desk.state.value.steps?.at == "about" }
+    }
+
+    @Test fun anOngoingProjectsReviewGoesBackPastTheDeliveryDateItHasNot() = runTest {
+        // #925: an ongoing project has no delivery date. Android's header went back to that screen all the same.
+        val g = Garden()
+        g.now = JsonObject(g.now + Api.JSON.parseToJsonElement("""{"ongoing":true,"swot":{"strengths":["Fresh"]},"about":[{"key":"who","answer":"Kids"}],
+            "suggestions":{"goal":[],"never":[],"time":[]}}""").jsonObject)
+        val (_, desk) = desk(g.fake, features = steps, c = g.now.toString())
+        until("the review") { desk.state.value.steps?.about?.screen == "review" }
+        assertTrue(desk.state.value.steps!!.about!!.back)
+        desk.steps.back()
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+    }
+
+    @Test fun aProjectReadUnderItsNameSaysSoForWhatTheOwnerTypedToShowToo() = runTest {
+        val fake = FakeBotdot { CompletableDeferred<Unit>().await(); 200 to "{}" }
+        val (store, desk) = desk(fake, features = steps, c = """{"id":"p2","name":"Garden","phase":"setup","start":"A garden app"}""")
+        until("reading") { desk.state.value.steps?.about?.screen == "reading" }
+        assertTrue(desk.state.value.steps!!.about!!.named)
+        store.company.set(CompanyHeld(CompanySetup.of("""{"id":"p2","phase":"setup","start":"A garden app"}""")))
+        until("no name yet: what was typed is its title") { desk.state.value.steps?.about?.let { !it.named && it.title == "A garden app" } == true }
+    }
+
+    // ---------- a read or a save that comes late ----------
+
+    /** One project in setup as botdot keeps it: what it answers a save or a read with, each held while [hold] says so. */
+    private class Shed(start: String) {
+        var now = Api.JSON.parseToJsonElement(start).jsonObject
+        val saved = mutableListOf<JsonObject>()
+        var hold: suspend (Asked) -> Unit = {}
+        /** The words a request is refused with, else null. */
+        var refuse: (Asked) -> String? = { null }
+        fun with(more: String) = JsonObject(now + Api.JSON.parseToJsonElement(more).jsonObject).also { now = it }
+        val fake = FakeBotdot { a ->
+            // A read's answer is from when it was asked, however late it comes; a change is made as it is answered. A bot
+            // that joins is given its key.
+            val then = now
+            hold(a)
+            val words = refuse(a)
+            when {
+                words != null -> 409 to """{"error":"$words"}"""
+                a.path == "/version" -> 200 to """{"features":["${CompanySetup.FEATURE}","${CompanySetup.DELIVERY}"]}"""
+                a.method == "GET" && a.path == "/company" -> 200 to """{"company":$then}"""
+                a.method == "PATCH" && a.path == "/company" -> { saved += Api.JSON.parseToJsonElement(a.body).jsonObject; 200 to with(if ("\"key\":\"c\"" in a.body) a.body else a.body.replace("\"existing\":true", "\"key\":\"c\",\"existing\":true")).toString() }
+                a.path == "/company/read" -> 200 to with("""{"about":[{"key":"who","chips":["Kids"],"open":true}]}""").toString()
+                a.path == "/company/swot" -> 200 to with(Garden.SWOT).toString()
+                a.path == "/company/start" -> 200 to with("""{"phase":"running"}""").toString()
+                a.path == "/company/stories/suggest" -> 200 to """{"stories":[],"group":""}"""
+                a.path.startsWith("/company") -> 200 to now.toString()
+                else -> 200 to "{}"
+            }
+        }
+    }
+    private val unread = """{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app"}"""
+    /** All five questions answered: it stands at the stories. */
+    private val answered = """{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app","about":[{"key":"who","answer":"Kids"},{"key":"today","answer":"By hand"},
+        {"key":"why","answer":"I garden"},{"key":"signal","answer":"Ten beds"},{"key":"test","answer":"Ask"}]}"""
+    private val asked = """{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app","about":[{"key":"who","chips":["Kids"],"open":true},{"key":"today","open":true}]}"""
+    private val team = """{"id":"p2","name":"Garden","kind":"idea","phase":"setup","start":"A garden app","about":[{"key":"who","answer":"Kids"}],
+        "proposal":[{"key":"a","name":"Ada","routines":"Daily"},{"key":"b","name":"Bo"}]}"""
+    private fun texts(c: JsonObject) = CompanySetup.of(JsonObject(Api.JSON.parseToJsonElement(unread).jsonObject + c).toString()).stories.flatMap { g -> g.items.map { it.text } }
+    private fun texts(d: CompanySetupDesk) = d.state.value.steps?.about?.stories.orEmpty().flatMap { g -> g.items.map { it.text } }
+
+    @Test fun aProjectAskedForBeforeTheChiefReadItDoesNotPutTheUnreadOneBack() = runTest {
+        // The setup opens: the project is read again just as the Chief starts, and that older answer comes last.
+        val b = Shed(unread)
+        val reading = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        var gets = 0
+        b.hold = { a -> if (a.path == "/company/read") reading.await() else if (a.method == "GET" && a.path == "/company" && ++gets == 1) late.await() }
+        val (store, desk) = desk(b.fake, features = steps, c = unread, reads = true)
+        until("the Chief asked to read it") { b.fake.asked().any { it.path == "/company/read" } }
+        val again = async { store.company.refresh() }
+        until("the project asked for too") { gets == 1 }
+        reading.complete(Unit)
+        until("the first question") { desk.state.value.steps?.about?.screen == "question" }
+        late.complete(Unit)
+        again.await()
+        runCurrent()
+        assertEquals("question", desk.state.value.steps?.about?.screen, "the project from before the read does not take it back")
+        until("the project read again, as the late answer was dropped") { gets == 2 }
+        assertEquals(1, b.fake.asked().count { it.path == "/company/read" }, "the Chief read it once")
+    }
+
+    @Test fun anUnreadProjectDrawnOverTheReadAsItEndsIsReadAgainNotLeftWaiting() = runTest {
+        // The feed is a little late: the project from before the read is drawn right over its answer, so what is drawn
+        // is as before the read, and only the read's end says that something is to be asked.
+        val b = Shed(unread)
+        val (store, desk) = desk(b.fake, features = steps, c = unread)
+        var over = false
+        backgroundScope.launch(Dispatchers.Unconfined) {
+            store.company.value.collect { h -> if (!over && h?.company?.about?.isNotEmpty() == true) { over = true; store.company.set(CompanyHeld(CompanySetup.of(unread))) } }
+        }
+        until("the first question all the same") { over && desk.state.value.steps?.about?.screen == "question" }
+    }
+
+    @Test fun quickAnswersReachBotdotInTheOrderTheyWereGivenAndStayDrawn() = runTest {
+        val b = Shed(answered)
+        val gates = List(3) { CompletableDeferred<Unit>() }
+        var patches = 0
+        b.hold = { a -> if (a.method == "PATCH") gates[patches++].await() }
+        val (store, desk) = desk(b.fake, features = steps, c = answered)
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+        desk.steps.addStory("Plant")
+        desk.steps.addStory("Water")
+        desk.steps.addStory("Harvest")
+        until("all drawn at once") { texts(desk) == listOf("Plant", "Water", "Harvest") }
+        // The later ones answered first where they were sent: nothing holds them back but the first.
+        gates[1].complete(Unit)
+        gates[2].complete(Unit)
+        until("the first one sent") { patches >= 1 }
+        // The feed says what botdot has meanwhile, without them.
+        store.handle(FeedEvent("1", CompanySetup.FEATURE, JsonObject(mapOf("company" to b.now))))
+        runCurrent()
+        assertEquals(listOf("Plant", "Water", "Harvest"), texts(desk), "the feed does not undo what is on its way")
+        val shown = mutableListOf<List<String>>()
+        backgroundScope.launch(Dispatchers.Unconfined) { store.company.value.collect { h -> shown += h?.company?.stories.orEmpty().flatMap { g -> g.items.map { it.text } } } }
+        gates[0].complete(Unit)
+        until("all saved") { b.saved.size == 3 && store.saves.counts.value.isEmpty() }
+        assertEquals(listOf(listOf("Plant"), listOf("Plant", "Water"), listOf("Plant", "Water", "Harvest")), b.saved.map(::texts), "in the order they were given")
+        assertEquals(listOf("Plant", "Water", "Harvest"), texts(b.now), "botdot has the last answer")
+        assertTrue(shown.all { it == listOf("Plant", "Water", "Harvest") }, "no answer to an earlier one took a later one off the screen: $shown")
+    }
+
+    @Test fun aSaveAnsweredBeforeItsWordGotAroundStillBringsTheNextQuestionsChips() = runTest {
+        // On a busy phone any of the coroutines woken by the tap can come last, after botdot has answered the save.
+        var delayed = 0
+        for (nth in 0 until 12) {
+            val b = Shed(asked)
+            val late = OneLate(coroutineContext[ContinuationInterceptor] as CoroutineDispatcher, nth)
+            val (store, desk) = desk(b.fake, features = steps, c = asked, scope = CoroutineScope(backgroundScope.coroutineContext + late))
+            until("the first question and its chips") { desk.state.value.steps?.about?.let { it.screen == "question" && !it.chipsWaiting } == true }
+            runCurrent()
+            late.on = true
+            desk.steps.pick("Kids")
+            desk.steps.next()
+            late.on = false
+            if (late.held) delayed++
+            until("saved") { b.saved.size == 1 && store.saves.counts.value.isEmpty() || late.held }
+            repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
+            late.letGo()
+            until("the next question's chips, with wake-up $nth late") { b.fake.asked().any { it.path == "/company/suggest" && "today" in it.body } }
+        }
+        assertTrue(delayed > 2, "some were held: $delayed")
+    }
+
+    @Test fun aBotRenamedWhileTheChiefChangesTheTeamKeepsItsName() = runTest {
+        val b = Shed(team)
+        val chief = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.path == "/company/proposal/chat") { chief.await(); b.with("""{"proposal":[{"key":"a","name":"Ada"},{"key":"c","name":"Cy"}]}""") } }
+        val (store, desk) = desk(b.fake, features = steps, c = team)
+        until("the project") { desk.state.value.company?.id == "p2" }
+        val change = async { desk.changeTeam("Bo out, a cook in") }
+        until("the Chief asked") { b.fake.asked().any { it.path == "/company/proposal/chat" } }
+        desk.rename("a", "Eve")
+        until("drawn at once") { desk.state.value.company?.proposed()?.first()?.name == "Eve" }
+        chief.complete(Unit)
+        assertTrue(change.await())
+        until("saved after it") { b.saved.size == 1 && store.saves.counts.value.isEmpty() }
+        assertEquals(listOf("Eve", "Cy"), CompanySetup.of(b.now.toString()).proposed()?.map { it.name })
+        assertEquals(listOf("Eve", "Cy"), desk.state.value.company?.proposed()?.map { it.name })
+    }
+
+    @Test fun aTeamAskedForIsMadeWhenItsScreenIsLeftWhileAnEditIsSaved() = runTest {
+        val b = Shed(team)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.method == "PATCH") gate.await() }
+        val screen = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val (_, desk) = desk(b.fake, features = steps, c = team, scope = screen)
+        until("the project") { desk.state.value.company?.id == "p2" }
+        desk.rename("a", "Eve")
+        screen.launch { desk.approve(null) }
+        until("the edit sent") { b.fake.asked().any { it.method == "PATCH" } }
+        screen.cancel()
+        gate.complete(Unit)
+        until("the team made all the same") { b.fake.asked().any { it.path == "/company/start" } }
+    }
+
+    @Test fun aTeamRefusedAfterAnotherProjectIsOpenedLeavesThatOnesStep() = runTest {
+        val b = Shed(team)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.path == "/company/start") gate.await() }
+        b.refuse = { a -> if (a.path == "/company/start") "No room for more bots." else null }
+        val (store, desk) = desk(b.fake, features = steps, c = team)
+        until("the project") { desk.state.value.company?.id == "p2" }
+        val made = async { desk.approve(null) }
+        until("the team asked for") { b.fake.asked().any { it.path == "/company/start" } }
+        store.company.set(CompanyHeld(CompanySetup.of(team.replace("p2", "p3"))))
+        until("the other project") { desk.state.value.company?.id == "p3" }
+        desk.stepTo("team")
+        gate.complete(Unit)
+        assertFalse(made.await())
+        until("why, and still at its own Team") { desk.state.value.let { it.notice == "No room for more bots." && it.steps?.at == "team" } }
+    }
+
+    @Test fun aRefusedSaveSaysWhyAndTheOnesAfterItAreSaved() = runTest {
+        val b = Shed(answered)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.method == "PATCH" && "Plant" in a.body) gate.await() }
+        b.refuse = { a -> if (a.method == "PATCH" && "Plant" in a.body) "That story is too long." else null }
+        val (_, desk) = desk(b.fake, features = steps, c = answered, reads = true)
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+        desk.steps.addStory("Plant")
+        desk.steps.addStory("Water")
+        gate.complete(Unit)
+        until("why") { desk.state.value.notice == "That story is too long." }
+        until("the one after it saved") { texts(b.now) == listOf("Water") }
+        until("and shown, without the refused one") { texts(desk) == listOf("Water") }
+    }
+
+    @Test fun aSaveMadeIsSentWhenItsScreenAndItsProjectAreLeft() = runTest {
+        val b = Shed(answered)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.method == "PATCH") gate.await() }
+        val (store, _) = desk(b.fake, features = steps + CompanySetup.MANY)
+        store.tookProject(CompanySetup.of(answered))
+        store.tookProject(CompanySetup.of("""{"id":"p3","name":"Shed","phase":"running"}"""))
+        store.showProject("p2")
+        val screen = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val desk = CompanySetupDesk(store, b.fake.api, screen)
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+        desk.steps.addStory("Plant")
+        desk.steps.addStory("Water")
+        store.showProject("p3")
+        screen.cancel()
+        gate.complete(Unit)
+        until("both saved") { texts(b.now) == listOf("Plant", "Water") }
+        assertEquals(listOf("project=p2", "project=p2"), b.fake.asked().filter { it.method == "PATCH" }.map { it.query }, "of the project they were made in")
+        assertEquals("p3", store.company.value.value?.company?.id, "and the one shown stays")
+        until("kept in the list of projects") { store.projectList.value.single { it.id == "p2" }.stories.flatMap { it.items }.size == 2 }
+    }
+
+    @Test fun anEditMadeWhileABotJoinsKeepsTheBot() = runTest {
+        val b = Shed(proposed)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.method == "PATCH" && "Bobby" !in a.body) gate.await() }
+        val (store, desk) = desk(b.fake, features = talks + CompanySetup.EXISTING_FEATURE, c = proposed)
+        store.bots.set(listOf(Bot(id = "b8", name = "Otto")))
+        desk.review()
+        until("the review") { desk.state.value.joinable.size == 1 }
+        val join = async { runCatching { desk.join(listOf("b8")) } }
+        until("the join sent") { b.fake.asked().any { it.method == "PATCH" } }
+        desk.rename("b", "Bobby")
+        gate.complete(Unit)
+        until("both saved") { b.saved.size == 2 }
+        join.await()
+        assertTrue("b8" in b.now.toString() && "Bobby" in b.now.toString(), b.now.toString())
+    }
+
+    @Test fun theTeamIsMadeOnceItsEditsAreSavedAndNotWhenOneWasRefused() = runTest {
+        val b = Shed(team)
+        val gate = CompletableDeferred<Unit>()
+        b.hold = { a -> if (a.method == "PATCH") gate.await() }
+        b.refuse = { a -> if (a.method == "PATCH") "botdot is updating." else null }
+        val (_, desk) = desk(b.fake, features = steps, c = team)
+        desk.stepTo("team")
+        until("Team") { desk.state.value.steps?.team?.cards?.size == 2 }
+        desk.steps.asksFirst("a", "every")
+        val made = async { desk.approve(null) }
+        until("the edit sent") { b.fake.asked().any { it.method == "PATCH" } }
+        gate.complete(Unit)
+        assertFalse(made.await(), "not made without what the card showed")
+        until("why, back on the team") { desk.state.value.notice == "botdot is updating." && desk.state.value.steps?.at == "team" }
+        assertTrue(b.fake.asked().none { it.path == "/company/start" })
+        b.refuse = { null }
+        desk.steps.asksFirst("a", "every")
+        assertTrue(desk.approve(null))
+        val asked = b.fake.asked()
+        assertTrue(asked.indexOfLast { it.method == "PATCH" } < asked.indexOfFirst { it.path == "/company/start" }, "the edit saved first")
+        assertTrue("every" in b.now.toString())
+    }
+
+    @Test fun theSwotIsWrittenFromTheLastAnswerToo() = runTest {
+        // Without stories the last answer itself starts the SWOT, which is written once.
+        val one = answered.replace(""""answer":"Ask"}""", """"open":true}""").dropLast(1) + ""","screens":[{"screen":"question","key":"test"},{"screen":"review","swot":true}]}"""
+        val b = Shed(one)
+        val gate = CompletableDeferred<Unit>()
+        var answeredThen = false
+        b.hold = { a -> if (a.method == "PATCH") gate.await(); if (a.path == "/company/swot") answeredThen = "Ten people" in b.now.toString() }
+        val (_, desk) = desk(b.fake, features = steps, c = one)
+        until("the question") { desk.state.value.steps?.about?.screen == "question" }
+        desk.steps.write("Ten people")
+        desk.steps.next()
+        until("the answer sent") { b.fake.asked().any { it.method == "PATCH" } }
+        gate.complete(Unit)
+        until("the SWOT") { desk.state.value.company?.swot != null }
+        assertTrue(answeredThen, "botdot had the last answer when the SWOT was asked for")
+    }
+
+    // ---------- an ongoing project, Skip on the date, another project (#2579) ----------
+
+    @Test fun anOngoingProjectNeverOpensOnTheDeliveryDateAndItsReviewIsTheLastTick() = runTest {
+        val ongoing = answered.dropLast(1) + ""","ongoing":true,"screens":[{"screen":"question","key":"who"},{"screen":"review","swot":true}]}"""
+        val b = Shed(ongoing)
+        val (_, desk) = desk(b.fake, features = steps, c = ongoing)
+        until("a screen") { desk.state.value.steps?.about != null }
+        val a = desk.state.value.steps!!.about!!
+        assertEquals("review", a.screen, "not the delivery date it does not have (#925)")
+        assertEquals(2, a.ticks)
+        assertEquals(1, a.tick, "the review's tick is lit")
+    }
+
+    @Test fun skipOnTheDeliveryDateClearsTheOnePickedAndNextKeepsIt() = runTest {
+        val b = Shed(answered)
+        val (_, desk) = desk(b.fake, features = steps, c = answered)
+        until("the stories") { desk.state.value.steps?.about?.screen == "stories" }
+        desk.steps.storiesDone()
+        desk.steps.deliverOn("2027-03-04")
+        desk.steps.deliveryDone()
+        until("the review, with the date") { desk.state.value.steps?.about?.rows?.lastOrNull()?.day == "2027-03-04" }
+        desk.steps.back()
+        until("the date again") { desk.state.value.steps?.about?.screen == "delivery" }
+        desk.steps.skipDelivery()
+        until("the review, without it") { desk.state.value.steps?.about?.let { it.screen == "review" && it.rows.last().day == null } == true }
+        until("saved") { "\"deliverBy\":\"\"" in b.now.toString() }
+        val saves = b.saved.size
+        desk.steps.back()
+        desk.steps.skipDelivery()
+        until("the review") { desk.state.value.steps?.about?.screen == "review" }
+        assertEquals(saves, b.saved.size, "none set: nothing to clear")
+    }
+
+    @Test fun anotherProjectShownOpensAtItsOwnStepAndIsAskedNothingForTheLastOnes() = runTest {
+        val b = Shed(team)
+        val (store, desk) = desk(b.fake, features = steps, c = team)
+        desk.stepTo("team")
+        until("Team") { desk.state.value.steps?.at == "team" }
+        store.company.set(CompanyHeld(CompanySetup.of(answered.replace("p2", "p3"))))
+        until("the other one, at About") { desk.state.value.company?.id == "p3" && desk.state.value.steps?.at == "about" }
+        store.company.set(CompanyHeld(CompanySetup.of(team)))
+        until("the first again, where it stands") { desk.state.value.company?.id == "p2" && desk.state.value.steps?.at == "about" }
+        assertTrue(b.fake.asked().none { it.path == "/company/proposal" }, "no team proposed for a project at About")
     }
 
     @Test fun theDeliveryPresetsAreDaysFromToday() {
@@ -630,12 +1126,19 @@ class CompanySetupDeskTest {
         assertEquals(kotlinx.datetime.LocalDate(2026, 12, 31), ProjectDelivery.presetDay("year", today))
         assertEquals(kotlinx.datetime.LocalDate(2026, 2, 28), ProjectDelivery.presetDay("month", kotlinx.datetime.LocalDate(2026, 1, 31)))
         assertEquals("month", ProjectDelivery.presetOf("2026-11-30", today))
+        assertEquals("year", ProjectDelivery.presetOf("2026-12-31", today))
         assertEquals(null, ProjectDelivery.presetOf("2026-12-01", today))
+        assertEquals(null, ProjectDelivery.presetOf(ProjectDelivery.NONE, today))
+        assertEquals(null, ProjectDelivery.presetOf("", today))
         assertEquals("2026-11-30", ProjectDelivery.tapped("", "month", today))
         assertEquals("", ProjectDelivery.tapped("2026-11-30", "month", today), "the chip on, tapped off")
         assertEquals(ProjectDelivery.NONE, ProjectDelivery.tapped("2026-11-30", ProjectDelivery.NONE, today))
         assertEquals("", ProjectDelivery.tapped(ProjectDelivery.NONE, ProjectDelivery.NONE, today))
         val other = ProjectDelivery.chips("2026-12-01", today)
         assertEquals("2026-12-01", other.single { it.on }.day, "another day shows on Pick a date")
+        fun opens(deliverBy: String) = ProjectDelivery.chips(deliverBy, today).single { it.key == ProjectDelivery.PICK }.opens
+        assertEquals("2026-12-01", opens("2026-12-01"), "the calendar opens on the day set")
+        assertEquals("2026-11-30", opens("2026-11-30"), "a preset's day too")
+        assertEquals(null, opens(ProjectDelivery.NONE), "none set: today")
     }
 }

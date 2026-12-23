@@ -75,6 +75,7 @@ function renderContacts() {
   groupKeysWaiting = teamKeysFrom(typeof needsItems === 'function' ? needsItems() : []);
   drawKeypadSections(keypadPages()); // a phone's home
   if (typeof drawRoomsKeys === 'function') drawRoomsKeys(); // shared rooms, on it (rooms.js)
+  if (state.view === 'home' && typeof renderHome === 'function' && isWide()) renderHome(); // Home's Needs you rows and Today follow the bots and their runs
   if ($('#contacts')?.classList.contains('dragging')) return; // redrawing would cancel the drag
   glideContacts(drawContacts);
 }
@@ -109,31 +110,29 @@ function botLine(b) {
   return contactLine(b, state.runs.find((r) => r.botId === b.id), working);
 }
 
-// A wide window (from 1001 px, ADR 283) draws the list as the soft shell's: Board, the Chief and Needs you first, then the
-// bots and groups in the pages' order, each with its head, its name and its status line (Keypad.status). Narrower, the
-// list keeps its rows: the Board's strip, the Chief, then each row's newest line and time.
+// A wide window (from 1001 px, ADR 283) draws the list as the soft shell's: Home and the Chief first, then the bots and groups
+// in the pages' order, each a head, its name and, at its end, its state when it is not quiet (stateEnd). Needs you is the top
+// of Home, so it has no row of its own. Narrower, the list keeps its rows: the Board's strip, the Chief, then each row's
+// newest line and time.
 const WIDE = '(min-width: 1001px)';
 const isWide = () => matchMedia(WIDE).matches;
-const BOARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
-const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a6 6 0 0 0-6 6v3l-2 3h16l-2-3v-3a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg>';
-// How many cards wait for the owner, as the Needs you row counts them: one per card, a batch as one.
+const HOME_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg>';
+// How many cards wait for the owner, as the Needs you row counted them: one per card, a batch as one.
 const needsWaiting = () => (typeof needsCount === 'function' ? needsCount() : 0);
-let drawnNeeds = 0; // the count the list's Needs you row shows; drawKeypadNeeds draws the list again when it changes
+let drawnNeeds = 0; // the count the list was drawn with; drawKeypadNeeds draws the list again when it changes
 // A row of the top group (wide): its mark, its name and what stands after it. `on`: its place is on screen.
 const navRowHTML = (attrs, mark, name, after, on, title = name) => `
       <button class="contact nav ${on ? 'active' : ''}" ${attrs} title="${esc(title)}"${on ? ' aria-current="page"' : ''}>
         ${mark}
         <div class="grow"><div class="top"><span class="name">${esc(name)}</span></div></div>${after}
       </button>`;
-// The Board: Home, the main panel's first page. The Board's own page (all its tiles) stands under it too.
-const boardRowHTML = () => navRowHTML('data-nav="home"', `<i class="nav-ico">${BOARD_ICON}</i>`, tr('Board'), '', state.view === 'home' || state.view === 'dashboard');
-// Needs you: Home's tab of cards, with how many wait. It is a way into Home, never the row that is open.
-const needsRowHTML = (n) => navRowHTML('data-nav="needs"', `<i class="nav-ico">${BELL_ICON}</i>`, tr('Needs you'), n ? `<span class="count hot">${n}</span>` : '', false);
-// The Chief's row: its head and name, then the line of its newest chat (narrow) or only the dots of its new replies (wide).
+// Home, the main panel's first page: Needs you, the Board and Today. The Board's own page (all its tiles) stands under it too.
+const homeRowHTML = () => navRowHTML('data-nav="home"', `<i class="nav-ico">${HOME_ICON}</i>`, tr('Home'), '', state.view === 'home' || state.view === 'dashboard');
+// The Chief's row: its head and name, then the line of its newest chat (narrow) or, when it has new replies, that it has (wide).
 function chiefRowHTML(wide) {
   const chat = state.chats[0];
   const on = state.view === 'chief';
-  if (wide) return navRowHTML('data-contact="chief"', chiefFigure(), chiefTitle(), Unread.dots(state.chiefUnread, CHIEF_COLOR), on, `${chiefTitle()} · Esc`) + catchUpHTML();
+  if (wide) return navRowHTML('data-contact="chief"', chiefFigure(), chiefTitle(), stateWords(Keypad.status({ unread: state.chiefUnread })), on, `${chiefTitle()} · Esc`) + catchUpHTML();
   return `
       <button class="contact ${on ? 'active' : ''}" data-contact="chief" title="${esc(chiefTitle())}">
         ${chiefFigure()}
@@ -150,8 +149,11 @@ function openCatchUp() {
   if (t.kind === 'needs') return isWide() ? openHome(true) : setView('needs');
   openChief(); // what it pointed to is gone: the Chief's chat, as the app's
 }
-// A row's status line (wide): Keypad.status's words with its dot, and while it works what it does now.
-const statusLine = (x) => { const s = keyStatus(x); return `<div class="st">${keyState(s, s.kind === 'working' ? liveLine(x) : '')}</div>`; };
+// A row's state (wide), one line with its name: said at the row's end only when it is not quiet (Keypad.quiet): Working, Needs you,
+// Couldn't finish, unread. A quiet row has its name alone. What a working bot does stands in the title. Unread is said once, in
+// its own colour, never the bot's: a red bot's dot would read as a failure.
+const stateWords = (s, live = '') => (Keypad.quiet(s) ? '' : `<span class="st-end ${s.kind}" title="${esc(s.kind === 'working' && live ? live : s.text)}">${esc(s.text)}</span>`);
+const stateEnd = (x) => stateWords(keyStatus(x), keyStatus(x).kind === 'working' ? liveLine(x) : '');
 
 function drawContacts(before = () => {}) {
   const q = ($('#contact-search')?.value || '').trim().toLowerCase();
@@ -160,11 +162,10 @@ function drawContacts(before = () => {}) {
   const lastRun = (id) => state.runs.find((r) => r.botId === id);
   const bots = [...state.bots].sort(byPlace); // in the order you gave them (drag to change it)
   const items = [];
-  const lead = []; // above the first line: the Board, the Chief and Needs you (wide), or the Board's strip and the Chief
+  const lead = []; // above the first line: Home and the Chief (wide), or the Board's strip and the Chief
   if (wide) {
-    if (!q) lead.push(boardRowHTML());
+    if (!q) lead.push(homeRowHTML());
     if (!q || chiefMatches(q)) lead.push(chiefRowHTML(true));
-    if (!q) lead.push(needsRowHTML(drawnNeeds));
     if (lead.length) lead.push('<div class="contact-sep"></div>');
   } else {
     if (!q) lead.push(dashStrip());
@@ -174,10 +175,10 @@ function drawContacts(before = () => {}) {
     const r = lastRun(b.id);
     const line = botLine(b);
     return `
-      <button class="contact ${state.view === 'bot' && state.botId === b.id ? 'active' : ''}" data-contact="${esc(b.id)}" ${b.pinned > 0 ? `data-pin="${b.pinned}"` : `data-group="${esc(b.group || '')}" data-place="${placeOf(b)}"`} draggable="true" title="${esc(b.name)}">
+      <button class="contact ${state.view === 'bot' && state.botId === b.id ? 'active' : ''}${wide && keyStatus(b).kind === 'needs' ? ' asks-you' : ''}" data-contact="${esc(b.id)}" ${b.pinned > 0 ? `data-pin="${b.pinned}"` : `data-group="${esc(b.group || '')}" data-place="${placeOf(b)}"`} draggable="true" title="${esc(b.name)}">
         ${botFigure(b.color, b.state, '', b.outfit, b.id)}
         <div class="grow"><div class="top"><span class="name">${esc(b.name)}</span>${wide ? '' : `<span class="time">${esc(shortTime(r?.startedAt))}</span>${line.after}`}</div>
-        ${wide ? statusLine(b) : `<div class="prev ${line.cls}">${esc(line.prev)}</div>`}</div>${wide ? Unread.dots(Unread.count(b), b.color) : ''}
+        ${wide ? '' : `<div class="prev ${line.cls}">${esc(line.prev)}</div>`}</div>${wide ? stateEnd(b) : ''}
       </button>`;
   };
   const matching = bots.filter((b) => !q || `${b.name} ${b.description} ${b.group}`.toLowerCase().includes(q));
@@ -237,7 +238,7 @@ function drawContacts(before = () => {}) {
   wireHomeQuestion($('#contacts'));
   if (filtering) $$('#contacts [draggable="true"]').forEach((el) => (el.draggable = false)); // a filtered list has no places to drop on
   else wireDrags();
-  $$('[data-nav]').forEach((el) => (el.onclick = () => openHome(el.dataset.nav === 'needs')));
+  $$('[data-nav]').forEach((el) => (el.onclick = () => openHome(true)));
   $$('[data-catch-up]').forEach((el) => (el.onclick = openCatchUp));
   $$('[data-contact]').forEach((el) => (el.onclick = () => {
     if (el.dataset.contact === 'chief') openChief();
@@ -358,20 +359,26 @@ function waitingSwitchHTML(pages, none) {
     + (on && none && !n ? `<div class="list-empty">${tr('No bot waits on you.')} <button type="button" data-list-waiting="0">${tr('Show all')}</button></div>` : '');
 }
 const wireWaitingSwitch = (el) => $$('[data-list-waiting]', el).forEach((b) => (b.onclick = () => setListWaiting(b.dataset.listWaiting === '1')));
-// A key's state as one line under its name (#664): a coloured dot and the status's words: green while it works, where
-// the words are what it does now (its opening line, or which member of a group works and on what), amber while it needs
-// the owner, blue with its new replies, red when its last run did not finish, muted when done or idle.
+// A key's state (#664): only what is not quiet (Keypad.quiet) is said, as a dot on its head in the state's colour: green while it
+// works, amber while it needs the owner, blue with its new replies, red when its last run did not finish. Its words, and what a
+// working bot does now, are in the dot's name for a screen reader and in the key's title. A quiet key is its head and its name.
 function liveLine(x) {
   if (x.members) { const line = groupLine(x); return line.cls === 'working' && line.prev ? `${line.who}: ${line.prev}` : ''; }
   return botLine(x).cls === 'working' ? OpeningLine.preview(openingLines.of(`bot:${x.id}`)) || '' : '';
 }
+// A project's keys and the Setup page's states say their state as one line under the name: the dot's colour and the status's words;
+// while it works, what it does now in place of "Working".
 const keyState = (s, live = '') => `<span class="key-st ${s.kind}" title="${esc(s.text)}"><span>${esc(s.kind === 'working' && live ? live : s.text)}</span></span>`;
+// A bot's own head draws the dots of Needs you and Couldn't finish (figure.json, tile.states): a key adds its dot only where the head has none.
+const headSays = (x, s) => !x.members && ((s.kind === 'needs' && x.state === 'needs_you') || (s.kind === 'failed' && x.state === 'failed'));
+const keyDot = (s, live = '', x = {}) => (Keypad.quiet(s) || headSays(x, s) ? '' : `<i class="key-dot ${s.kind}" role="img" aria-label="${esc(s.kind === 'working' && live ? live : s.text)}"></i>`);
 // A key of a phone's home (drawKeypadSections). section: the place of its page.
 function keyHTML(x, i, section) {
   const group = !!x.members;
   const on = group ? state.view === 'group' && state.groupId === x.id : state.view === 'bot' && state.botId === x.id;
   const s = keyStatus(x);
-  return `<button class="key${group ? ' is-group' : ''}${on ? ' active' : ''}${Motion.justDone(x.id, s.kind) ? ' just-done' : ''}" data-section-key="${section}.${i}" title="${esc(x.name)}"><span class="key-head">${group ? groupPicture(x) : botFigure(x.color, x.state, '', x.outfit, x.id)}</span><span class="name">${esc(x.name)}</span>${keyState(s, s.kind === 'working' ? liveLine(x) : '')}</button>`;
+  const said = Keypad.quiet(s) ? '' : ` · ${s.kind === 'working' && liveLine(x) ? liveLine(x) : s.text}`;
+  return `<button class="key${group ? ' is-group' : ''}${on ? ' active' : ''}${Motion.justDone(x.id, s.kind) ? ' just-done' : ''}" data-section-key="${section}.${i}" title="${esc(x.name + said)}"><span class="key-head">${group ? groupPicture(x) : botFigure(x.color, x.state, '', x.outfit, x.id)}${keyDot(s, liveLine(x), x)}</span><span class="name">${esc(x.name)}</span></button>`;
 }
 // A tile in the strip over the keys (#397): the block kit's kpi with the tile's title over its first number (a value, a
 // kpi, a bar or a gauge on its face) and that block's sparkline or bar beside it (#635); a switch says On or Off, any
@@ -470,17 +477,14 @@ function drawKeypadSections(pages) {
 // waits, also while the rows are not shown on the Needs you page) say Needs you, and the list's Needs you row counts
 // them, so the list is drawn again when those change.
 const NEED_ROWS = 3;
+// An ask from a project's bot carries that project's small square on Home (#838). of: Keypad.projectOf(spaceProjects()).
+const needSquare = (x, of = Keypad.projectOf(spaceProjects())) => { const p = of.get(x.bot?.id); return p ? `<span class="kp-proj" style="--c:${esc(p.color || '#8e7cff')}" title="${esc(p.name || p.start || '')}">${esc(I18n.upper((p.name || p.start || '?').charAt(0)))}</span>` : ''; };
 function drawKeypadNeeds(items, open, waits = items, see = open) {
   const shown = items.slice(0, NEED_ROWS);
   const head = (x) => (x.bot ? botFigure(x.color, 'idle', '', outfitOf(x.bot)) : chiefFigure());
-  const acts = (x, i) => (answersInline(x)
-    ? `<button type="button" class="kp-no" data-kp-no="${i}">${tr('No')}</button><button type="button" class="kp-allow" data-kp-yes="${i}">${tr('Allow')}</button>`
-    : `<button type="button" class="kp-allow" data-kp-open="${i}">${tr('Review')}</button>`);
   const more = items.length - shown.length;
-  // An ask from a project's bot carries that project's small square on Home (#838).
   const of = Keypad.projectOf(spaceProjects());
-  const square = (x) => { const p = of.get(x.bot?.id); return p ? `<span class="kp-proj" style="--c:${esc(p.color || '#8e7cff')}" title="${esc(p.name || p.start || '')}">${esc(I18n.upper((p.name || p.start || '?').charAt(0)))}</span>` : ''; };
-  const html = shown.map((x, i) => `<div class="kp-need">${head(x)}<button type="button" class="kp-need-text" data-kp-see="${i}"><b>${esc(x.bot?.name || chiefTitle())}</b> <span>${esc(needLine(x))}</span></button>${square(x)}${acts(x, i)}</div>`).join('')
+  const html = shown.map((x, i) => needRowHTML(x, i, head(x), needSquare(x, of))).join('')
     + (more ? `<button type="button" class="kp-needs-more" data-kp-more>${tr('+{n} more', { n: more })}</button>` : '');
   const el = $('#kp-phone-needs');
   if (el) {
@@ -492,12 +496,15 @@ function drawKeypadNeeds(items, open, waits = items, see = open) {
   const teams = teamKeysFrom(waits);
   if ([...waiting].join() !== [...keysWaiting].join() || !sameSet(teams, groupKeysWaiting) || needsWaiting() !== drawnNeeds) { keysWaiting = waiting; renderContacts(); } // the row's count, batched as it is drawn
 }
-// A Needs you row's buttons (drawKeypadNeeds, and a project's own Needs you in company-home.js): No and Allow
-// answer it, Review opens it, its words show it (`see`), "+N more" opens the Needs you page.
+// A Needs you row's buttons (drawKeypadNeeds, a wide Home's top in home.js, and a project's own Needs you in company-home.js):
+// No and Allow (or the ask's own answers) answer it, Review opens it, a missing app's button does its card's thing, its words show
+// it (`see`), "+N more" opens the Needs you page.
 function wireNeedRows(el, shown, open, see = open) {
   $$('[data-kp-see]', el).forEach((b) => (b.onclick = () => see(shown[Number(b.dataset.kpSee)])));
   $$('[data-kp-yes]', el).forEach((b) => (b.onclick = () => answerNeed(shown[Number(b.dataset.kpYes)], true, b)));
+  $$('[data-kp-always]', el).forEach((b) => (b.onclick = () => answerNeedAlways(shown[Number(b.dataset.kpAlways)], b)));
   $$('[data-kp-no]', el).forEach((b) => (b.onclick = () => answerNeed(shown[Number(b.dataset.kpNo)], false, b)));
+  $$('[data-kp-act]', el).forEach((b) => (b.onclick = () => actNeed(shown[Number(b.dataset.kpAct)])));
   $$('[data-kp-open]', el).forEach((b) => (b.onclick = () => open(shown[Number(b.dataset.kpOpen)])));
   $$('[data-kp-more]', el).forEach((b) => (b.onclick = () => setView('needs')));
 }

@@ -1,18 +1,9 @@
 // ---------- Home, the main panel's first page (ADR 283) ----------
 // From 1001 px the list stands on the left and one main panel on the right: this page, or the chat that is open. Home is
-// the Board's tiles as large values, then "Today" with a row of tabs. Needs you is the first tab: its cards, answered here with the calls the Needs you page uses (needs.js,
-// drawNeedCards). Activity is the second: today's runs, from what Settings > Activity reads (runs.js, activityRuns). The
-// tabs are a list: another tab is one entry more. Narrower than 1001 px there is no Home: the Board's own page is the place
-// the Board row leads to (app.js, setView).
-
-const HOME_TABS = [
-  { id: 'needs', label: () => tr('Needs you'), count: () => needsCount(), draw: drawHomeNeeds },
-  { id: 'activity', label: () => tr('Activity'), count: () => 0, draw: drawHomeActivity },
-];
-// The tab last open is kept on this device, as the Board's filter is.
-const HOME_TAB_KEY = 'botdot.home.tab';
-const keptHomeTab = () => { try { const id = localStorage.getItem(HOME_TAB_KEY); return HOME_TABS.some((t) => t.id === id) ? id : null; } catch { return null; } };
-state.homeTab = keptHomeTab() || HOME_TABS[0].id;
+// three sections: Needs you first (a row for each thing that waits, a bot's question or a run that could not finish; the
+// section is not there when nothing waits), then the Board's tiles, small unless the owner sized them, then Today, the
+// runs of today as one list (runs.js, activityRuns). Narrower than 1001 px there is no Home: the Board's own page is the place
+// the list's Home row leads to (app.js, setView).
 
 // A tile on Home: a switch or a button does its thing where it stands, with the Board page's call, optimistic value and
 // waiting line (board.js, tapTile); any other tile opens the Board's page at that tile (showBoardTile). Every tile is a
@@ -21,8 +12,11 @@ const homeTileWaits = (t) => (state.dash?.pending || []).some((p) => p.id === t.
 function tapHomeTile(id) {
   const t = (state.dash?.tiles || []).find((x) => x.id === id);
   if (!t) return;
-  // A tile that waits for the owner's OK is answered among the cards under Today, as the Board's page sends it to Needs you.
-  if (homeTileWaits(t)) { pickHomeTab('needs'); return openHome(true); }
+  // A tile that waits for the owner's OK is answered in Needs you, above, where its card opens, as the Board's page sends it there.
+  if (homeTileWaits(t)) {
+    const card = batched(needsItems()).find((x) => x.kind === 'tile' && x.t.id === t.id);
+    return card ? showNeedCard(card) : openHome(true);
+  }
   if (tapsInPlace(t)) tapTile(t);
   else showBoardTile(t);
 }
@@ -172,22 +166,93 @@ function homeBoardHTML() {
   if (!state.dash) return '';
   const tiles = boardTiles();
   const edit = canHome() ? `<button type="button" class="icon-btn" data-home-edit title="${tr('Tiles on home')}" aria-label="${tr('Tiles on home')}">${PEN}</button>` : '';
-  return `<div class="home-head"><h1>${tr('Board')}</h1><div class="home-tools">${edit}<button type="button" class="btn sm" data-board-all>${tr('All tiles')}</button></div></div>
+  return `<div class="home-head"><h2>${tr('Board')}</h2><div class="home-tools">${edit}<button type="button" class="btn sm" data-board-all>${tr('All tiles')}</button></div></div>
     ${tiles.length ? `<div class="home-tiles">${tiles.map(homeTileHTML).join('')}</div>` : homeQuestionHTML() || `<p class="home-none">${tr('Nothing on it yet')}</p>`}`;
 }
-const homeTabsHTML = () => HOME_TABS.map((t) => {
-  const n = t.count?.() || 0;
-  const on = t.id === state.homeTab;
-  return `<button type="button" class="tab" role="tab" id="home-tab-${t.id}" aria-controls="home-panel" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-home-tab="${t.id}">${esc(t.label())}${n ? `<span class="count${t.id === 'needs' ? ' hot' : ''}">${n}</span>` : ''}</button>`;
-}).join('');
 
-// The Needs you tab: the cards that wait and the bots that ask a question, or "All done."
-function drawHomeNeeds(panel) {
+// Needs you, the first section: a row for each thing that waits (needRowHTML: the card's words and its answers, or Review),
+// each question a bot asks in its chat (Reply), and each bot whose last run could not finish (homeFailed: Details, and Try again
+// where the server says it may be tried). Five rows, then "+N more". A card that is not answered in its row opens under it.
+// What the section holds is what the list's "Needs you" row counted before it went: the cards and the questions; a run that
+// could not finish is no wait ("Waiting on me" counts asks, cards and unread, decision 2026-12-07).
+const HOME_ROWS = 5;
+let homeAllRows = false; // "+N more" was pressed
+const homeOpened = new Set(); // the cards opened under their rows (need.key)
+// The bots whose newest run did not finish, newest first, each with that run: { bot, run }. A bot at work is not on it.
+function homeFailed() {
+  const mine = [];
+  for (const bot of state.bots || []) {
+    const run = (state.runs || []).find((r) => r.botId === bot.id && !r.quiet);
+    if (run && run.status === 'error' && !bot.running) mine.push({ bot, run });
+  }
+  return mine.sort((a, b) => String(b.run.startedAt).localeCompare(String(a.run.startedAt)));
+}
+const homeHead = (x) => (x.bot ? botFigure(x.color || x.bot.color, 'idle', '', x.bot.outfit, x.bot.id) : chiefFigure());
+// The failed run's words: what stopped it in plain words (`failure.text`), else its problem.
+const homeFailedText = (run) => (typeof run.failure?.text === 'string' && run.failure.text.trim()) || (typeof run.problem === 'string' && run.problem.trim()) || tr("Couldn't finish");
+function homeFailedRowHTML({ bot, run }, i) {
+  const retry = run.failure?.retry === true && (state.features || []).includes('run-retry');
+  return `<div class="kp-need failed" data-failed-row="${esc(run.id)}">${botFigure(bot.color, 'idle', '', bot.outfit, bot.id)}<button type="button" class="kp-need-text" data-home-details="${i}" title="${esc(bot.name)}"><b>${esc(bot.name)}</b> <span>${esc(homeFailedText(run))}</span></button><div class="kp-acts"><button type="button" class="kp-no" data-home-details="${i}">${tr('Details')}</button>${retry ? `<button type="button" class="kp-allow" data-retry-run="${esc(run.id)}">${tr('Try again')}</button>` : ''}</div></div>`;
+}
+function homeAskingRowHTML(x, i) {
+  const who = x.bot ? x.bot.name : x.group.name;
+  return `<div class="kp-need asking" data-asking-row="${esc(x.key)}">${x.bot ? botFigure(x.bot.color, 'idle', '', x.bot.outfit, x.bot.id) : groupPicture(x.group)}<button type="button" class="kp-need-text" data-home-reply="${i}" title="${esc(who)}"><b>${esc(who)}</b> <span>${esc(x.text)}</span></button><div class="kp-acts"><button type="button" class="kp-allow" data-home-reply="${i}">${tr('Reply')}</button></div></div>`;
+}
+// What the section draws and wires: the cards, the questions and the failed runs, in that order; `shown` are the rows drawn.
+function homeNeedsRows() {
+  const items = batched(needsItems());
   const asking = askingItems();
-  drawNeedCards(panel, needsItems(), (open) => (open.length || asking.length ? '' : `<p class="home-none">${tr('All done.')}</p>`), asking);
+  const failed = homeFailed();
+  const total = items.length + asking.length + failed.length;
+  const shown = { items: [], asking: [], failed: [] };
+  let room = homeAllRows ? Infinity : HOME_ROWS;
+  for (const [list, into] of [[items, shown.items], [asking, shown.asking], [failed, shown.failed]]) { into.push(...list.slice(0, Math.max(0, room))); room -= into.length; }
+  // Approve N (the Needs you page's button, which a wide window no longer has): the memory changes and jobs that need only a yes.
+  const all = approveAll(needsItems().filter((x) => !needsDone.has(x.key)));
+  return { shown, total, left: total - shown.items.length - shown.asking.length - shown.failed.length, all };
+}
+function homeNeedsHTML(rows = homeNeedsRows()) {
+  if (!rows.total) return '';
+  const of = Keypad.projectOf(spaceProjects());
+  const { shown } = rows;
+  const html = shown.items.map((x, i) => `${needRowHTML(x, i, homeHead(x), needSquare(x, of))}${homeOpened.has(x.key) ? `<div class="need-grid home-open">${needCardHTML(x)}</div>` : ''}`).join('')
+    + shown.asking.map(homeAskingRowHTML).join('')
+    + shown.failed.map(homeFailedRowHTML).join('')
+    + (rows.left ? `<button type="button" class="kp-needs-more" data-home-more>${tr('+{n} more', { n: rows.left })}</button>` : '');
+  return `<div class="home-needs-head"><h2>${tr('Needs you')}</h2>${rows.all?.label ? `<button type="button" class="btn primary" data-home-all>${esc(rows.all.label)}</button>` : ''}</div><div class="kp-needs home-needs" role="group" aria-label="${tr('Needs you')}">${html}</div>`;
+}
+// Whether Review shows the card under its row here: any card that would be on the Needs you page (needs.js, openNeed).
+const homeExpands = (x) => !['job', 'bitwarden', 'suggestion', 'login', 'pay'].includes(x.kind);
+// A row's Review: the card opens under it, or closes again; a card that has a place of its own (a job's, a login's) opens there.
+function homeReview(x) {
+  if (!homeOpened.has(x.key) && !homeExpands(x)) return openNeed(x);
+  if (homeOpened.delete(x.key)) needsOpen.delete(x.key); else { homeOpened.add(x.key); needsOpen.add(x.key); }
+  renderHome();
+}
+// The Needs you page's place in a wide window: this section, with the card open under its row, and marked for a moment.
+function showNeedCard(x) {
+  homeOpened.add(x.key);
+  needsOpen.add(x.key);
+  seenNeed = x.key;
+  setTimeout(() => { if (seenNeed === x.key) seenNeed = null; }, 4000);
+  openHome(true);
+  renderHome();
+}
+function wireHomeNeeds(box, rows) {
+  const { shown } = rows;
+  wireNeedRows(box, shown.items, homeReview, openNeedInChat);
+  wireNeedCards(box, shown.items);
+  wireBatchCards(box, shown.items);
+  wireAsking(box, shown.asking);
+  $$('[data-home-reply]', box).forEach((b) => (b.onclick = () => { const x = shown.asking[Number(b.dataset.homeReply)]; if (x) showWait(x.bot ? { view: 'bot', id: x.bot.id, runId: x.bot.asks?.runId || null } : { view: 'group', id: x.group.id, runId: x.group.asks?.runId || null }); }));
+  $$('[data-home-details]', box).forEach((b) => (b.onclick = () => { const f = shown.failed[Number(b.dataset.homeDetails)]; if (f) { state.jump = { runId: f.run.id, bot: { id: f.bot.id } }; setView('bot', f.bot.id); } }));
+  $$('[data-retry-run]', box).forEach((b) => (b.onclick = () => retryRun(b)));
+  $$('[data-home-all]', box).forEach((b) => (b.onclick = async () => { b.disabled = true; for (const x of rows.all.takes) await decide(x, true, false); refreshNeeds(); }));
+  $$('[data-home-more]', box).forEach((b) => (b.onclick = () => { homeAllRows = true; renderHome(); }));
+  toSeenNeed(box); // a card that was asked for is scrolled to
 }
 
-// The Activity tab: today's runs, newest first, one line each: the bot's head and name, what it did, and when. The runs
+// Today: the runs of today, newest first, one line each: the bot's head and name, what it did, and when. The runs
 // are Settings > Activity's (activityRuns: the bots' own chats and their turns in groups), those that started since
 // midnight here. A quiet run (nothing to say) and one still waiting its turn are not something a bot did.
 function homeToday(runs, now = Date.now()) {
@@ -208,41 +273,15 @@ function homeActivityHTML(runs = activityRuns(), now = Date.now()) {
   const today = homeToday(runs, now);
   return today.length ? `<ul class="act-list">${today.map(homeRunHTML).join('')}</ul>` : `<p class="home-none">${tr('No runs today yet.')}</p>`;
 }
-function drawHomeActivity(panel) {
-  drawHTML(panel, homeActivityHTML());
-}
-
-// Another tab: kept for this device, drawn at once; from the keyboard its tab keeps the focus the redraw would drop.
-function pickHomeTab(id, focus = false) {
-  if (!HOME_TABS.some((t) => t.id === id)) return;
-  state.homeTab = id;
-  try { localStorage.setItem(HOME_TAB_KEY, id); } catch { /* private window */ }
-  renderHome();
-  if (focus) $(`#home-tab-${id}`)?.focus();
-}
-// The tablist's keys (WAI-ARIA): left and right (and Home, End) move to a tab and open it. They are the tabs' own:
-// the list's key handler (list.js) sees them already taken.
-function homeTabKey(e) {
-  const tab = e.target.closest?.('[data-home-tab]');
-  if (!tab || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-  const i = HOME_TABS.findIndex((t) => t.id === tab.dataset.homeTab);
-  const n = HOME_TABS.length;
-  const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  e.stopPropagation();
-  pickHomeTab(HOME_TABS[to].id, true);
-}
-
 function renderHome() {
   const root = $('#view-home');
   if (!root || tileResizing() || homeDragging()) return; // an edge or a tile in hand: the page is drawn again when it is let go
   if (!root.dataset.ready) {
     root.dataset.ready = '1';
-    root.innerHTML = `<div id="home-board"></div>
+    root.innerHTML = `<section id="home-needs" class="home-sec hidden"></section>
+      <div id="home-board"></div>
       <h2 id="home-today">${tr('Today')}</h2>
-      <div class="tabs" id="home-tabs" role="tablist" aria-label="${tr('Today')}"></div>
-      <div id="home-panel" role="tabpanel" aria-labelledby="home-tab-needs"></div>`;
+      <div id="home-panel"></div>`;
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-rz]')) return;
       if (homeHeld) { homeHeld = false; return; } // the click that ends a long press
@@ -253,12 +292,9 @@ function renderHome() {
       if (e.target.closest('[data-board-all]')) return setView('dashboard');
       const edit = e.target.closest('[data-home-edit]');
       if (edit) return homePickOpen() ? closeHomePick() : openHomePick(edit.closest('.home-head'));
-      const tab = e.target.closest('[data-home-tab]');
-      if (tab) return pickHomeTab(tab.dataset.homeTab);
       const tile = e.target.closest('[data-home-tile]');
       if (tile) tapHomeTile(tile.dataset.homeTile);
     });
-    root.addEventListener('keydown', homeTabKey);
     // A tile is a button: Enter or Space on it taps it. Shift and an arrow step its size, Alt and an arrow its place.
     root.addEventListener('keydown', (e) => {
       const tile = e.target.closest?.('[data-home-tile]');
@@ -289,26 +325,22 @@ function renderHome() {
     wireHomeDrag(root);
     wireTileResize(root, { sel: '.home-tile', idOf: (el) => $('[data-home-tile]', el)?.dataset.homeTile, save: setTileSize, redraw: redrawTiles });
   }
+  // Needs you: not there when nothing waits. A card's form that is open is not drawn away while it is filled in.
+  const rows = homeNeedsRows();
+  const box = $('#home-needs', root);
+  box.classList.toggle('hidden', !rows.total);
+  if (!filling(box, rows.shown.items) && drawHTML(box, homeNeedsHTML(rows))) wireHomeNeeds(box, rows);
   drawHTML($('#home-board', root), homeBoardHTML());
   fadeNotes($('#home-board', root));
   placeAsk(); // the pop of a tile that changed size or place stands under it again
-  const tab = HOME_TABS.find((t) => t.id === state.homeTab) || HOME_TABS[0];
-  state.homeTab = tab.id;
-  drawHTML($('#home-tabs', root), homeTabsHTML());
-  const panel = $('#home-panel', root);
-  panel.setAttribute('aria-labelledby', `home-tab-${tab.id}`);
-  // Another tab's page starts empty: what the last one drew is not compared against (the cards' and the rows' own checks).
-  if (panel.dataset.tab !== tab.id) { panel.dataset.tab = tab.id; panel.dataset.sig = ''; panel._drawn = null; panel.innerHTML = ''; }
-  tab.draw(panel);
+  drawHTML($('#home-panel', root), homeActivityHTML());
 }
 
-// The list's Board and Needs you rows (list.js): Home at its top, or at Today where the cards wait.
-function openHome(today = false) {
-  // Needs you is where this goes: a catch-up line that pointed to it ends (setView sees 'home', not 'needs'; and Home may be open already).
-  if (today && typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, 'needs')) renderContacts();
+// The list's Home row (list.js), and what leads to Home: its top, where Needs you is. A catch-up line that pointed to Needs you ends
+// (setView sees 'home', not 'needs'; and Home may be open already): `seen` says that Needs you is what the owner came for.
+function openHome(seen = false) {
+  if (seen && typeof catchUp !== 'undefined' && catchUp.open(state.catchUpLine, 'needs')) renderContacts();
   setView('home');
   const root = $('#view-home');
-  if (!root || !isWide()) return;
-  if (today) $('#home-today', root)?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  else root.scrollTop = 0;
+  if (root && isWide()) root.scrollTop = 0;
 }

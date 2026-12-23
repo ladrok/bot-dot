@@ -36,6 +36,13 @@ object GroupMaker {
     fun matching(bots: List<Bot>, query: String): List<Bot> =
         if (query.isBlank()) bots else bots.filter { it.name.contains(query.trim(), ignoreCase = true) }
 
+    /** The picker's [picked] after a tap on bot [id], in the order ticked: ticked, or no longer; past [max] no more is. */
+    fun toggled(picked: List<String>, id: String, max: Int): List<String> = when {
+        id in picked -> picked - id
+        picked.size < max -> picked + id
+        else -> picked
+    }
+
     /** What a group can be made of now: one to [PICKS] picked. */
     fun ready(picked: Int): Boolean = picked in 1..PICKS
 

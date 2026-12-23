@@ -17,9 +17,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Clock
 
 /**
- * The About and Team steps of a setup started without the conversation (Android's AboutStep and TeamStep; web:
- * public/company-about.js, public/company-team.js), as the iPhone draws them ([SetupState.steps]). [at] is the step
- * on the bar: "about" or "team".
+ * The About and Team steps of a setup started without the conversation (web: public/company-about.js,
+ * public/company-team.js), as Android (AboutStep and TeamStep) and the iPhone draw them ([SetupState.steps]). [at] is
+ * the step on the bar: "about" or "team".
  */
 data class StepsState(val at: String, val about: AboutStepState?, val team: TeamStepState?)
 
@@ -65,6 +65,8 @@ data class AboutStepState(
     val tick: Int,
     val back: Boolean,
     val title: String,
+    /** The project has a name of its own: while it is read, [start] shows under it. */
+    val named: Boolean,
     val start: String,
     val sources: List<CompanySource>,
     val readFailed: Boolean,
@@ -103,7 +105,8 @@ data class SetupGap(val kind: String, val need: String, val label: String)
  * owner edits, or one of the owner's bots joining as it is (ADR 244). [asksFirst] null: not offered (a duplicate keeps
  * its own); [connect] the apps to connect, each its slug with its button's words. [assignment] the effective grant
  * shown before a conversational project's first step is approved (Android's CreationBotDetails), with its [tools] and
- * its [schedule] in the project's time zone; null in a setup without the conversation.
+ * its [schedule] in the project's time zone; null in a setup without the conversation. [outfit]: what a joining bot
+ * wears; a proposed one has none yet.
  */
 data class SetupBotCard(
     val key: String,
@@ -126,10 +129,11 @@ data class SetupBotCard(
     val previewShown: Boolean,
     val connect: List<SetupOption>,
     val gaps: List<SetupGap>,
+    val outfit: JsonElement?,
 )
 
 /** One of the account's bots under "Add existing bot": Duplicate, or Added once its copy is in the team. */
-data class ExistingBot(val id: String, val name: String, val description: String, val color: String?, val added: Boolean)
+data class ExistingBot(val id: String, val name: String, val description: String, val color: String?, val outfit: JsonElement?, val added: Boolean)
 
 /**
  * The Team step of a setup without the conversation. [proposing]: the Chief puts the team together ([wait] says so;
@@ -151,14 +155,14 @@ data class TeamStepState(
 /**
  * The rules and taps of the About and Team steps for [CompanySetupDesk]: what each screen shows ([view]) and what it
  * asks of botdot by itself ([react]: the read, the Chief's chips, the SWOT, the story ideas, the proposal and the
- * connected apps), as Android's screens do in their LaunchedEffects. [save], [call], [say] and [step] are the desk's.
+ * connected apps). [save], [inTurn], [say] and [step] are the desk's.
  */
 class SetupSteps internal constructor(
     private val store: Store,
     private val api: Api,
     private val scope: CoroutineScope,
-    private val save: (JsonObject, (Company) -> Company) -> Unit,
-    private val call: suspend (suspend (Api) -> Company) -> Boolean,
+    private val save: (edit: (Company) -> Company, body: (Company) -> JsonObject) -> Unit,
+    private val inTurn: suspend (suspend (Api, String?) -> Company) -> Boolean,
     private val say: (String?) -> Unit,
     private val step: (String) -> Unit,
 ) {
@@ -168,6 +172,8 @@ class SetupSteps internal constructor(
         val reading: Boolean = false,
         val readFailed: Boolean = false,
         val asking: Set<String> = emptySet(),
+        /** How many of the reads and asks for chips have ended: only rises, see [ProjectSaves.ended]. */
+        val ended: Int = 0,
         val tried: Set<String> = emptySet(),
         val swotting: Boolean = false,
         val who: String? = null,
@@ -185,7 +191,7 @@ class SetupSteps internal constructor(
         val adding: Boolean = false,
         val apps: Set<String>? = null,
         val appsAsked: Boolean = false,
-        /** The Chief was asked for this project's team: not again by itself (Android's LaunchedEffect on the project). */
+        /** The Chief was asked for this project's team: not again by itself (nor on coming back to the step). */
         val proposeAsked: Boolean = false,
     )
 
@@ -202,13 +208,12 @@ class SetupSteps internal constructor(
 
     /** The About screen on show: a site's always its review; a new idea's where it was left, else where it starts. */
     private fun screenOf(c: Company, l: Local): AboutScreen =
-        if (c.site) AboutScreen.Review else l.screen?.takeIf { it !is AboutScreen.Question || it.index < CompanySetup.questions(c).size } ?: CompanySetup.startScreen(c)
+        if (c.site) AboutScreen.Review else l.screen?.takeIf { it !is AboutScreen.Question || it.index < CompanySetup.questions(c).size } ?: CompanySetup.startScreen(c, delivery(c, features()))
 
     // ---------- what is asked of botdot by itself ----------
 
     /** Called with every change while the setup is at its steps: asks botdot for what the step on screen waits for. */
     internal fun react(c: Company, at: String, saving: Int) {
-        follow(c)
         val l = local.value
         if (at == "about") {
             if (c.about.isEmpty()) { if (!l.reading && !l.readFailed) read(c); return }
@@ -219,21 +224,21 @@ class SetupSteps internal constructor(
                 is AboutScreen.Question -> {
                     val key = CompanySetup.questions(c)[s.index]
                     val basis = CompanySetup.basis(c, key)
-                    refresh(key, c.card(key)?.basis != basis, basis, idle)
+                    refresh(c, key, c.card(key)?.basis != basis, basis, idle)
                 }
                 AboutScreen.Stories -> {
                     val who = whoOf(c, l)
                     if (l.who != who) local.update { it.copy(who = who) }
-                    if (who !in l.ideas) ideasFor(who)
+                    if (who !in l.ideas) ideasFor(c, who)
                 }
                 AboutScreen.Review -> {
                     val (stale, basis) = reviewChips(c)
-                    reviewKeys(c).forEach { refresh(it, stale, basis, idle) }
+                    reviewKeys(c).forEach { refresh(c, it, stale, basis, idle) }
                 }
                 AboutScreen.Delivery -> {}
             }
         } else if (at == "team") {
-            if (c.proposal == null && !l.proposing && !l.proposeAsked && l.proposeFailed.isEmpty()) propose()
+            if (c.proposal == null && !l.proposing && !l.proposeAsked && l.proposeFailed.isEmpty()) propose(c)
             if (!l.appsAsked) connectedApps()
         }
     }
@@ -253,28 +258,35 @@ class SetupSteps internal constructor(
     /** The keys whose chips the Chief writes on the review: the goal, the rules, and an idea's time. */
     private fun reviewKeys(c: Company) = listOfNotNull("goal", "never", if (c.site) null else "time")
 
-    /** Another project than the steps were drawn for: nothing of the last one's (Android's CompanyUi.follow). */
-    private fun follow(c: Company) {
+    /**
+     * The project shown, at its steps or not: another than the steps were drawn for keeps nothing of the last one's
+     * but the account's connected apps, so one left and come back to starts where it stands.
+     */
+    internal fun follow(c: Company) {
         if (local.value.forId == c.id) return
         longTimer?.cancel()
-        local.update {
-            Local(forId = c.id, reading = it.reading, apps = it.apps, appsAsked = it.appsAsked)
-        }
+        local.update { Local(forId = c.id, ended = it.ended, apps = it.apps, appsAsked = it.appsAsked) }
     }
+
+    /**
+     * What an ask for [c] ends with, kept only while its steps are still the ones shown: a project left meanwhile
+     * neither shows its refusal on the next one nor ends the next one's own ask.
+     */
+    private fun ifShown(c: Company, change: (Local) -> Local) = local.update { if (it.forId == c.id) change(it) else it }
 
     private fun read(c: Company) {
         local.update { it.copy(reading = true) }
         scope.launch {
             try {
-                store.tookProject(api.readCompany())
-                local.update { it.copy(readFailed = false) }
+                store.tookProject(api.readCompany(store.named(c)))
+                ifShown(c) { it.copy(readFailed = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 say(e.message)
-                if (company()?.id == c.id) local.update { it.copy(readFailed = true) }
+                ifShown(c) { it.copy(readFailed = true) }
             } finally {
-                local.update { it.copy(reading = false) }
+                ifShown(c) { it.copy(reading = false, ended = it.ended + 1) }
             }
         }
     }
@@ -283,7 +295,7 @@ class SetupSteps internal constructor(
      * Fresh chips for [key] once the answers they build on are saved (#787): asked once per [basis], not while a save
      * is on its way. A failure leaves the ones drafted at the start.
      */
-    private fun refresh(key: String, stale: Boolean, basis: String, idle: Boolean) {
+    private fun refresh(c: Company, key: String, stale: Boolean, basis: String, idle: Boolean) {
         val at = "$key:$basis"
         val id = "suggest:$key"
         var go = false
@@ -293,13 +305,16 @@ class SetupSteps internal constructor(
         if (!go) return
         scope.launch {
             try {
-                val r = api.suggestForCompany(key)
-                val now = store.company.value.value?.company
-                store.tookProject(if (now?.id == r.id) chipsOf(now, r) else r)
+                val r = api.suggestForCompany(key, store.named(c))
+                val now = answered(r.id)
+                store.tookProject(if (now != null) chipsOf(now, r) else r)
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-            finally { local.update { it.copy(asking = it.asking - id) } }
+            finally { ifShown(c) { it.copy(asking = it.asking - id, ended = it.ended + 1) } }
         }
     }
+
+    /** The project [id] while it is shown, as botdot answered it: the saves on their way are the Store's to lay over. */
+    private fun answered(id: String): Company? = company()?.takeIf { it.id == id }?.let { store.saves.base(id) ?: it }
 
     /**
      * The Chief's answer [r] to an ask for chips, laid over the project shown [now]: its cards (one it dropped when the
@@ -316,31 +331,33 @@ class SetupSteps internal constructor(
     private fun waiting(l: Local, key: String, stale: Boolean, basis: String): Boolean =
         "suggest:$key" in l.asking || (stale && "$key:$basis" !in l.tried)
 
-    private fun ideasFor(who: String) {
+    private fun ideasFor(c: Company, who: String) {
         local.update { it.copy(ideas = it.ideas + (who to emptyList())) }
         scope.launch {
             try {
-                val r = api.storyIdeas(who)
-                local.update { l -> l.copy(ideas = l.ideas + (who to r.stories), missing = r.group.ifEmpty { l.missing }) }
+                val r = api.storyIdeas(who, store.named(c))
+                ifShown(c) { l -> l.copy(ideas = l.ideas + (who to r.stories), missing = r.group.ifEmpty { l.missing }) }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
     }
 
-    private fun propose() {
+    private fun propose(c: Company) {
         local.update { it.copy(proposing = true, proposeAsked = true, long = false) }
         longTimer?.cancel()
         // One call of up to two minutes (web: public/company-team.js): a long wait says so.
-        longTimer = scope.launch { delay(30_000); local.update { it.copy(long = true) } }
+        longTimer = scope.launch { delay(30_000); ifShown(c) { it.copy(long = true) } }
         scope.launch {
             try {
-                store.tookProject(api.proposeTeam())
+                store.saves.settled(c.id) // the team is proposed from the answers, the last one too
+                store.tookProject(api.proposeTeam(store.named(c)))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                local.update { it.copy(proposeFailed = e.message ?: tr("That didn't work")) }
+                ifShown(c) { it.copy(proposeFailed = e.message ?: tr("That didn't work")) }
             } finally {
-                longTimer?.cancel()
-                local.update { it.copy(proposing = false) }
+                // The next project's own wait goes on.
+                if (local.value.forId == c.id) longTimer?.cancel()
+                ifShown(c) { it.copy(proposing = false) }
             }
         }
     }
@@ -362,8 +379,11 @@ class SetupSteps internal constructor(
         local.update { l -> if (l.swotting) { go = false; l } else { go = true; l.copy(swotting = true) } }
         if (!go) return
         scope.launch {
-            try { val r = api.companySwot(); store.tookProject(CompanySetup.withSwot(company(), r)) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-            finally { local.update { it.copy(swotting = false) } }
+            try {
+                // It is written once, from the answers: the last one too.
+                store.saves.afterwards(c.id) { val r = api.companySwot(store.named(c)); store.tookProject(CompanySetup.withSwot(answered(r.id), r)) }.await()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            finally { ifShown(c) { it.copy(swotting = false) } }
         }
     }
 
@@ -420,13 +440,16 @@ class SetupSteps internal constructor(
         val key = CompanySetup.questions(c)[i]
         val a = c.card(key) ?: AboutCard(key, SetupWords.ideaQuestion(c, key))
         local.update { it.copy(picked = it.picked - key) }
-        val next = CompanySetup.answered(c.about, key, text, a.question.ifEmpty { SetupWords.ideaQuestion(c, key) })
-        // Saved first: the next screen asks for its chips only once no save is on its way (Android's order), so an
+        val question = a.question.ifEmpty { SetupWords.ideaQuestion(c, key) }
+        // Saved first: the next screen asks for its chips only once no save is on its way, so an
         // answer to that ask can't put back the project without this answer.
-        save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
+        saveAnswer(key, text, question)
         val then = CompanySetup.after(c, AboutScreen.Question(i), delivery(c, features()))
         if (CompanySetup.startsSwot(then)) leave(c, then) else local.update { it.copy(screen = then) }
     }
+
+    private fun saveAnswer(key: String, text: String, question: String) =
+        save({ it.copy(about = CompanySetup.answered(it.about, key, text, question)) }) { CompanySetup.patchAbout(it.about) }
 
     /** The "<who>" of the stories tapped: its chooser opens or closes. */
     fun chooseWho() = local.update { it.copy(choosingWho = !it.choosingWho) }
@@ -440,22 +463,23 @@ class SetupSteps internal constructor(
     /** A story added to the group shown (typed, or one of the Chief's ideas). */
     fun addStory(text: String) {
         val c = company() ?: return
-        val next = CompanySetup.addStory(c.stories, whoOf(c, local.value), text) ?: return
-        save(CompanySetup.patchStories(next)) { it.copy(stories = next) }
+        val who = whoOf(c, local.value)
+        if (CompanySetup.addStory(c.stories, who, text) != null) saveStories { CompanySetup.addStory(it, who, text) ?: it }
     }
 
     /** A story's Start or Later flipped. */
     fun flipStory(group: Int, story: Int) {
-        val c = company() ?: return
-        val next = CompanySetup.flipStart(c.stories, group, story)
-        save(CompanySetup.patchStories(next)) { it.copy(stories = next) }
+        val (who, s) = story(group, story) ?: return
+        saveStories { CompanySetup.setStart(it, who, s.text, !s.start) }
     }
 
     fun dropStory(group: Int, story: Int) {
-        val c = company() ?: return
-        val next = CompanySetup.dropStory(c.stories, group, story)
-        save(CompanySetup.patchStories(next)) { it.copy(stories = next) }
+        val (who, s) = story(group, story) ?: return
+        saveStories { CompanySetup.dropStory(it, who, s.text) }
     }
+
+    private fun story(group: Int, story: Int): Pair<String, Story>? = company()?.stories?.getOrNull(group)?.let { g -> g.items.getOrNull(story)?.let { g.who to it } }
+    private fun saveStories(edit: (List<StoryGroup>) -> List<StoryGroup>) = save({ it.copy(stories = edit(it.stories)) }) { CompanySetup.patchStories(it.stories) }
 
     /** Next or Skip on the stories: on to the delivery date where the server has it, else the review. */
     fun storiesDone() {
@@ -475,9 +499,15 @@ class SetupSteps internal constructor(
         setDelivery(day)
     }
 
-    private fun setDelivery(v: String) = save(CompanySetup.patchText("deliverBy", v)) { it.copy(deliverBy = v) }
+    private fun setDelivery(v: String) = save({ it.copy(deliverBy = v) }) { CompanySetup.patchText("deliverBy", v) }
 
-    /** Next or Skip on the delivery date: the review. */
+    /** Skip on the delivery date: none is set, also when one was picked before (as on the web page, #2579); the review. */
+    fun skipDelivery() {
+        if (!company()?.deliverBy.isNullOrEmpty()) setDelivery("")
+        deliveryDone()
+    }
+
+    /** Next on the delivery date: the review. */
     fun deliveryDone() = local.update { it.copy(screen = AboutScreen.Review) }
 
     /** A review row tapped: the stories open their screen, another row its editor (a second tap closes it). */
@@ -492,25 +522,28 @@ class SetupSteps internal constructor(
         when (key) {
             "goal" -> setText("goal", CompanySetup.pick(listOfNotNull(c.goal.ifEmpty { null }), chip, false).firstOrNull().orEmpty())
             "time" -> setText("time", CompanySetup.pick(listOfNotNull(c.time.ifEmpty { null }), chip, false).firstOrNull().orEmpty())
-            "never" -> CompanySetup.pick(c.never, chip, true).let { list -> save(CompanySetup.patchLines("never", list)) { it.copy(never = list) } }
+            "never" -> setNever(chip, on = chip !in c.never)
             else -> answerRow(key, chip)
         }
     }
 
     /** "Write your own" on a review row with chips: the owner's chip, picked. */
     fun rowWrite(key: String, typed: String) {
-        val c = company() ?: return
+        if (company() == null) return
         val t = clean(typed).ifEmpty { return }
         local.update { l -> l.copy(own = own(l, key, t)) }
         when (key) {
             "goal" -> setText("goal", t)
             "time" -> setText("time", t)
-            "never" -> (c.never + t).distinct().let { list -> save(CompanySetup.patchLines("never", list)) { it.copy(never = list) } }
+            "never" -> setNever(t, on = true)
             else -> answerRow(key, t)
         }
     }
 
-    private fun setText(field: String, v: String) = save(CompanySetup.patchText(field, v)) { if (field == "goal") it.copy(goal = v) else it.copy(time = v) }
+    private fun setText(field: String, v: String) = save({ if (field == "goal") it.copy(goal = v) else it.copy(time = v) }) { CompanySetup.patchText(field, v) }
+
+    private fun setNever(line: String, on: Boolean) =
+        save({ it.copy(never = if (on) (it.never + line).distinct() else it.never - setOf(line)) }) { CompanySetup.patchLines("never", it.never) }
 
     /** A review row's answer saved (empty: the editor closes and nothing changes). */
     fun answerRow(key: String, typed: String) {
@@ -521,8 +554,7 @@ class SetupSteps internal constructor(
         val k = key.removePrefix("about:")
         val card = c.card(k)
         val question = card?.let { SetupWords.questionOf(c, it) } ?: SetupWords.ideaQuestion(c, k)
-        val next = CompanySetup.answered(c.about, k, t, card?.question?.ifEmpty { null } ?: question)
-        save(CompanySetup.patchAbout(next)) { it.copy(about = next) }
+        saveAnswer(k, t, card?.question?.ifEmpty { null } ?: question)
     }
 
     /** "Build my team": on to Team. */
@@ -536,18 +568,16 @@ class SetupSteps internal constructor(
     /** Try again, after the Chief couldn't put the team together. */
     fun retryPropose() = local.update { it.copy(proposeFailed = "", proposeAsked = false) }
 
-    private fun change(key: String, change: Map<String, JsonElement>) {
-        val c = company() ?: return
-        val next = CompanySetup.edited(c.proposal.orEmpty(), key, change)
-        save(CompanySetup.patch(next)) { it.copy(proposal = next) }
-    }
+    private fun change(key: String, change: (Proposed) -> Map<String, JsonElement>) = save({ c ->
+        c.proposed()?.firstOrNull { it.key == key }?.let { c.copy(proposal = CompanySetup.edited(c.proposal.orEmpty(), key, change(it))) } ?: c
+    }) { CompanySetup.patch(it.proposal.orEmpty()) }
 
     /** A bot's Routines switched on or off. */
-    fun routines(key: String, on: Boolean) = change(key, mapOf("routinesOn" to JsonPrimitive(on)))
+    fun routines(key: String, on: Boolean) = change(key) { mapOf("routinesOn" to JsonPrimitive(on)) }
 
     /** A bot's "Asks first": one of [CompanySetup.ASKS]. */
     fun asksFirst(key: String, value: String) {
-        if (value in CompanySetup.ASKS) change(key, mapOf("asksFirst" to JsonPrimitive(value)))
+        if (value in CompanySetup.ASKS) change(key) { mapOf("asksFirst" to JsonPrimitive(value)) }
     }
 
     /**
@@ -565,28 +595,25 @@ class SetupSteps internal constructor(
         say(e.message); ""
     }
 
-    /** The Vault's entries a gap of [kind] can be filled with; none when it couldn't be read (said). */
+    /** The Vault's entries a gap of [kind] can be filled with; null when it couldn't be read (said): nothing opens. */
     @Throws(Exception::class)
-    suspend fun pickable(kind: String): List<VaultItem> = try {
+    suspend fun pickable(kind: String): List<VaultItem>? = try {
         TeamReaches.pickable(api.vault(), kind)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        say(e.message ?: tr("Can't reach botdot.")); emptyList()
+        say(e.message ?: tr("Can't reach botdot.")); null
     }
 
     /** A gap filled with the Vault's entry [id]. */
-    fun fill(key: String, kind: String, need: String, id: String) {
-        val b = company()?.proposed()?.firstOrNull { it.key == key } ?: return
-        change(key, TeamReaches.picked(b, kind, need, id))
-    }
+    fun fill(key: String, kind: String, need: String, id: String) = change(key) { TeamReaches.picked(it, kind, need, id) }
 
     /** "Add existing bot": the account's bots open or close. */
     fun adding() = local.update { it.copy(adding = !it.adding) }
 
     /** Duplicate: a copy of one of the owner's bots joins the team. */
     @Throws(Exception::class)
-    suspend fun duplicate(bot: String): Boolean = call { it.duplicateIntoTeam(bot) }
+    suspend fun duplicate(bot: String): Boolean = inTurn { a, to -> a.duplicateIntoTeam(bot, to) }
 
     // ---------- what the steps show ----------
 
@@ -651,6 +678,7 @@ class SetupSteps internal constructor(
             tick = if (c.site || reading) 0 else CompanySetup.tick(c, s),
             back = !reading && !c.site && CompanySetup.before(c, s, delivery) != null,
             title = title,
+            named = c.name.isNotEmpty(),
             start = c.start,
             sources = c.sources,
             readFailed = l.readFailed,
@@ -722,7 +750,7 @@ class SetupSteps internal constructor(
             cards = cards(c, features, bots, l),
             asks = asks(),
             adding = l.adding,
-            existing = if (l.adding) CompanySetup.existing(bots, proposed.orEmpty()).map { ExistingBot(it.id, it.name, it.description, it.color, CompanySetup.added(proposed.orEmpty(), it.id)) } else emptyList(),
+            existing = if (l.adding) CompanySetup.existing(bots, proposed.orEmpty()).map { ExistingBot(it.id, it.name, it.description, it.color, it.outfit, CompanySetup.added(proposed.orEmpty(), it.id)) } else emptyList(),
             facts = trn(c.facts, "{n} fact", "{n} facts"),
         )
     }
@@ -739,7 +767,6 @@ class SetupSteps internal constructor(
 
     /** Called with every change while the review shows: the apps the account has connected, read once, for Connect. */
     internal fun reviewing(c: Company) {
-        follow(c)
         if (!local.value.appsAsked) connectedApps()
     }
 
@@ -748,9 +775,12 @@ class SetupSteps internal constructor(
         return c.proposed().orEmpty().map { b ->
             if (b.existing) {
                 val bot = bots.firstOrNull { it.id == b.bot }
-                SetupBotCard(b.key, true, bot?.name ?: b.name, bot?.description ?: b.description, bot?.color ?: b.color, null, emptyList(), null,
-                    emptyList(), emptyList(), "", false,
-                    emptyList(), false, null, "", "", false, emptyList(), emptyList())
+                SetupBotCard(
+                    key = b.key, existing = true, name = bot?.name ?: b.name, description = bot?.description ?: b.description, color = bot?.color ?: b.color,
+                    assignment = null, tools = emptyList(), schedule = null, owns = emptyList(), connects = emptyList(), routines = "", routinesOn = false,
+                    access = emptyList(), computer = false, asksFirst = null, previewLabel = "", preview = "", previewShown = false,
+                    connect = emptyList(), gaps = emptyList(), outfit = bot?.outfit,
+                )
             } else {
                 val missing = CompanySetup.missing(b, l.apps)
                 val gaps = if (reaches) TeamReaches.gaps(b) else emptyList()
@@ -770,6 +800,7 @@ class SetupSteps internal constructor(
                     previewShown = b.preview.isNotEmpty() || missing.isNotEmpty() || gaps.isNotEmpty(),
                     connect = missing.map { SetupOption(it, tr("Connect {app}", "app" to CompanySetup.appName(it))) },
                     gaps = gaps.map { (kind, n) -> SetupGap(kind, n.need, if (kind == TeamReaches.SSH) tr("SSH key for {need}", "need" to n.need) else tr("Login for {need}", "need" to n.need)) },
+                    outfit = null,
                 )
             }
         }

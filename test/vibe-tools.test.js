@@ -270,7 +270,6 @@ test('a Vibe workspace image reaches the model as image content', { timeout: 45_
 
 test('Vibe sees only the bot’s granted skills and Vault entries and can discover its computer tools', { timeout: 60_000 }, async (t) => {
   const docker = fakeDocker();
-  t.after(() => docker.remove());
   docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:example"');
   docker.answer('labels.txt', '2|2');
   docker.answer('exec.txt', 'The computer ran the check.');
@@ -285,6 +284,7 @@ test('Vibe sees only the bot’s granted skills and Vault entries and can discov
     const tool = steps[body.messages.filter(message => message.role === 'tool').length];
     return tool ? { tool } : { text: 'I checked the granted tools.' };
   }, { env: { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` }, botOptions: { computer: 'linux' } });
+  t.after(() => docker.remove()); // after setup's own: botdot calls docker for as long as it runs
   for (const [name, bots] of [['checklist', [bot.id]], ['private-check', []]]) {
     assert.equal((await srv.api('/skills', { method: 'POST', body: { name, description: 'Check the notes.',
       instructions: 'Verify the notes.', bots } })).status, 201);
@@ -295,6 +295,18 @@ test('Vibe sees only the bot’s granted skills and Vault entries and can discov
       password, allowedBots } })).status, 201);
   }
   const run = await send(srv, bot, 'Check my skill, the Vault entries I can use, and my computer tools.');
+  // The run's parts are waited for one by one: four tools, then the computer, which takes some sixteen docker calls one after
+  // another as it starts. On a busy machine they took longer together than one wait allows. A run that ended is waited for no
+  // more: what went wrong is said below.
+  const part = (what, isThere) => waitFor(async () => isThere() || !['queued', 'running'].includes((await srv.api(`/runs/${run.id}?events=0`)).data.status), { what });
+  const called = matches => () => docker.calls().some(({ args }) => matches(args));
+  await part('the first four tools to have answered', () => upstream.requests.some(({ body }) => body?.messages?.filter(message => message.role === 'tool').length === 4));
+  if (!BROKER) {
+    await part('Docker to be asked', called(args => args[0] === 'info'));
+    await part("the computer's settings to be looked at", called(args => args[0] === 'update'));
+    await part('the first command to reach the computer', called(args => args[0] === 'exec'));
+    await part("the bot's command to reach the computer", called(args => args[0] === 'exec' && args.includes('box')));
+  }
   const done = await srv.finished(run.id);
   assert.equal(done.result, 'I checked the granted tools.', JSON.stringify(done));
   const names = upstream.requests.find(req => req.body?.tools?.length).body.tools.map(tool => tool.function.name);

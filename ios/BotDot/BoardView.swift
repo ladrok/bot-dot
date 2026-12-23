@@ -319,6 +319,13 @@ enum Board {
         }
     }
 
+    /// A tile's colour as "#rrggbb", for the shared layer.
+    static func hex(_ color: Color) -> String {
+        var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return "#" + [r, g, b].map { String(format: "%02x", Int((min(max($0, 0), 1) * 255).rounded())) }.joined()
+    }
+
     /// A status's or callout's level, as its colour.
     static func level(_ level: String?) -> Color {
         switch BoardKit.shared.level(l: level) {
@@ -565,7 +572,7 @@ struct BlockView: View {
                 if let text = b.text, !text.isEmpty { Text(text).font(.caption).foregroundStyle(.secondary) }
             }
         case "chart":
-            ChartBlock(b: b, color: own, axes: `where` == "panel" || `where` == "wide")
+            ChartBlock(b: b, color: own, axes: `where` == "panel" || `where` == "wide", tile: Board.hex(color))
         case "status":
             StatusPill(text: b.text ?? "", level: b.level)
         case "callout":

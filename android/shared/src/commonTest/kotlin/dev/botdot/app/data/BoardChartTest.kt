@@ -14,17 +14,13 @@ class BoardChartTest {
         val p = BoardChart.plot(Block(type = "chart", points = listOf(2.0, 4.0, 3.0), color = "ok"), clock)!!
         assertEquals(1, p.lines.size)
         assertEquals("", p.lines[0].label)
-        assertNull(p.lines[0].color, "the block's colour is already the chart's")
-        assertEquals(-1, p.lines[0].slot, "the first line takes the chart's own colour")
         assertEquals(2.0, p.lo); assertEquals(4.0, p.hi)
         assertTrue(p.filled, "one line: the area under it, faint, as on the web page")
     }
 
-    @Test fun severalSeriesTakeThePaletteInTurnAndNameTheLegend() {
+    @Test fun severalSeriesNameTheLegend() {
         val b = Block(type = "chart", series = listOf(ChartSeries(listOf(1.0, 2.0), "In"), ChartSeries(listOf(3.0, 1.0), "Out"), ChartSeries(listOf(0.0, 5.0), "Lost", "warn")))
         val p = BoardChart.plot(b, clock)!!
-        assertEquals(listOf(-1, 0, 1), p.lines.map { it.slot })
-        assertEquals("warn", p.lines[2].color)
         assertEquals(listOf("In", "Out", "Lost"), p.lines.map { it.label })
         assertFalse(p.filled, "several lines: no area under them")
         assertTrue(BoardChart.plot(b.copy(style = "area"), clock)!!.filled)

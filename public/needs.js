@@ -44,7 +44,7 @@ function askingItems() {
 const needsCount = () => batched(needsItems()).length + askingItems().length;
 
 // A member's question in a group began or ended (a bot's own comes with the refresh its `asks` event asks for): Needs you,
-// or Home's tab of it, whichever is open, lists it now.
+// or Home's Needs you, whichever is open, lists it now.
 function drawAskingNeeds() {
   if (state.view === 'needs') renderNeeds();
   else if (state.view === 'home') renderHome();
@@ -128,6 +128,7 @@ function needLine(x) {
     case 'pay': return tr('Pay on {site}', { site: x.r.site });
     case 'login': return tr('A login for {site}', { site: x.r.site });
     default:
+      if (said(a.headline)) return said(a.headline); // the action itself, as the card says it (answers, docs/api.md "A rule a bot asks to lift")
       if (a.kind === 'permission') return tr('wants to {what}', { what: a.what?.label || a.permission });
       if (ToolCard.is(a)) return said(a.title) || tr('A tool to install');
       if (a.kind === 'skill' && !a.written) return tr('The skill “{name}”', { name: a.skill?.name || '' });
@@ -139,11 +140,37 @@ const needsBots = (items) => new Set(items.flatMap((x) => (x.kind === 'batch' ? 
 // A card its row in Needs you on the keypad answers with No and Allow (#635): a plain yes or no whose row says all that
 // the yes gives (approve only what is shown: Milestones 5 and 8). That is a permission a bot asks for, "wants to browse
 // the web", unless its yes is given on its card only. Anything else opens its card.
-const answersInline = (x) => x.kind === 'ask' && x.a.kind === 'permission' && x.a.yesOn !== 'card';
+// A rule a bot asks to lift, from a server that says what each answer does (`answers`, readAnswers), is one too when its row says
+// the whole action (`headline`, wrapped, never cut) and its line: an action too long to show (`more`) or cut rows stay on the card.
+const answersInline = (x) => x.kind === 'ask' && ((x.a.kind === 'permission' && x.a.yesOn !== 'card') || rowSaysAll(x.a));
+const rowSaysAll = (a) => a.kind === 'override' && !!said(a.headline) && !!readAnswers(a) && !tooLong(a) && !rowsCut(a);
 
-// Whether the banner stays away: nothing waits, the Needs you page is up, or a project's page shows the same asks in its own
+// One row of Needs you (the phone's Home, the top of a wide Home, a project's page): its bot's head `head`, the words that open
+// the card in its chat (`see`), then its buttons: the answers of an ask that says them (Decline, Allow once, Always allow, in
+// the server's words), else No and Allow, a missing app's main button, or Review. `i`: the row's place among those wired
+// (wireNeedRows); `end`: what stands before the buttons (a project's square).
+function needRowHTML(x, i, head, end = '') {
+  const a = x.kind === 'ask' ? x.a : null;
+  const lead = a && said(a.headline) ? said(a.lead) : '';
+  const who = x.bot?.name || chiefTitle();
+  const words = lead ? `<b>${esc(needLine(x))}</b><span>${esc(lead)}</span>` : `<b>${esc(who)}</b> <span>${esc(needLine(x))}</span>`;
+  return `<div class="kp-need${lead ? ' says' : ''}" data-need-row="${esc(x.key)}">${head}<button type="button" class="kp-need-text" data-kp-see="${i}" title="${esc(who)}">${words}</button>${end}${needActsHTML(x, i)}</div>`;
+}
+function needActsHTML(x, i) {
+  if (answersInline(x)) {
+    const ax = x.kind === 'ask' && x.a.kind === 'override' ? readAnswers(x.a) : null;
+    const no = `<button type="button" class="kp-no" data-kp-no="${i}">${esc(ax ? ax.no.label : tr('No'))}</button>`;
+    const yes = !ax || ax.yes ? `<button type="button" class="kp-allow" data-kp-yes="${i}">${esc(ax ? ax.yes.label : tr('Allow'))}</button>` : '';
+    const always = ax?.always ? `<button type="button" class="kp-always" data-kp-always="${i}">${esc(ax.always.label)}</button>` : '';
+    return `<div class="kp-acts">${always}${no}${yes}</div>`;
+  }
+  const label = actLabel(x);
+  return `<div class="kp-acts">${label ? `<button type="button" class="kp-allow" data-kp-act="${i}">${esc(label)}</button>` : `<button type="button" class="kp-allow" data-kp-open="${i}">${tr('Review')}</button>`}</div>`;
+}
+
+// Whether the banner stays away: nothing waits, the Needs you page or a wide Home (its top is Needs you) is up, or a project's page shows the same asks in its own
 // Needs you (a second banner says nothing more).
-const bannerHidden = (items) => !items.length || state.view === 'needs' || !!(typeof Company !== 'undefined' && Company.pageHolds?.(items));
+const bannerHidden = (items) => !items.length || state.view === 'needs' || (state.view === 'home' && isWide()) || !!(typeof Company !== 'undefined' && Company.pageHolds?.(items));
 // The banner's place only, for a page that changes what is on screen with no change of what waits (a project's Team view, another project).
 function syncNeedsBanner() {
   const banner = $('#needs-banner');
@@ -164,7 +191,7 @@ function showNeeds() {
   }
   drawKeypadNeeds(state.view === 'needs' ? [] : items, openNeed, items, openNeedInChat); // the same, on a phone's home, a row each
   if (state.view === 'needs') renderNeeds();
-  if (state.view === 'home') renderHome(); // Home's tab holds these cards (home.js), and its Board the tiles
+  if (state.view === 'home') renderHome(); // Home's Needs you holds these rows (home.js), and its Board the tiles
   drawChatCards(); // the cards at the end of the open bot's or Chief's chat
   if (state.view === 'group') drawGroupCards(); // the cards at the end of the open group (groups.js)
   if (typeof Company !== 'undefined') Company.drawRail?.(); // a project's square counts these cards (Keypad.projectWaits, #1826)
@@ -222,7 +249,7 @@ function showNeed({ view, id, need: x }) {
   needsOpen.add(x.key);
   setTimeout(() => { if (seenNeed === x.key) seenNeed = null; }, 4000); // a card that never comes does not pull a later page to it
   if (view === 'chief') openChief();
-  else if (view === 'needs') { if (isWide()) { state.homeTab = 'needs'; openHome(true); } else setView('needs'); } // on Home it is the tab of Needs you
+  else if (view === 'needs') { if (isWide()) return showNeedCard(x); setView('needs'); } // in a wide window it is the top of Home, the card open under its row
   else setView(view, id);
   // A chat or page that was open already is not drawn again: its cards are.
   requestAnimationFrame(() => (state.view === 'needs' ? renderNeeds() : state.view === 'home' ? renderHome() : state.view === 'group' ? drawGroupCards() : drawChatCards()));
@@ -233,9 +260,9 @@ function openNeed(x, card = null) {
   if (x.kind === 'job') return openJobApproval(x.bot, x.job);
   if (x.kind === 'bitwarden') return bwUi.unlocking ? null : openUnlock('', card);
   if (x.kind === 'suggestion') return openChiefChat(x.chat.id);
-  if (x.kind === 'tile') return setView('needs'); // the script is on its card
   if (x.kind === 'login' || x.kind === 'pay') return openLoginRequest(x.r, card);
-  return setView('needs'); // anything else (a permission or skill a bot asked for, a memory change) is answered on its card
+  // The script of a tile, a permission or skill a bot asked for, a memory change: answered on its card, on the Needs you page, or on a wide window's Home, under its row.
+  return isWide() && typeof showNeedCard === 'function' ? showNeedCard(x) : setView('needs');
 }
 
 // Decided cards stay on the page, faded, until you leave it.
@@ -700,7 +727,7 @@ function renderNeeds() {
   if (button) button.onclick = async () => { for (const x of all.takes) await decide(x, true, false); refreshNeeds(); };
 }
 
-// The cards of what waits, drawn into `root`: the Needs you page's and Home's tab (home.js). head(open, all): what stands
+// The cards of what waits, drawn into `root`: the Needs you page's (phone) and Home's Needs you section (home.js). head(open, all): what stands
 // above the grid. Drawn again only when the cards change: the regular refresh would otherwise swallow clicks. → { all }
 // (approveAll), or null when nothing was drawn.
 function drawNeedCards(root, items, head = () => '', asking = []) {
@@ -752,6 +779,11 @@ function wireNeedCards(root, items) {
 async function answerNeed(x, yes, button) {
   if (yes) return whileApproving(button, x.job, () => decide(x, true));
   if (!asksBeforeNo(x) || await askFirst(tr('Remove this job?'), tr('Remove'))) return whileBusy(button, tr('Declining…'), () => decide(x, false));
+}
+
+// "Always allow" on a rule's row (needRowHTML), as the card's own button says it: always, for that bot.
+function answerNeedAlways(x, button) {
+  return whileApproving(button, x.job, () => decide(x, true, true, true));
 }
 
 // Allow all and Decline all on the cards of several (batchCardHTML). drawn: the cards as they were drawn.

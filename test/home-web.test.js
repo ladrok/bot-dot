@@ -1,5 +1,5 @@
-// Home, the main panel's first page from 1001 px (ADR 283, #1856): the part of public/home.js that draws the Board's
-// tiles with their buttons and the Today tabs, cut out and run against stand-ins, and where the page routes to it.
+// Home, the main panel's first page from 1001 px (ADR 283, #1856): the part of public/home.js that draws Needs you, the
+// Board's tiles with their buttons and Today, cut out and run against stand-ins, and where the page routes to it.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
@@ -18,19 +18,22 @@ const boardBits = `${board.slice(board.indexOf('const tileNote ='), board.indexO
 // The pencil of a tile and the sizes (tile-size.js), as the page has them.
 const penBits = board.slice(board.indexOf('const canAsk ='), board.indexOf('// A switch or a button as a row of the Controls box'));
 const sizes = read('tile-size.js');
-function page({ homeAuto = false, tiles = [], items = [], asking = [], drawCards = null, runs = [], kept = null, root = null, pending = [], tapped = new Map(), popped = new Set(), features = [] } = {}) {
-  const state = { dash: { tiles, pending, homeAuto }, bots: BOTS, view: 'home', features };
+function page({ homeAuto = false, tiles = [], items = [], asking = [], runs = [], botRuns = [], bots = BOTS, root = null, pending = [], tapped = new Map(), popped = new Set(), features = [] } = {}) {
+  const state = { dash: { tiles, pending, homeAuto }, bots, runs: botRuns, view: 'home', features };
   const calls = [];
   const win = {}; // the window's listeners
-  const store = new Map(kept ? [['botdot.home.tab', kept]] : []);
+  const store = new Map();
   const els = root ? { '#view-home': root, ...root.parts } : {};
   const ctx = vm.createContext({
     ...words, esc, state, PEN: '<svg></svg>',
     boardTiles: () => tiles, canHome: () => true, chiefTitle: () => 'Chief of Staff', chiefFigure: () => '<i class="chief"></i>',
     botById: (id) => BOTS.find((b) => b.id === id) || null, groupBot: (t) => t.group || null,
     botFigure: (color) => `<i class="head" data-c="${color}"></i>`, stripKpi: (t, label = t.title) => `<span class="kp-card">${esc(label)}|${esc(t.value)}</span>`,
-    needsItems: () => items, batched: (list) => list, askingItems: () => asking, needsCount: () => items.length + asking.length,
-    drawNeedCards: drawCards || ((panel) => { panel.innerHTML = '<div class="need-grid"></div>'; panel.dataset.sig = 'cards'; }),
+    needsItems: () => items, needsDone: new Map(), approveAll: () => ({ takes: [], label: "", line: "" }), decide: async () => {}, refreshNeeds: () => {}, batched: (list) => list, askingItems: () => asking, needsCount: () => items.length + asking.length,
+    needRowHTML: (x, i, head, end = '') => `<div class="kp-need" data-need-row="${esc(x.key)}">${head}<b>${esc(x.title || x.key)}</b>${end}</div>`, needSquare: () => '', needCardHTML: (x) => `<div class="card" data-card="${esc(x.key)}"></div>`,
+    Keypad: { projectOf: () => () => null }, spaceProjects: () => [], groupPicture: (g) => `<i class="group">${esc(g.name)}</i>`, needsOpen: new Set(),
+    wireNeedRows() {}, setTimeout: () => 0, wireNeedCards() {}, wireBatchCards() {}, wireAsking() {}, toSeenNeed() {}, filling: () => false, retryRun: (b) => calls.push(['retryRun', b.dataset.retryRun]),
+    openNeed: (x) => calls.push(['openNeed', x.key]), openNeedInChat() {}, showWait: (...a) => calls.push(['showWait', ...a]), renderContacts() {}, $$: (sel, from) => [...(from?.querySelectorAll?.(sel) || [])],
     activityRuns: () => runs, runFigure: (r) => `<i class="head" data-bot="${r.botId}"></i>`, plain: (t) => String(t || '').replace(/[#*_`]+/g, ' ').replace(/\s+/g, ' ').trim(),
     shortTime: (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
     $: (sel, from) => (from && from !== root ? from.querySelector?.(sel) : els[sel]) || null,
@@ -45,7 +48,7 @@ function page({ homeAuto = false, tiles = [], items = [], asking = [], drawCards
     document: { body: element() }, addEventListener: (type, fn) => (win[type] ||= []).push(fn),
     removeEventListener: (type, fn) => { win[type] = (win[type] || []).filter((f) => f !== fn); },
   });
-  vm.runInContext(`${listDraw}\n${boardBits}\n${penBits}\n${sizes}\n${home}\nObject.assign(this, { saveHomeOrder, homeStep, homeDropBefore, homeStepKey, stepHomeTile, homeDragging, tapHomeTile, drawHomeNeeds, HOME_TABS, homeTileHTML, homeBoardHTML, homeTabsHTML, homeToday, homeRunLine, homeActivityHTML, pickHomeTab, homeTabKey, renderHome });`, ctx);
+  vm.runInContext(`${listDraw}\n${boardBits}\n${penBits}\n${sizes}\n${home}\nObject.assign(this, { saveHomeOrder, homeStep, homeDropBefore, homeStepKey, stepHomeTile, homeDragging, tapHomeTile, homeTileHTML, homeBoardHTML, homeToday, homeRunLine, homeActivityHTML, renderHome, homeNeedsHTML, homeNeedsRows, homeFailed, homeReview, homeOpened });`, ctx);
   return { ctx, state, store, calls, win };
 }
 
@@ -62,7 +65,7 @@ test('web: a tile on Home is its keeper\'s head and its value, with no button un
 test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and the Board\'s own page behind All tiles', () => {
   const { ctx, state } = page({ tiles: [{ title: 'Unread mail', bot: 'mail', value: '14' }] });
   const h = ctx.homeBoardHTML();
-  assert.match(h, /<h1>Board<\/h1>/);
+  assert.match(h, /<h2>Board<\/h2>/);
   assert.match(h, /data-home-edit/);
   assert.match(h, /<button type="button" class="btn sm" data-board-all>All tiles<\/button>/);
   assert.equal((h.match(/class="home-tile size-small"/g) || []).length, 1);
@@ -71,45 +74,72 @@ test('web: Home\'s heading has the tiles chosen for it, a pencil for which, and 
   assert.equal(ctx.homeBoardHTML(), '', 'nothing until the Board is read');
 });
 
-test('web: Today\'s tabs are a list: Needs you first, with how many wait, selected', () => {
-  const items = [{ key: 'a' }, { key: 'b' }];
+const asked = [{ key: 'asks:bot:mail', bot: BOTS[0], text: 'Which invoice?' }];
+const failedRun = (id, botId, over = {}) => ({ id, botId, status: 'error', startedAt: new Date().toISOString(), failure: { text: 'The site said no', retry: true }, ...over });
+
+test('web: Needs you is the first section: a row for each card, then each question a bot asks, then each run that could not finish', () => {
+  const { ctx } = page({ items: [{ key: 'a', title: 'Allow it' }], asking: asked, botRuns: [failedRun('r1', 'house')], features: ['run-retry'] });
+  const h = ctx.homeNeedsHTML();
+  assert.match(h, /^<div class="home-needs-head"><h2>Needs you<\/h2><\/div><div class="kp-needs home-needs" role="group" aria-label="Needs you">/);
+  const at = (needle) => h.indexOf(needle);
+  assert.ok(at('data-need-row="a"') > 0 && at('data-need-row="a"') < at('data-asking-row') && at('data-asking-row') < at('data-failed-row'), 'cards, questions, failed runs');
+  assert.match(h, /<div class="kp-need asking" data-asking-row="asks:bot:mail">.*Which invoice\?.*data-home-reply="0">Reply<\/button>/);
+  assert.equal(page().ctx.homeNeedsHTML(), '', 'nothing waits: no section, no "All done."');
+});
+
+test('web: Needs you keeps the Needs you page\'s Approve N, which a wide window has no page for', () => {
+  const { ctx } = page({ items: [{ key: 'a', title: 'Allow it' }] });
+  assert.ok(!/data-home-all/.test(ctx.homeNeedsHTML()), 'no button with nothing to approve together');
+  ctx.approveAll = () => ({ takes: [{ key: 'a' }, { key: 'b' }], label: 'Approve 2', line: '' });
+  assert.match(ctx.homeNeedsHTML(), /<div class="home-needs-head"><h2>Needs you<\/h2><button type="button" class="btn primary" data-home-all>Approve 2<\/button><\/div>/);
+});
+
+test('web: a run that could not finish has a row with its words, Details, and Try again where the server says it may be tried', () => {
+  const { ctx } = page({ botRuns: [failedRun('r1', 'house')], features: ['run-retry'] });
+  const h = ctx.homeNeedsHTML();
+  assert.match(h, /<div class="kp-need failed" data-failed-row="r1">.*<b>Home Helper<\/b> <span>The site said no<\/span>/);
+  assert.match(h, /data-home-details="0">Details<\/button><button type="button" class="kp-allow" data-retry-run="r1">Try again<\/button>/);
+  const noRetry = (over, features = ['run-retry']) => page({ botRuns: [failedRun('r1', 'house', over)], features }).ctx.homeNeedsHTML();
+  assert.ok(!/data-retry-run/.test(noRetry({ failure: { text: 'x', retry: false } })), 'the server says no: no Try again');
+  assert.ok(!/data-retry-run/.test(noRetry({}, [])), 'a server without run-retry: no Try again');
+  assert.match(noRetry({ failure: undefined, problem: 'Out of credit' }), /<span>Out of credit<\/span>/, 'else its problem');
+  assert.match(noRetry({ failure: undefined }), /<span>Couldn&#39;t finish<\/span>/, 'else the plain words');
+  // Only a bot whose newest real run failed, and that is not at work now.
+  const f = (botRuns, bots) => [...page({ botRuns, bots }).ctx.homeFailed()].map((x) => x.run.id);
+  assert.deepEqual(f([failedRun('new', 'house'), failedRun('old', 'house')]), ['new']);
+  assert.deepEqual(f([{ id: 'ok', botId: 'house', status: 'success' }, failedRun('old', 'house')]), [], 'a run since that went well clears it');
+  assert.deepEqual(f([failedRun('q', 'house', { quiet: true }), failedRun('r1', 'mail')]), ['r1'], 'a quiet run is not what the bot did');
+  assert.deepEqual(f([failedRun('r1', 'house')], [{ ...BOTS[1], running: true }]), [], 'a bot at work is on its way again');
+});
+
+test('web: a run that could not finish is no wait: "Waiting on me" counts asks, cards and unread, as decided 2026-12-07', () => {
+  assert.match(read('needs.js'), /const needsCount = \(\) => batched\(needsItems\(\)\)\.length \+ askingItems\(\)\.length;/);
+  const { ctx } = page({ botRuns: [failedRun('r1', 'house')] });
+  assert.equal(ctx.homeNeedsRows().total, 1, 'the section has its row');
+});
+
+test('web: Needs you shows five rows, then "+N more" for the rest', () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ key: `k${i}`, title: `T${i}` }));
   const { ctx } = page({ items });
-  assert.deepEqual([...ctx.HOME_TABS.map((t) => t.id)], ['needs', 'activity']);
-  const h = ctx.homeTabsHTML();
-  assert.match(h, /<button type="button" class="tab" role="tab" id="home-tab-needs" aria-controls="home-panel" aria-selected="true" tabindex="0" data-home-tab="needs">Needs you<span class="count hot">2<\/span><\/button>/);
-  assert.match(h, /id="home-tab-activity" aria-controls="home-panel" aria-selected="false" tabindex="-1" data-home-tab="activity">Activity<\/button>/, 'no count on Activity, and only the open tab is reached by Tab');
-  assert.equal(texts(page().ctx.homeTabsHTML()), 'Needs you Activity', 'no count while nothing waits');
-  // Another tab is one entry more.
-  ctx.HOME_TABS.push({ id: 'third', label: () => 'Third', count: () => 0, draw() {} });
-  assert.equal((ctx.homeTabsHTML().match(/role="tab"/g) || []).length, 3);
+  const h = ctx.homeNeedsHTML();
+  assert.equal((h.match(/data-need-row=/g) || []).length, 5);
+  assert.match(h, /<button type="button" class="kp-needs-more" data-home-more>\+2 more<\/button>/);
 });
 
-test('web: a bot that asks counts on the Needs you tab, and the tab says "All done." only with no cards and no question', () => {
-  const asking = [{ key: 'asks:bot:mail', bot: BOTS[0], text: 'Which invoice?' }];
-  assert.match(page({ asking }).ctx.homeTabsHTML(), /data-home-tab="needs">Needs you<span class="count hot">1<\/span>/, 'a question and no card: one');
-  assert.match(page({ items: [{ key: 'a' }], asking }).ctx.homeTabsHTML(), /<span class="count hot">2<\/span>/, 'a card and a question: two');
-  const drawn = (asked) => {
-    let heading = null;
-    const { ctx } = page({ asking: asked, drawCards: (panel, items, head, list) => { heading = head([], {}); panel.passed = list; } });
-    const panel = element();
-    ctx.drawHomeNeeds(panel);
-    return { heading, passed: panel.passed };
-  };
-  const asked = drawn(asking);
-  assert.equal(asked.heading, '', 'no "All done." while a bot asks');
-  assert.deepEqual([...asked.passed].map((x) => x.key), ['asks:bot:mail'], 'the entry is handed to the cards');
-  assert.match(drawn([]).heading, /<p class="home-none">All done\.<\/p>/, 'nothing waits: All done.');
+test('web: Review opens a card under its row, and again closes it; a card with a place of its own opens there', () => {
+  const { ctx, calls } = page({ items: [{ key: 'ask1', kind: 'ask', title: 'Go?' }, { key: 'job1', kind: 'job', title: 'Job' }] });
+  assert.ok(!/home-open/.test(ctx.homeNeedsHTML()));
+  ctx.homeReview({ key: 'ask1', kind: 'ask' });
+  assert.match(ctx.homeNeedsHTML(), /<div class="need-grid home-open"><div class="card" data-card="ask1"><\/div><\/div>/, 'the card under its row');
+  ctx.homeReview({ key: 'ask1', kind: 'ask' });
+  assert.ok(!/home-open/.test(ctx.homeNeedsHTML()), 'closed again');
+  ctx.homeReview({ key: 'job1', kind: 'job' });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['openNeed', 'job1']], 'a job is opened where jobs are');
 });
 
-test('web: Home\'s cards are the Needs you page\'s: both draw them with drawNeedCards', () => {
-  assert.match(home, /drawNeedCards\(panel, needsItems\(\)/);
-  assert.match(cut('function renderNeeds() {', '// The cards of what waits'), /drawNeedCards\(root, items,/);
-  const draw = cut('function drawNeedCards(root, items, head', '// A form open in a card');
-  assert.match(draw, /wireNeedCards\(root, items\);\n {2}wireBatchCards\(root, drawn\);/, 'the same calls');
-});
-
-test('web: Home is the page\'s start from 1001 px and the Chief below it; narrower, the Board\'s page stands for Home', () => {
+test('web: Home is the page\'s start from 1001 px and the Chief below it; narrower, the Board\'s page stands for Home and the Needs you page for Needs you', () => {
   assert.match(cut('function setView(v, sub) {', '// Asked for by name'), /if \(v === 'home' && !isWide\(\)\) v = 'dashboard';/);
+  assert.match(cut('function setView(v, sub) {', '// Asked for by name'), /if \(v === 'needs' && isWide\(\)\) v = 'home';/, 'a wide window has no Needs you page: it is the top of Home');
   assert.match(read('boot.js'), /isWide\(\) \? 'home' : 'chief'/);
   assert.match(read('boot.js'), /if \(!isWide\(\) && state\.view === 'home'\) setView\('dashboard'\)/, 'a window made narrower leaves Home');
   assert.match(read('index.html'), /<section id="view-home" class="view page home hidden"><\/section>/);
@@ -120,11 +150,11 @@ test('web: Home is drawn as soon as it opens, before the Board is read: its Toda
   const drawn = view.indexOf("if (changed && v === 'home') renderHome();");
   assert.ok(drawn > 0, 'showing Home draws it');
   assert.ok(drawn > view.indexOf("#home-panel').forEach((el) => { el.dataset.sig = ''; })"), 'after the cards are marked to be drawn again');
-  // With the Board not read yet, Home still has its frame: the heading of Today, its tabs and its panel.
+  // With the Board not read yet, Home still has its frame: Needs you, the Board's place, the heading of Today and its list.
   const { ctx, state } = page({ items: [{ key: 'a' }] });
   state.dash = null;
   assert.equal(ctx.homeBoardHTML(), '', 'the tiles come with the Board');
-  assert.match(home, /<h2 id="home-today">\$\{tr\('Today'\)\}<\/h2>/, 'Today is in the frame, so the list\'s Needs you row can scroll to it');
+  assert.match(home, /<h2 id="home-today">\$\{tr\('Today'\)\}<\/h2>/, 'Today is in the frame');
 });
 
 test('web: a tile ticked or moved in the pick list shows on Home at once, before the Board is read again', () => {
@@ -192,64 +222,42 @@ test('web: Activity reads the runs Settings > Activity reads, and is drawn again
 const homeRoot = () => {
   const parts = {};
   const root = element(parts);
-  for (const id of ['#home-board', '#home-tabs', '#home-panel']) parts[id] = element({}, { setAttribute() {} });
+  for (const id of ['#home-needs', '#home-board', '#home-panel']) parts[id] = element({}, { setAttribute() {} });
   root.parts = parts;
   return root;
 };
 
-test('web: the tab opens drawn at once and keeps its place on the device: back on Needs you its cards come back', () => {
+test('web: Home draws Needs you when something waits, hides it when nothing does, and always draws Today', () => {
   const root = homeRoot();
-  const { ctx, state, store } = page({ root, runs: [run('a', 'mail', new Date().toISOString())] });
+  const waiting = [{ key: 'a', title: 'Allow it' }];
+  const { ctx } = page({ root, items: waiting, runs: [run('a', 'mail', new Date().toISOString())] });
   ctx.renderHome();
-  assert.equal(root.parts['#home-panel'].dataset.tab, 'needs');
-  assert.match(root.parts['#home-panel'].innerHTML, /need-grid/);
-  ctx.pickHomeTab('activity');
-  assert.equal(state.homeTab, 'activity');
-  assert.equal(store.get('botdot.home.tab'), 'activity', 'kept for this device');
-  assert.match(root.parts['#home-panel'].innerHTML, /class="act-list"/, 'its rows are there at once');
-  assert.match(root.parts['#home-tabs'].innerHTML, /id="home-tab-activity"[^>]*aria-selected="true"/);
-  ctx.pickHomeTab('needs');
-  assert.match(root.parts['#home-panel'].innerHTML, /need-grid/, 'the cards are drawn again, not skipped as drawn');
-  assert.ok(!/act-list/.test(root.parts['#home-panel'].innerHTML));
+  assert.ok(!root.parts['#home-needs'].classList.contains('hidden'));
+  assert.match(root.parts['#home-needs'].innerHTML, /<h2>Needs you<\/h2>/);
+  assert.match(root.parts['#home-panel'].innerHTML, /class="act-list"/, 'Today is a list, not a tab');
+  const quiet = homeRoot();
+  const none = page({ root: quiet });
+  none.ctx.renderHome();
+  assert.ok(quiet.parts['#home-needs'].classList.contains('hidden'), 'nothing waits: Needs you is not there');
+  assert.match(quiet.parts['#home-panel'].innerHTML, /No runs today yet/);
 });
 
-test('web: a new run shows on the open Activity tab at the next draw; the tab kept on the device opens the page', () => {
+test('web: a new run shows on Today at the next draw', () => {
   const root = homeRoot();
   const runs = [];
-  const { ctx } = page({ root, runs, kept: 'activity' });
+  const { ctx } = page({ root, runs });
   ctx.renderHome();
-  assert.match(root.parts['#home-panel'].innerHTML, /No runs today yet/, 'a stored Activity opens on Activity');
+  assert.match(root.parts['#home-panel'].innerHTML, /No runs today yet/);
   runs.push(run('a', 'mail', new Date().toISOString()));
   ctx.renderHome();
   assert.match(root.parts['#home-panel'].innerHTML, /class="act-list"/, 'the run that came is drawn');
-  assert.equal(page({ kept: 'nonsense' }).state.homeTab, 'needs', 'a tab that is not one is not kept');
 });
 
-test('web: the arrow keys, Home and End move between the tabs, and the list\'s key handler never sees them', () => {
-  const root = homeRoot();
-  const { ctx, state } = page({ root });
-  ctx.renderHome();
-  const press = (key, id) => {
-    const e = { key, target: { closest: () => ({ dataset: { homeTab: id } }) }, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
-    ctx.homeTabKey(e);
-    return e;
-  };
-  let e = press('ArrowRight', 'needs');
-  assert.equal(state.homeTab, 'activity');
-  assert.ok(e.prevented && e.stopped, 'the key is taken');
-  press('ArrowRight', 'activity');
-  assert.equal(state.homeTab, 'needs', 'it wraps round');
-  press('ArrowLeft', 'needs');
-  assert.equal(state.homeTab, 'activity');
-  press('Home', 'activity');
-  assert.equal(state.homeTab, 'needs');
-  press('End', 'needs');
-  assert.equal(state.homeTab, 'activity');
-  e = press('a', 'needs');
-  assert.ok(!e.prevented && !e.stopped, 'a key that is not the tabs\' is left to the page');
-  assert.equal(state.homeTab, 'activity');
-  assert.match(read('list.js'), /if \(e\.defaultPrevented \|\| e\.isComposing/, 'a key already taken is not the list\'s');
-  assert.match(home, /root\.addEventListener\('keydown', homeTabKey\)/);
+test('web: Home has no tabs: Needs you, the Board and Today stand one under the other', () => {
+  assert.ok(!/HOME_TABS|homeTabsHTML|pickHomeTab|homeTabKey|botdot\.home\.tab/.test(home));
+  assert.ok(!/class="tab"/.test(home));
+  const frame = home.slice(home.indexOf("root.innerHTML = `<section id=\"home-needs\""), home.indexOf("root.addEventListener('click'"));
+  assert.ok(frame.indexOf('id="home-needs"') < frame.indexOf('id="home-board"') && frame.indexOf('id="home-board"') < frame.indexOf('id="home-today"'), 'Needs you, Board, Today');
 });
 
 
@@ -291,11 +299,13 @@ test('web: a switch or a button acts in place on Home with the Board page\'s tap
   assert.match(board, /waiting \? setView\('needs'\) : tapTile\(t\)/, 'the Board page taps with the same function');
 });
 
-test('web: a tile that waits for the OK takes Home to the cards under Today, as the Board page takes you to Needs you', () => {
-  const { ctx, state, calls } = page({ pending: [{ id: 'sw' }], tiles: [SW], kept: 'activity' });
+test('web: a tile that waits for the OK opens its card under its row in Needs you, as the Board page takes you to Needs you', () => {
+  const card = { key: 'tile:sw', kind: 'tile', t: SW, title: 'Lamp' };
+  const { ctx, calls } = page({ pending: [{ id: 'sw' }], tiles: [SW], items: [card] });
   ctx.tapHomeTile('sw');
-  assert.equal(state.homeTab, 'needs');
-  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['setView', 'home']], 'and nothing is sent');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['setView', 'home']], 'Home is shown, and nothing is sent');
+  assert.ok(ctx.homeOpened.has('tile:sw'));
+  assert.match(ctx.homeNeedsHTML(), /data-card="tile:sw"/, 'its card is there under its row');
 });
 
 test('web: a click or Enter or Space on a tile of Home taps it', () => {

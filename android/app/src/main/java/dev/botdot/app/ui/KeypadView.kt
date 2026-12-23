@@ -254,7 +254,7 @@ private val KEY_SHAPE = Radius.card
  * [lit]: its chat is the one open beside the keypad. [aimed]: a dragged key is over it, and would take its place.
  */
 @Composable
-private fun QuietKey(look: KeyLook, size: KeySize, modifier: Modifier = Modifier, lit: Boolean = false, aimed: Boolean = false, number: Int = 0, onClick: () -> Unit) {
+private fun QuietKey(look: KeyLook, size: KeySize, modifier: Modifier = Modifier, lit: Boolean = false, aimed: Boolean = false, number: Int = 0, stateLine: Boolean = true, onClick: () -> Unit) {
     val p = LocalPaper.current
     val pop = donePop(look.status.kind)
     val live = look.status.kind == Keypad.StatusKind.WORKING
@@ -266,15 +266,44 @@ private fun QuietKey(look: KeyLook, size: KeySize, modifier: Modifier = Modifier
     ) {
         if (number in 1..9) Text("$number", color = p.faint, fontSize = Type.s12, fontFamily = FontFamily.Monospace, modifier = Modifier.align(Alignment.TopEnd))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            KeyHead(look, size.head)
+            // Without a state line (a phone's Home, #2558) a state that is not quiet is a dot on the head; what it says stands in what TalkBack reads.
+            Box(if (stateLine) Modifier else Modifier.semantics(mergeDescendants = true) { contentDescription = keySaid(look) }) {
+                KeyHead(look, size.head)
+                if (!stateLine) KeyDot(look, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp))
+            }
             Spacer(Modifier.height(Space.s8))
             // Always two lines tall, so the status lines of a row stand level; a long word breaks with a hyphen, never mid-word bare.
             Text(look.name, color = p.text, fontSize = size.name, fontWeight = FontWeight.Normal, lineHeight = size.name * 1.25f, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto), modifier = Modifier.testTag(KEY_NAME))
-            KeyState(look)
+            if (stateLine) KeyState(look)
         }
     }
 }
+
+/** What a key says of its state when it is not quiet: its words and its time, and what a working bot does. */
+private fun keySaid(look: KeyLook): String {
+    if (Keypad.quiet(look.status.kind)) return ""
+    val live = look.status.kind == Keypad.StatusKind.WORKING && look.line.isNotBlank()
+    val said = listOf(look.status.text, look.time).filter { it.isNotEmpty() }.joinToString(", ")
+    return if (live) "$said: ${if (look.who.isNotEmpty()) "${look.who}: ${look.line}" else look.line}" else said
+}
+
+/** A bot's own head draws the dots of Needs you and Couldn't finish (figure.json): a key adds its dot only where the head has none. */
+internal fun headSays(look: KeyLook): Boolean {
+    val kind = look.status.kind
+    return look.members == null && ((kind == Keypad.StatusKind.NEEDS && look.state == "needs_you") || (kind == Keypad.StatusKind.FAILED && look.state == "failed"))
+}
+
+/** The dot on a key's head that stands for its state when it is not quiet ([Keypad.quiet]): green at work, amber asking, blue unread, red not finished. */
+@Composable
+private fun KeyDot(look: KeyLook, modifier: Modifier) {
+    val p = LocalPaper.current
+    if (Keypad.quiet(look.status.kind) || headSays(look)) return
+    Box(modifier.size(12.dp).border(2.dp, p.bg, CircleShape).padding(2.dp).clip(CircleShape).background(statusDot(look.status.kind, p)).testTag(KEY_DOT))
+}
+
+/** The tag of the dot on a phone key's head (the tests of the keys). */
+internal const val KEY_DOT = "key-dot"
 
 /**
  * A team bot's key on a project's page (#841): the same quiet key as Home's, the keypad's size beside the rail
@@ -412,7 +441,7 @@ internal fun KeypadSections(
                     keyGap = PHONE_GAP, pageGap = PHONE_GAP,
                 ) { i, n, k ->
                     DisposableEffect(k.id) { onDispose { drag.keys.remove(k.id) } }
-                    QuietKey(look(k), keySize, aimed = aim == Aim(i, n), modifier = drag.of(k)) { onKey(k) }
+                    QuietKey(look(k), keySize, aimed = aim == Aim(i, n), modifier = drag.of(k), stateLine = false) { onKey(k) }
                 }
             }
         }

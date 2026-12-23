@@ -5,7 +5,10 @@
 // gridlines, a legend and a tooltip on hover or tap), status pills and a callout. One chart code for every surface.
 // c: the colour the block is drawn in (its own, else its tile's), as CSS.
 
-const KIT_SERIES = ['var(--mention)', 'var(--ok)', 'var(--warn)', '#8b7cf6']; // a series without a colour of its own, after the first
+// The colours the series after the first take in turn when they have none of their own, by name: as CSS, and what each looks
+// like (light, dark). Two colours no further apart than KIT_SAME are read as one: a bot's green and ok, its amber and warn.
+const KIT_SERIES = { '#378add': ['var(--mention)', 0x378add], ok: ['var(--ok)', 0x2f9e6e, 0x45c78e], warn: ['var(--warn)', 0xc98a1c, 0xe2a846], '#8b7cf6': ['#8b7cf6', 0x8b7cf6] };
+const KIT_SAME = 48;
 const KIT_LEVELS = ['ok', 'warn', 'err', 'info', 'plan'];
 const kitLevel = (l) => (KIT_LEVELS.includes(l) ? l : 'info');
 
@@ -58,11 +61,38 @@ function kitKpi(b, c, tint = (x) => x) {
 const kitStatus = (b) => `<span class="kit-pill ${kitLevel(b.level)}">${esc(b.text)}</span>`;
 const kitCallout = (b) => `<div class="kit-callout ${kitLevel(b.level)}">${b.title ? `<b>${esc(b.title)}</b>` : ''}<div class="md">${md(b.text)}</div></div>`;
 
+// The colour in KIT_SERIES another one (a theme name or "#rrggbb") looks like, by its name there.
+function kitLike(color) {
+  const name = String(color).toLowerCase();
+  if (Object.hasOwn(KIT_SERIES, name)) return name;
+  if (!/^#[0-9a-f]{6}$/.test(name)) return undefined;
+  const far = (rgb) => Math.hypot(...[16, 8, 0].map((s) => ((parseInt(name.slice(1), 16) >> s) & 255) - ((rgb >> s) & 255)));
+  return Object.keys(KIT_SERIES).find((k) => KIT_SERIES[k].slice(1).some((rgb) => far(rgb) <= KIT_SAME));
+}
+
+// The colour of each of a chart's series (#2581), a theme name or "#rrggbb"; null: the chart's own. A series has its own
+// ("bot" is the chart's), the first without one the chart's, and the others KIT_SERIES in turn, but for those the chart
+// already shows, so none looks like another. tile: the colour of the tile the chart is on, for a block without one; none:
+// the mention blue, as on a page. The phones' BoardChart.colors says the same (test/fixtures/chart-cases.json, `colors`).
+function kitColors(b, tile) {
+  if (!b.series?.length) return [null]; // the block's colour is already the chart's
+  const named = (c) => (c && c !== 'bot' ? c : null);
+  const chart = named(b.color) || tile || '#378add';
+  // Given a colour, or the chart's own; null: takes one of KIT_SERIES.
+  const given = b.series.map((s, i) => named(s.color) || (i === 0 || s.color ? chart : null));
+  const shown = given.filter(Boolean).map(kitLike);
+  let free = Object.keys(KIT_SERIES).filter((k) => !shown.includes(k));
+  if (!free.length) free = Object.keys(KIT_SERIES); // only with more series than a server sends today
+  let next = 0;
+  return b.series.map((s, i) => named(s.color) || (given[i] ? null : free[next++ % free.length]));
+}
+
 // A chart's series as it draws them: [{ label, color, points }], from `series` or (from an older server, or
-// one line) from `points` and `color`.
-function kitSeries(b, c, tint) {
-  const list = b.series?.length ? b.series : [{ points: b.points || [], color: b.color }];
-  return list.map((s, i) => ({ label: s.label || '', color: s.color ? tint(s.color) : i === 0 ? c : KIT_SERIES[(i - 1) % KIT_SERIES.length], points: s.points || [] }));
+// one line) from `points`. c: the chart's colour as CSS.
+function kitSeries(b, c, tint, tile) {
+  const list = b.series?.length ? b.series : [{ points: b.points || [] }];
+  const colors = kitColors(b, tile);
+  return list.map((s, i) => ({ label: s.label || '', color: colors[i] == null ? c : s.color ? tint(s.color) : KIT_SERIES[colors[i]][0], points: s.points || [] }));
 }
 
 // A value alone between two gaps is a round dot this wide, three times its line, on the phones too (BoardChart.DOT).
@@ -105,10 +135,10 @@ function kitPlot(style, series) {
   return { bars, n, lo, hi, marks, zero: bars && lo < 0 && hi > 0 };
 }
 
-// A chart. where: "face" (on a tile: no axis labels on a small one) or "panel". tint: a colour name as CSS.
-function kitChart(b, c, tint = (x) => x, { axes = true } = {}) {
+// A chart. axes: the numbers of its axes (not on a small tile's face). tint: a colour name as CSS. tile: the colour ("#rrggbb") of the tile it is on.
+function kitChart(b, c, tint = (x) => x, { axes = true, tile } = {}) {
   const head = b.text ? `<span class="kit-chart-title">${esc(b.text)}</span>` : '';
-  const series = kitSeries(b, c, tint);
+  const series = kitSeries(b, c, tint, tile);
   // What stands where there is nothing to draw: a sentence for no value, a faint dot for one that makes no line (BoardChart.none).
   const none = `<div class="faint">${series.some((s) => s.points.some(Number.isFinite)) ? '·' : tr('Nothing to show')}</div>`;
   if (b.style === 'hbar') {

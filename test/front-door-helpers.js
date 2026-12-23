@@ -6,7 +6,7 @@ const path = require('path');
 const net = require('net');
 const http = require('http');
 const { spawn } = require('child_process');
-const { waitFor, freePort } = require('./helpers');
+const { waitFor, freePort, trackServer, trackStandIn } = require('./helpers');
 const store = require('../lib/front-door/store');
 
 const ROOT = path.join(__dirname, '..');
@@ -31,6 +31,7 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3, firstP
   child.stdout.on('data', (c) => log.push(String(c)));
   child.stderr.on('data', (c) => log.push(String(c)));
   const exited = new Promise((r) => child.on('exit', r));
+  trackServer(child); // a failed cleanup leaves none running, and its test file ends (#2566)
   const host = new URL(origin).host;
 
   // One request as a browser sends it: Host is the front door's own name. Each on a connection of its own: a kept-alive
@@ -84,14 +85,14 @@ async function startFrontDoor({ env = {}, sockets: socketsDir, tries = 3, firstP
   });
 
   const door = {
-    port, origin, rpId: new URL(origin).hostname, data, sockets, log, browser, request, upgrade,
+    pid: child.pid, port, origin, rpId: new URL(origin).hostname, data, sockets, log, browser, request, upgrade,
     firstLink: null,
     // A new sign-up link, made `ageDays` ago.
     newLink({ ageDays = 0 } = {}) {
       const { url } = store.open(data).newSignUpLink({ origin, now: Date.now() - ageDays * DAY });
       return { url, path: new URL(url).pathname };
     },
-    async stop() { if (child.exitCode === null) { child.kill('SIGTERM'); await exited; } },
+    async stop() { if (child.exitCode === null) { child.ref(); child.kill('SIGTERM'); await exited; } },
   };
   // The free port was let go before the front door took it: under load another test's server can take it first.
   // Wait for this child's listen message before probing: the other server can answer /api/version before this child
@@ -144,13 +145,14 @@ function standIn(door, account, { answer = null, upgradeAs = null } = {}) {
     if (refused) return socket.end(`${refused}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     socket.end(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nAccount: ${req.headers['x-botdot-account']}\r\n\r\n`);
   });
+  trackStandIn(server);
   return new Promise((resolve) => server.listen(file, () => resolve({ seen, file, close: () => server.close() })));
 }
 
 // What the front door asks every account on its own timers, whatever a browser does (ADR 081, #529, ADR 105): left out
-// by `seenOf`, so a test that checks no request of a page reached a botdot server doesn't fail when a timer fires.
-const ON_ITS_OWN = /^\/api\/(group-router|boat|usage-summary|backups\/machine|backups\/offsite|connectors\/install-key|update\/idle|update\/offer)(\?|$)/;
-// How many requests each stand-in saw, other than those the front door sends on its own.
+// by `ownSeen` and `seenOf`, so a test that checks no request of a page reached a botdot server doesn't fail when a timer fires.
+const ON_ITS_OWN = /^\/api\/(group-router|boat|usage-summary|backups\/machine|backups\/offsite|connectors\/install-key|update\/idle|update\/offer|long-commands)(\?|$)/;
+// The requests a stand-in saw other than those, and how many each stand-in did.
 const ownSeen = (stand) => stand.seen.filter((r) => !ON_ITS_OWN.test(r.url));
 const seenOf = (stands) => Object.values(stands).map((s) => ownSeen(s).length).join();
 

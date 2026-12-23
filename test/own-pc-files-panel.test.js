@@ -9,6 +9,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { startServer, makeBot, writeData, fakeDocker, waitFor, heldRun } = require('./helpers');
 const { connector } = require('./own-pc-helpers');
+const kit = require('../lib/own-pc-kit');
 
 const HOST = 'hq.example';
 const RUNNING = '"running"|"bot-dot/desktop:latest"|"sha256:a"';
@@ -20,9 +21,13 @@ let bot;
 const calls = [];
 const pc = { out: '' }; // what the PC's shell answers next: the stdout of the script botdot has it run
 
-// The PC: a command answers `pc.out`; a file put is kept. Every call is kept, to say what went where.
+// The PC: a command answers `pc.out`; a file put is kept. Every call is kept, to say what went where. It has the screen kit
+// already: asked for it as it connects, botdot would else put it there and ask again every 5 seconds for as long as the file
+// runs, and such a call is no test's own, but was counted as one in whichever test it came (#2569).
+const asksForKit = (c) => c.op === 'run' && String(c.argv.at(-1)).includes('/opt/botdot/kit-version');
 function answer(c) {
   calls.push(c);
+  if (asksForKit(c)) return { exit: 0, stdout: b64(`version ${kit.versionOf()}\n`), stderr: '', timedOut: false, truncated: false };
   if (c.op === 'run') return { exit: 0, stdout: b64(pc.out), stderr: '', timedOut: false, truncated: false }; // on the wire, base64
   return { ok: true, done: true };
 }
@@ -54,6 +59,7 @@ before(async () => {
   const r = await srv.api('/settings/computer', { method: 'PUT', body: { place: 'own' } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal((await srv.api(`/bots/${bot.id}`)).data.computer, 'own');
+  await waitFor(() => calls.some(asksForKit), { what: 'the PC to be asked for its screen kit' }); // the last of what botdot asks by itself
   // A project of the Projects place whose team the bot is in: its folder is the account's computer's.
   const c = await srv.api('/company', { method: 'POST', body: { start: 'Fernhill/Shop' } });
   assert.equal(c.status, 201, JSON.stringify(c.data));

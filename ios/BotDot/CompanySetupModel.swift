@@ -66,15 +66,19 @@ final class CompanySetupModel {
         guard let address = try? await store.steps.connect(app: app), !address.isEmpty else { return nil }
         return URL(string: address)
     }
-    func pickable(_ kind: String) async -> [VaultItem] { (try? await store.steps.pickable(kind: kind)) ?? [] }
+    /// The Vault's entries a gap can be filled with; nil when it couldn't be read (the notice says why).
+    func pickable(_ kind: String) async -> [VaultItem]? { try? await store.steps.pickable(kind: kind) }
     func review() { store.review() }
     func back() { store.back() }
     func rename(_ key: String, _ name: String) { store.rename(key: key, name: name) }
     func remove(_ key: String) { store.remove(key: key) }
+    /// "Add a bot" on the review: the owner's bots join as they are; the notice says why not.
+    func join(_ bots: [String]) async { _ = try? await store.join(picked: bots) }
     func tick(_ key: String, _ on: Bool) { store.tick(key: key, on: on) }
     func removeNever(_ index: Int) { store.removeNever(index: Int32(index)) }
     func changeTeam(_ typed: String) async -> Bool { (try? await store.changeTeam(typed: typed))?.boolValue ?? false }
     func undo() async { try? await store.undo() }
-    func approve() async -> Bool { (try? await store.approve())?.boolValue ?? false }
+    /// Approves the proposal the screen tapped shows ([review], its creationReview): one that changed under it is refused.
+    func approve(_ review: String?) async -> Bool { (try? await store.approve(review: review))?.boolValue ?? false }
     func delete(dropFolder: Bool) async -> Bool { (try? await store.delete(dropFolder: dropFolder))?.boolValue ?? false }
 }

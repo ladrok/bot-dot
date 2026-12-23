@@ -743,6 +743,8 @@ struct BotPickerView: View {
     let title: String
     let bots: [Bot]
     let figure: FigureDef?
+    /// The most picked at once: past it no other can be ticked.
+    var max = Int(Int32.max)
     /// New bot: closes the picker and starts a Chief chat about one (the shared newBotWords); nil: no such row.
     var onNewBot: (() -> Void)? = nil
     let done: ([String]) -> Void
@@ -756,12 +758,15 @@ struct BotPickerView: View {
     /// The rows for [query]: the bots whose name holds it, in any case (the shared GroupMaker.matching).
     func rows(_ query: String) -> [Bot] { GroupMaker.shared.matching(bots: bots, query: query) }
 
+    /// [picked] after a tap on bot [id] (the shared GroupMaker.toggled).
+    func toggled(_ id: String, in picked: [String]) -> [String] { GroupMaker.shared.toggled(picked: picked, id: id, max: Int32(max)) }
+
     var body: some View {
         NavigationStack {
             List {
                 ForEach(rows(query), id: \.id) { b in
                 Button {
-                    if let i = picked.firstIndex(of: b.id) { picked.remove(at: i) } else { picked.append(b.id) }
+                    picked = toggled(b.id, in: picked)
                 } label: {
                     HStack(spacing: 12) {
                         if let figure { BotFigureView(def: figure, color: b.color, state: b.state, outfit: b.outfit, dark: Look.dark).frame(width: 32, height: 32) }
@@ -774,6 +779,7 @@ struct BotPickerView: View {
                     }
                 }
                 .tint(.primary)
+                .disabled(picked.count >= max && !picked.contains(b.id))
                 }
                 if let onNewBot {
                     Button { dismiss(); onNewBot() } label: { Label(tr("New bot"), systemImage: "plus") }

@@ -45,7 +45,11 @@ class Store(
 ) {
 
     /** One thing botdot has, as the app last heard it (null: not loaded yet). */
-    inner class Part<T : Any>(private val fetch: suspend (Api) -> T) : SynchronizedObject() {
+    inner class Part<T : Any>(
+        /** What is kept of a read as it lands, once it is known to be kept. */
+        private val land: (T) -> T = { it },
+        private val fetch: suspend (Api) -> T,
+    ) : SynchronizedObject() {
         private val _value = MutableStateFlow<T?>(null)
         val value: StateFlow<T?> = _value.asStateFlow()
         private val _error = MutableStateFlow<String?>(null)
@@ -153,6 +157,16 @@ class Store(
         fun change(f: (T) -> T) { synchronized(this) { _value.value?.let { _value.value = f(it); changes++ } } }
 
         /**
+         * botdot answered a change with what this part holds now ([v], run as one step with it; null: it stays). A read
+         * already on its way is dropped when it lands and read again: it may be from before that change, and would put it
+         * back (a setup's project as it was before the Chief read it).
+         */
+        fun answered(v: () -> T?) { synchronized(this) { changes++; v()?.let { _value.value = it; _error.value = null; loadedAt = now() } } }
+
+        /** What is shown is drawn again as [f] has it: nothing botdot said, so a read on its way still lands. */
+        fun redraw(f: (T) -> T) { synchronized(this) { _value.value?.let { _value.value = f(it) } } }
+
+        /**
          * A read of botdot's own ([get]: the Board's poll, its refresh button): kept unless a [change] was made
          * meanwhile; then it is dropped, and read again soon.
          */
@@ -169,7 +183,7 @@ class Store(
         private fun keepUnlessChanged(at: Asked, v: T): Boolean {
             synchronized(this) {
                 if (changes != at.changes) return false
-                _value.value = v; _error.value = null; stale = said != at.said; loadedAt = now()
+                _value.value = land(v); _error.value = null; stale = said != at.said; loadedAt = now()
             }
             if (stale) readSoon()
             return true
@@ -260,18 +274,38 @@ class Store(
      * chose ([showProject]) is shown, else the first; none while a new one is started ([newProject]). The Company's calls
      * then name it (Api.project).
      */
-    val company = Part { a ->
+    val company: Part<CompanyHeld> = Part(land = { held ->
+        // Not before: a read that is dropped must not leave its older list, nor its project as the one the calls name.
+        listAsRead?.let { list -> _projectList.value = list.map(saves::over); api.value?.project = held.company?.id }
+        CompanyHeld(held.company?.let(saves::over))
+    }) { a ->
         val features = (version.value.value ?: a.version().also { if (api.value === a) version.set(it) }).features
+        listAsRead = null
         when {
             !CompanySetup.shows(features) -> CompanyHeld(null)
             ManyProjects.many(features) -> {
                 val list = a.companyList()
-                if (api.value === a) _projectList.value = list
-                CompanyHeld(ManyProjects.shown(list, _shownProject.value, _addingProject.value)).also { if (api.value === a) a.project = it.company?.id }
+                listAsRead = list
+                CompanyHeld(ManyProjects.shown(list, _shownProject.value, _addingProject.value))
             }
             else -> a.company()
         }
     }
+
+    /** Every project as the read that lands next had them ([company]'s reads go one at a time). */
+    @kotlin.concurrent.Volatile private var listAsRead: List<Company>? = null
+
+    /** The changes of a project's setup on their way to botdot, in order; they outlive the screen they were made on. */
+    internal val saves: ProjectSaves = ProjectSaves(scope, took = { tookProject(it) }, draw = { id, back ->
+        company.redraw { held ->
+            _projectList.value = _projectList.value.map { if (it.id == id) saves.over(back ?: it) else it }
+            if (held.company?.id == id) CompanyHeld(saves.over(back ?: held.company)) else held
+        }
+        if (back != null) scope.launch { runCatching { company.refresh() } } // what botdot refused may be what it no longer has
+    })
+
+    /** The project a call names: [c], also once another one is shown; none on a botdot of one project. */
+    internal fun named(c: Company): String? = c.id.takeIf { many }
 
     private val _projectList = MutableStateFlow<List<Company>>(emptyList())
     /** Every project (#689, #703), from a botdot with `projects-many`; empty from an older one. */
@@ -316,15 +350,20 @@ class Store(
      * put it in the list first (it is sent before the answer, so the start screen stayed on).
      */
     fun tookProject(c: Company, made: Boolean = false) {
-        if (!many) return company.set(CompanyHeld(c))
-        val made = made && _addingProject.value
-        _projectList.value = ManyProjects.changed(_projectList.value, c.id, c)
-        if (made) { _addingProject.value = false; _shownProject.value = c.id }
-        if (made || company.value.value?.company?.id == c.id) { api.value?.project = c.id; company.set(CompanyHeld(c)) }
+        company.answered {
+            saves.answered(c)
+            val now = saves.over(c)
+            if (!many) return@answered CompanyHeld(now)
+            val made = made && _addingProject.value
+            _projectList.value = ManyProjects.changed(_projectList.value, c.id, now)
+            if (made) { _addingProject.value = false; _shownProject.value = c.id }
+            if (made || company.value.value?.company?.id == c.id) { api.value?.project = c.id; CompanyHeld(now) } else null
+        }
     }
 
     /** The project shown was deleted: the first of the others is shown. */
     fun projectGone(id: String) {
+        saves.forget(id)
         _projectList.value = ManyProjects.changed(_projectList.value, id, null)
         if (company.value.value?.company?.id == id) showProject(null)
     }
@@ -349,7 +388,7 @@ class Store(
         // The botdot is known (right after the app starts) or another one was chosen: what's looked at loads (again).
         scope.launch {
             var had: String? = null
-            api.collect { a -> if (a?.baseUrl != had) { lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); appData.clear(); fileCommentSaves.clear(); chatPages.clear(); connects.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
+            api.collect { a -> if (a?.baseUrl != had) { if (had != null) saves.forget(); lines.serverHas(null); lines.clear(); jobThens.clear(); claude.clear(); _chiefName.value = ChiefName.role; turnLines.clear(); cardGroups.clear(); pageSaves.clear(); appData.clear(); fileCommentSaves.clear(); chatPages.clear(); connects.clear(); parts.forEach { it.clear(a?.baseUrl) }; _projectList.value = emptyList(); _addingProject.value = false; had = a?.baseUrl }
                 // A new Api for the same botdot (signed in again) acts on the project shown, as the one before it.
                 else if (a != null && many) a.project = company.value.value?.company?.id
             }
@@ -378,7 +417,7 @@ class Store(
         // The company as it is now, from any app or the Chief's tools. With several projects `company` speaks only of
         // the first, for older apps: `project` says the same of each (#689, #703).
         if (many) ManyProjects.event(ev)?.let { (id, c) -> onProject(id, c) }
-        else CompanySetup.event(ev)?.let { company.set(it) }
+        else CompanySetup.event(ev)?.let { h -> company.set(CompanyHeld(h.company?.let(saves::over))) }
         bots.update { Asks.on(it, ev) } // a bot asks the owner something, or no longer does: its row says so at once
         when (ev.type) {
             "hello" -> {
@@ -428,7 +467,9 @@ class Store(
         }
     }
 
-    private fun onProject(id: String, c: Company?) {
+    private fun onProject(id: String, said: Company?) {
+        if (said == null) saves.forget(id)
+        val c = said?.let(saves::over)
         _projectList.value = ManyProjects.changed(_projectList.value, id, c)
         val shown = company.value.value?.company?.id
         when {
@@ -593,6 +634,8 @@ fun waitingOf(bots: List<Bot>, chief: ChiefOverview?, needs: Needs?, dash: Dashb
                 return@forEach
             }
             add(about(a.bot, when {
+                // What the card says first: the action itself (`headline`), as the web page's rows say it.
+                !a.headline.isNullOrBlank() -> a.headline.orEmpty()
                 // A tool: what its notification says under the bot's name ("Asks to install gh"), as one line. The
                 // words are made here, because `GET /api/asks` has no such line; without the tool's name, the title.
                 ToolCard.isTool(a) -> ToolCard.name(a).let { tool -> if (tool.isNotEmpty()) tr("{who} asks to install {tool}", "who" to who, "tool" to tool) else if (a.title.isNotBlank()) "$who: ${a.title}" else tr("{who} asks to install a tool", "who" to who) }

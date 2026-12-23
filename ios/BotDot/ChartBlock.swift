@@ -13,31 +13,28 @@ struct ChartBlock: View {
     let b: Block
     let color: Color
     let axes: Bool
+    /// The colour ("#rrggbb") of the tile it is on; nil on a page and in an answer.
+    let tile: String?
     /// The point whose tooltip shows; nil: none.
     @State private var picked: Int?
 
-    init(b: Block, color: Color, axes: Bool, picked: Int? = nil) {
+    init(b: Block, color: Color, axes: Bool, tile: String? = nil, picked: Int? = nil) {
         self.b = b
         self.color = color
         self.axes = axes
+        self.tile = tile
         _picked = State(initialValue: picked)
     }
 
-    /// The series after the first, in turn, as Android's: the mention blue, ok, warn and violet.
-    static let palette: [Color] = [Color(red: 0x37 / 255, green: 0x8A / 255, blue: 0xDD / 255), .green, .orange, Color(red: 0x8B / 255, green: 0x7C / 255, blue: 0xF6 / 255)]
-
-    /// A series' colour: its own (a theme name or "#rrggbb"), else the chart's for the first and the palette's in turn.
-    static func color(_ l: ChartLine, own: Color) -> Color {
-        if let c = l.color { return Board.tint(c, own) }
-        return l.slot < 0 ? own : palette[Int(l.slot) % palette.count]
-    }
+    /// Each series' colour, as the shared layer hands them out (BoardChart.colors).
+    var colors: [Color] { BoardChart.shared.colors(b: b, tile: tile).map { Board.tint($0 as? String, color) } }
 
     /// The width of the axis numbers on the left.
     private var pad: CGFloat { axes ? 34 : 0 }
 
     var body: some View {
         let lines = BoardChart.shared.lines(b: b)
-        let colors = lines.map { Self.color($0, own: color) }
+        let colors = colors
         let legend = lines.indices.filter { !lines[$0].label.isEmpty }
         VStack(alignment: .leading, spacing: 8) {
             if b.text != nil || !legend.isEmpty {

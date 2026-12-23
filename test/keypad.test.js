@@ -412,7 +412,7 @@ test('teamKeysWaiting: a team chat\'s key waits when its team\'s chip would, a m
 test('a team\'s key on Home: Needs you from the team rule, after Working, redrawn when it changes', () => {
   const fs = require('node:fs');
   const list = fs.readFileSync(require('node:path').join(__dirname, '..', 'public/list.js'), 'utf8');
-  const keyStatus = list.slice(list.indexOf('function keyStatus'), list.indexOf('// A key\'s state as one line'));
+  const keyStatus = list.slice(list.indexOf('function keyStatus'), list.indexOf('// A key\'s state (#664)'));
   assert.match(keyStatus, /needs: cls === 'asks' \|\| groupKeysWaiting\.has\(x\.id\)/);
   assert.match(list, /Keypad\.teamKeysWaiting\(spaceProjects\(\)/);
   const needs = list.slice(list.indexOf('function drawKeypadNeeds'), list.indexOf('// A Needs you row\'s buttons'));
@@ -463,4 +463,11 @@ test('only: the pages keep the keys asked for, in their order, and a page left e
   assert.deepEqual(shape(pages), ['pinned:Pinned: D, E', 'category:Home: C', 'category:Work: A, B, #Ops'], 'the pages themselves stay whole');
   assert.deepEqual(shape(Keypad.only(pages, () => false)), ['pinned:Pinned: D, E'], 'what is pinned is always shown');
   assert.deepEqual(Keypad.only(Keypad.pages([bot('A', { group: 'Work' })], []), () => false), []);
+});
+
+test('a state is quiet when there is nothing to tell: idle, watching and done; working, needs you, unread and couldn\'t finish are said', () => {
+  const S = (o) => Keypad.status(o);
+  for (const o of [{}, { watching: true, lastTime: '10:18' }, { last: 'success' }, { last: 'success', seen: true }, { last: 'stopped' }, { last: 'running' }]) assert.equal(Keypad.quiet(S(o)), true, JSON.stringify(o));
+  for (const o of [{ running: true }, { running: true, runs: 2 }, { needs: true }, { unread: 3 }, { last: 'error' }]) assert.equal(Keypad.quiet(S(o)), false, JSON.stringify(o));
+  assert.equal(S({ watching: true, lastTime: '10:18' }).kind, 'idle', 'a watching bot is idle in the list: its watching time is in its own page');
 });

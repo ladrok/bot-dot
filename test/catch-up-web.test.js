@@ -80,10 +80,10 @@ test('it is drawn as the server wrote it: text, never markup, and no digit of it
   assert.equal(CatchUp.html(null, esc), '');
 });
 
-test('the Chief\'s row shows dots, not a number, in every layout', () => {
+test('the Chief\'s row shows dots, not a number, where it has room for none: the wide row says its unread once, in words', () => {
   const list = read('list.js');
-  assert.equal((list.match(/Unread\.dots\(state\.chiefUnread, CHIEF_COLOR\)/g) || []).length, 3, 'the wide row, the narrow row and a phone\'s field');
-  assert.doesNotMatch(list.slice(list.indexOf('function chiefRowHTML'), list.indexOf('const statusLine')), /\{n\} unread/);
+  assert.equal((list.match(/Unread\.dots\(state\.chiefUnread, CHIEF_COLOR\)/g) || []).length, 2, 'the narrow row and a phone\'s field');
+  assert.match(list.slice(list.indexOf('function chiefRowHTML'), list.indexOf('const catchUpHTML')), /stateWords\(Keypad\.status\(\{ unread: state\.chiefUnread \}\)\)/, 'the wide row: "N unread" when there is any, nothing when there is none');
   assert.equal((list.match(/catchUpHTML\(\)/g) || []).length, 3, 'under the Chief\'s row wide and narrow, and above a phone\'s field');
   assert.match(read('index.html'), /<script src="\/catch-up\.js"><\/script>/);
   assert.match(read('index.html'), /id="kp-catch-up"/);

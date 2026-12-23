@@ -201,7 +201,7 @@ test('web: the banner has a head for a tool ask, in its bot\'s colour and hat', 
   assert.match(figs, /<svg data-chief="#d85a30"><\/svg>/, "a tool for a bot that is gone: the Chief's head");
   assert.deepEqual(marks, ['coder']);
   // Review opens the page with the cards: a tool is answered on its card.
-  assert.match(cut('function openNeed(x, card = null) {', '// Decided cards stay'), /return setView\('needs'\); \/\/ anything else/);
+  assert.match(cut('function openNeed(x, card = null) {', '// Decided cards stay'), /return isWide\(\) && typeof showNeedCard === 'function' \? showNeedCard\(x\) : setView\('needs'\);/);
 });
 
 // The page's decide(), against a card that stands in for the one on screen.

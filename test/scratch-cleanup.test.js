@@ -124,3 +124,32 @@ test('npm test sweeps the scratch folders older than six hours, and only those',
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('what a failed test left for the stand-in Claude does not fail the tests after it; what a passed one left stays (#2604)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'failed-hold-'));
+  const file = path.join(root, 'holds.test.js');
+  fs.writeFileSync(file, `
+    const { test, before, after } = require('node:test');
+    const assert = require('node:assert/strict');
+    const fs = require('fs');
+    const { startServer } = require(${JSON.stringify(path.join(__dirname, 'helpers.js'))});
+    let srv;
+    const inOut = () => fs.readdirSync(srv.out).sort();
+    before(async () => { srv = await startServer({ wait: false }); fs.mkdirSync(srv.out, { recursive: true }); srv.reply('for the whole file'); });
+    after(() => srv.stop());
+    test('passes and leaves a hold', () => srv.hold());
+    test('sees that hold', () => { assert.ok(inOut().includes('hold')); srv.unhold(); });
+    test('fails before its last line', () => {
+      srv.hold();
+      fs.writeFileSync(srv.out + '/fail.txt', 'x');
+      fs.writeFileSync(srv.out + '/run-1766480000000-1.json', '{}');
+      assert.fail('as it should');
+      srv.unhold();
+    });
+    test('starts clean', () => assert.deepEqual(inOut().filter((f) => !f.startsWith('auth')), ['result.txt', 'run-1766480000000-1.json']));`);
+  try {
+    const { NODE_TEST_CONTEXT: _, ...env } = process.env; // a test run of its own, not a part of this one
+    const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', file], { encoding: 'utf8', timeout: 60_000, env });
+    assert.deepStrictEqual(r.stdout.match(/^(not ok|ok) \d/gm), ['ok 1', 'ok 2', 'not ok 3', 'ok 4'], r.stdout + r.stderr);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

@@ -12,11 +12,15 @@ for (const d of [data, path.join(dir, 'home'), path.join(data, 'chief')]) fs.mkd
 Object.assign(process.env, {
   BOT_DOT_DATA: data, BOT_DOT_VAULT_KEY_FILE: path.join(dir, 'vault.key'), BOT_DOT_SEPARATE_USERS: '0', BOT_DOT_MCP: 'stdio',
   CLAUDE_BIN: path.join(__dirname, 'fixtures', 'fake-claude.js'), HOME: path.join(dir, 'home'),
-  BOT_DOT_LOOK_TIMEOUT_MS: '300', BOT_DOT_KILL_AFTER_MS: '50', // a build's deadline: 300 + 3 * 50 ms
+  BOT_DOT_LOOK_TIMEOUT_MS: '300000', BOT_DOT_KILL_AFTER_MS: '5000',
 });
 
 const { test, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+// A build's deadline: a look's 5 minutes and three times the 5 s of a kill. It passes when a test says so: one of half a second
+// gave up on a build of a test that was itself slow (#2604).
+const DEADLINE = 315_000;
+const timers = require('./fixtures/timers-by-hand').takeOver([DEADLINE]);
 const chief = require('../lib/chief');
 const dresser = require('../lib/dresser');
 const co = require('../lib/routes/company');
@@ -29,7 +33,11 @@ let calls = [];
 let stopped = 0;
 let killed = 0;
 let stopEnds = true;
-chief.buildCard = ({ card, files }) => new Promise((resolve, reject) => {
+// A build of the test before that starts only now ends at once: else it holds the one slot until its deadline, which here
+// passes only when a test says so (#2604).
+chief.buildCard = ({ card, files, project: name }) => new Promise((resolve, reject) => {
+  const mine = co.store.list().find((c) => c.id === pid);
+  if (name !== (mine.name || mine.start)) return reject(new Error('over'));
   const call = { ask: card.ask, answers: card.answers, how: card.how, files, resolve, reject, settled: false };
   calls.push(call);
   for (const k of ['resolve', 'reject']) { const f = call[k]; call[k] = (v) => { call.settled = true; f(v); }; }
@@ -53,16 +61,15 @@ const shown = (title, value = '1') => `\`\`\`card\n{"title":"${title}","show":"n
 let project = 0;
 let pid;
 beforeEach(async () => {
-  // Nothing of the test before is left going.
-  for (const call of calls) if (!call.settled) call.reject(new Error('over'));
-  await waitFor(() => !chief.cardRunning(), 'the last test to end', 1000).catch(() => {});
-  await new Promise((r) => setTimeout(r, 30));
-  calls = []; stopped = 0; killed = 0; stopEnds = true;
-  questions = { title: 'Card', questions: [] };
   // The board is shared by every test: the project of the test before is put away, or its cards that failed (a first build
   // that failed is read again, and a failure that passes sooner, #1880) are built by this test's sweep.
   if (pid) co.store.of(pid).patch({ archived: true });
   pid = co.store.start({ start: `project${++project}.app` }).id;
+  // Nothing of the test before is left going: a build that has begun ends here, one that has not in the stand-in.
+  for (const call of calls) if (!call.settled) call.reject(new Error('over'));
+  await new Promise((r) => setTimeout(r, 30));
+  calls = []; stopped = 0; killed = 0; stopEnds = true;
+  questions = { title: 'Card', questions: [] };
 });
 const card = (cid) => co.board.cards.get(pid, cid);
 // A card as the owner's New card makes it, its questions asked: none, or the ones given.
@@ -80,9 +87,12 @@ test('a build that never ends is given up on at its deadline: the card fails, th
   co.board.queue(pid, next);
   await waitFor(() => calls.length === 1, 'the first build');
   stopEnds = false; // the stand-in never answers: it ignores everything but the kill below
-  const started = Date.now();
+  timers.pass(DEADLINE - 1);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(card(hung).state, 'building', 'not before its deadline');
+  assert.equal(killed, 0);
+  timers.pass(1);
   await waitFor(() => card(hung).state === 'failed', 'the hung card to fail');
-  assert.ok(Date.now() - started < 3000);
   assert.equal(killed, 1, 'its run was killed');
   assert.match(card(hung).error, /too long/);
   await waitFor(() => calls.length === 2, 'the next card to be built');

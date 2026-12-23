@@ -5,7 +5,7 @@
 // and `delete item` change them, taking the item as bw does (base64 JSON on stdin). Every call is noted in
 // calls.jsonl beside them (its arguments, never its input), so a test can tell whether an item was edited.
 // Everything else answers nothing and succeeds. A file `slow` beside them holding a command's first two words
-// (`create item`) makes that command answer only after 4 seconds, as a Bitwarden that is slow to reply.
+// (`create item`) makes that command answer only once the file is gone, as a Bitwarden that is slow to reply.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -19,8 +19,9 @@ const keep = (list) => fs.writeFileSync(FILE, JSON.stringify(list));
 const given = () => JSON.parse(Buffer.from(fs.readFileSync(0, 'utf8'), 'base64').toString('utf8'));
 
 if (dir) fs.appendFileSync(path.join(dir, 'calls.jsonl'), `${JSON.stringify(args)}\n`);
-const slow = (() => { try { return fs.readFileSync(path.join(dir, 'slow'), 'utf8').trim(); } catch { return ''; } })();
-if (slow && slow === args.slice(0, 2).join(' ')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4000);
+const slow = () => { try { return fs.readFileSync(path.join(dir, 'slow'), 'utf8').trim() === args.slice(0, 2).join(' '); } catch { return false; } };
+const asker = process.ppid; // nobody waits for it any more once botdot is gone
+while (slow() && process.ppid === asker) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 
 // A session it never gave out reads nothing: as bw, which cannot decrypt its copy of the vault with it.
 if (process.env.BW_SESSION && process.env.BW_SESSION !== 'fixture-session' && args[0] === 'list') { process.stderr.write('Vault is locked.'); process.exit(1); }

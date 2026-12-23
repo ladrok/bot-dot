@@ -72,31 +72,76 @@ test('the admin key is checked with one call to boat.dev before it is kept', asy
   assert.equal(await boatLib.checkKey(KEY, { fetch: async () => ({ ok: false, status: 402, json: async () => ({ code: 'billing_required' }) }) }), 'billing', 'a good key on an account without a plan');
 });
 
-test('a folder that boat.dev gave up on packing leaves no tar in /tmp', async (t) => {
+// What boat.dev leaves of a command it gave up on: whatever botdot had put in /tmp for it, or it had begun there.
+test('a command boat.dev gave up on leaves nothing of botdot in /tmp, whatever the command was for', async (t) => {
   const b = fakeBoat();
+  const TMP = /\/tmp\/botdot-[a-z-]*[0-9a-f]{16}/;
   const left = new Set();
-  let packed; // how the packing ends: boat.dev's answer
+  let placed = 0; // how often something was there
+  let asked = 0; // how often botdot asked for something to be removed
+  let ends; // how the command ends: boat.dev's answer
+  let prep = ''; // what the machine says of its screen
+  const answer = (o) => ({ ok: true, status: 200, json: async () => ({ ok: true, stdout: '', stderr: '', timedOut: false, ...o }) });
   const fetch = async (url, o = {}) => {
-    const command = o.body && JSON.parse(o.body).command;
-    const tmp = command?.match(/\/tmp\/botdot-[0-9a-f]{16}\.tar/)?.[0];
+    const body = o.body && JSON.parse(o.body);
+    if (ends?.off && (o.method === 'PUT' || TMP.test(body?.command)) && !body.command?.startsWith('rm ')) return { ok: false, status: 404, json: async () => ({ ok: false, code: 'not_found' }) };
+    if (o.method === 'PUT') {
+      placed++;
+      left.add(body.path.match(TMP)[0]); // all of it there, also when boat.dev's answer is lost
+      if (ends.uploadLost) throw new Error('the connection broke');
+      return b.fetch(url, o);
+    }
+    const tmp = body?.command?.match(TMP)?.[0];
+    if (!tmp && prep && body?.command) return answer({ exitCode: 0, stdout: prep });
     if (!tmp) return b.fetch(url, o);
-    if (command.startsWith('rm ')) { left.delete(tmp); return b.fetch(url, o); }
-    if (packed.exitCode !== 2) left.add(tmp); // its own refusal (2) leaves nothing
-    if (packed.lost) throw new Error('the connection broke');
-    return { ok: true, status: 200, json: async () => ({ ok: true, stdout: '', stderr: '', timedOut: false, ...packed }) };
+    if (body.command.startsWith('rm ')) { asked++; left.delete(tmp); return b.fetch(url, o); }
+    placed++;
+    left.add(tmp);
+    if (ends.lost) throw new Error('the connection broke');
+    return answer(ends);
   };
   boatLib.setKey(KEY);
   t.after(() => boatLib.setKey(null));
   const boat = boatLib.create(dir(), { kitOnStart: false, fetch, sleep: async () => {} });
-  for (packed of [{ timedOut: true, exitCode: null }, { exitCode: null }, { exitCode: 137 }, { lost: true }]) {
-    const r = await boat.packFolder('ann', { path: 'site' });
-    assert.notEqual(r.code, 0, JSON.stringify(packed));
-    assert.equal(r.tar, '');
-    await waitFor(() => !left.size, { what: `the tar to be gone after ${JSON.stringify(packed)}` });
+  const works = {
+    writeFile: () => boat.writeFile('ann', { path: 'notes.md', content: 'hello' }),
+    unpackFolder: () => boat.unpackFolder('ann', { path: 'site', tar: 'AAAA' }),
+    packFolder: () => boat.packFolder('ann', { path: 'site' }),
+    runWithLogin: () => boat.runWithLogin('ann', { command: 'true', username: 'a', password: 'b' }),
+  };
+  for (const [name, work] of Object.entries(works)) {
+    for (ends of [{ timedOut: true, exitCode: null }, { exitCode: null }, { exitCode: 137 }, { lost: true }, { uploadLost: true, exitCode: 0 }]) {
+      const how = `${name}, ${JSON.stringify(ends)}`;
+      if (ends.uploadLost && name === 'packFolder') continue; // it puts nothing there itself
+      placed = 0;
+      assert.notEqual((await work()).code, 0, how);
+      assert.ok(placed > 0, `it had a file there: ${how}`);
+      await waitFor(() => !left.size, { what: `nothing to be left in /tmp: ${how}` });
+    }
   }
-  packed = { exitCode: 0 };
+  // The screen's kit, a folder of files, and a bridge newer than the machine's.
+  for (const [said, cases] of [['kit', [{ uploadLost: true, exitCode: 0 }, { lost: true }]], ['sha 0', [{ uploadLost: true, exitCode: 0 }, { exitCode: 137 }]]]) {
+    prep = said;
+    for (ends of cases) {
+      const how = `the screen, ${said}, ${JSON.stringify(ends)}`;
+      placed = 0;
+      await assert.rejects(boat.ensureScreen('ann'), how);
+      assert.ok(placed > 0, `it had a file there: ${how}`);
+      await waitFor(() => !left.size, { what: `nothing to be left in /tmp: ${how}` });
+    }
+  }
+  prep = '';
+  ends = { exitCode: 0 };
   assert.equal((await boat.packFolder('ann', { path: 'site' })).code, 0);
   await waitFor(() => !left.size, { what: 'the tar to be gone once it was read' });
+  // A machine that is off or gone took nothing and is asked nothing more.
+  asked = 0;
+  ends = { off: true };
+  for (const [name, work] of Object.entries(works)) assert.notEqual((await work()).code, 0, name);
+  prep = 'kit';
+  await assert.rejects(boat.ensureScreen('ann'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(asked, 0);
 });
 
 test("a bot's first command makes its machine, the next ones use it, and it stays the bot's across a restart", async (t) => {

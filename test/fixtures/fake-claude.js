@@ -288,7 +288,7 @@ const finish = () => {
     // ($FAKE_OUT/background-ms.txt ms later, default 300), a second turn whose result is the reply.
     // While $FAKE_OUT/helper.json exists, it starts a background helper as Claude Code 2.1.332 reports one (#1802): the
     // Agent call, system/task_started, a first result that only says it waits, then task_updated lines, task_notification
-    // and a second result with the reply. Its fields: ms (how long the task runs, default 300), every (ms between
+    // and a second result with the reply. Its fields: ms (how long the task runs, default 300), until (a file of $FAKE_OUT that ends it instead, once it exists), every (ms between
     // task_updated lines, none by default), status (of the notification, default "completed"), tool (false: no Agent call
     // before task_started, as for a kind of task botdot does not know by its tool name), notified (false: no
     // task_notification at all), deferred (as Claude Code 2.1.331 writes a run, #1815: `helpers` Agent calls with no
@@ -327,11 +327,12 @@ const finish = () => {
       line({ type: 'system', subtype: 'task_started', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', task_type: 'local_agent', description: 'review' });
       line({ type: 'result', subtype: 'success', is_error: false, result: 'Four reviewers are auditing it; I will merge their findings.', total_cost_usd: 0.01, usage: USAGE, num_turns: 1, duration_ms: 5 });
       if (o.every) setInterval(() => line({ type: 'system', subtype: 'task_updated', task_id: 'a1b2c3', patch: { status: 'running' } }), o.every).unref();
-      setTimeout(() => {
+      const ended = () => {
         line({ type: 'system', subtype: 'task_updated', task_id: 'a1b2c3', patch: { status: o.status || 'completed' } });
         if (o.notified !== false) line({ type: 'system', subtype: 'task_notification', task_id: 'a1b2c3', tool_use_id: 'toolu_ag1', status: o.status || 'completed', summary: 'review' });
         end();
-      }, o.ms || 300);
+      };
+      if (o.until) { const look = setInterval(() => { if (has(o.until)) { clearInterval(look); ended(); } }, 20); } else setTimeout(ended, o.ms || 300);
       return;
     }
     if (has('background') && !end.waited) {
@@ -476,5 +477,6 @@ process.stdin.on('end', () => {
     if (released()) { clearInterval(t); finish(); }
   }, 50);
 });
-// While $FAKE_OUT/ignore-term exists a run does not end when asked to (SIGTERM): botdot has to kill it.
-process.on('SIGTERM', () => { if (!fs.existsSync(path.join(OUT, 'ignore-term'))) process.exit(143); });
+// While $FAKE_OUT/ignore-term exists a run does not end when asked to (SIGTERM), and says that it was asked in term-<n>: botdot
+// has to kill it.
+process.on('SIGTERM', () => { if (!fs.existsSync(path.join(OUT, 'ignore-term'))) process.exit(143); fs.writeFileSync(path.join(OUT, `term-${n}`), ''); });

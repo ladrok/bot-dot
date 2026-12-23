@@ -180,14 +180,20 @@ test('a sign-out that comes as a run ends by itself, its reply whole, ended noth
   const bot = await makeBot(srv, { name: 'Just Done', emoji: '🏁' });
   // The stand-in does not end when asked to, and then ends by itself with its reply.
   fs.writeFileSync(path.join(srv.out, 'ignore-term'), '');
+  // It ends as soon as it was asked to. A sign-out answers only after Claude Code signed out, which on a busy machine takes longer
+  // than the 5 s after which botdot kills what did not end (#2604).
+  const wasAsked = (rec) => waitFor(() => fs.existsSync(path.join(srv.out, `term-${rec.n}`)), { what: 'the run to be asked to end' });
   try {
     const whole = await heldRun(srv, bot, 'Nearly done');
-    await srv.api('/setup/claude', { method: 'DELETE' });
+    const signOut = srv.api('/setup/claude', { method: 'DELETE' });
+    await wasAsked(whole.rec);
     srv.release(whole.rec);
+    await signOut;
     const ended = await srv.finished(whole.run.id);
     assert.deepEqual([ended.status, ended.result, 'endedBy' in ended, 'problem' in ended], ['success', 'Done.', false, false]);
     const stopped = await heldRun(srv, bot, 'Nearly done too');
     await srv.api(`/runs/${stopped.run.id}/stop`, { method: 'POST' });
+    await wasAsked(stopped.rec);
     srv.release(stopped.rec);
     const after = await srv.finished(stopped.run.id);
     assert.deepEqual([after.status, after.endedBy], ['stopped', 'owner']);

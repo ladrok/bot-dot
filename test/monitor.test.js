@@ -4,7 +4,8 @@
 // without Bash has Monitor taken away. Work left running keeps the run going past its first result, to the reply.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, makeBot, heldRun } = require('./helpers');
+const { startServer, makeBot, heldRun, waitFor } = require('./helpers');
+const { SILENCE_ON_SIGNAL, fifteenMinutesPass } = require('./run-limit-helpers');
 const fs = require('fs');
 const path = require('path');
 const { withoutMonitor, monitorDenied, backgroundWork, backgroundTurns } = require('../lib/bots');
@@ -67,13 +68,22 @@ test('work left running keeps the run going to the reply after it, not its first
   }
 });
 
+// The 20 minutes of silence pass when a test says so, 15 at a time: with a silence of a second or so a run on a busy machine
+// was ended before its stand-in had started (#2604). heard() waits for a line of the run to have reached botdot.
+const eventsOf = async (server, id) => (await server.api(`/runs/${id}`)).data;
+const heard = (server, id, text) => waitFor(async () => JSON.stringify((await eventsOf(server, id)).events).includes(text), { what: `"${text}" to be heard` });
+
 test('a run that wrote its reply and left a command running ends with that reply when the idle stop ends it (#1096)', async () => {
-  const quiet = await startServer({ env: { BOT_DOT_RUN_IDLE_MS: '1500' } });
+  const quiet = await startServer({ env: SILENCE_ON_SIGNAL });
   try {
     const bot = await makeBot(quiet, { name: 'Server Starter', allowedTools: ['Read', 'Bash'] });
     fs.writeFileSync(path.join(quiet.out, 'background'), '');
     fs.writeFileSync(path.join(quiet.out, 'background-ms.txt'), '600000'); // a dev server: it never ends
     const r = await quiet.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Start the dev server' } });
+    await heard(quiet, r.data.id, 'I will reply once it is ready.');
+    await fifteenMinutesPass(quiet);
+    assert.equal((await eventsOf(quiet, r.data.id)).status, 'running', 'not after 15 minutes');
+    await fifteenMinutesPass(quiet);
     const meta = await quiet.finished(r.data.id);
     assert.equal(meta.status, 'success', meta.error);
     assert.equal(meta.backgroundStopped, 'idle');
@@ -126,15 +136,35 @@ test('a task of a kind botdot does not know by its tool name is counted by its t
 });
 
 test('a task that reports as it works is not cut by the idle stop, and one that goes quiet is, with its reply so far (#1802)', async () => {
-  const quiet = await startServer({ env: { BOT_DOT_RUN_IDLE_MS: '1000', BOT_DOT_KILL_AFTER_MS: '200' } });
+  const quiet = await startServer({ env: { ...SILENCE_ON_SIGNAL, BOT_DOT_KILL_AFTER_MS: '200' } });
+  const start = async (spec, name) => {
+    const bot = await makeBot(quiet, { name, allowedTools: ['Read'] });
+    helper(quiet, spec);
+    const { data } = await quiet.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Have it reviewed' } });
+    await heard(quiet, data.id, 'Four reviewers are auditing it');
+    return data.id;
+  };
+  const updates = async (id) => (await eventsOf(quiet, id)).events.filter((e) => e.subtype === 'task_updated').length;
   try {
-    // 3.5 s of work in a run whose idle limit is 1 s: each task_updated line starts the 1 s again.
-    const worked = await helperRun(quiet, { ms: 3500, every: 300 }, 'Long Auditor');
+    fs.writeFileSync(path.join(quiet.out, 'result.txt'), 'Merged: no blockers.');
+    // An hour of work in a run whose idle limit is 20 minutes: each task_updated line starts the 20 minutes again.
+    const working = await start({ until: 'audited', every: 50 }, 'Long Auditor');
+    for (let i = 0; i < 4; i++) {
+      await fifteenMinutesPass(quiet);
+      const before = await updates(working);
+      await waitFor(async () => (await updates(working)) > before, { what: 'the task to report once more' });
+    }
+    fs.writeFileSync(path.join(quiet.out, 'audited'), '');
+    const worked = await quiet.finished(working);
     assert.equal(worked.status, 'success', worked.error);
     assert.equal(worked.result, 'Merged: no blockers.');
     assert.equal(worked.backgroundStopped, undefined);
-    // The same task with nothing said for 3.5 s is silent for longer than the limit.
-    const silent = await helperRun(quiet, { ms: 3500 }, 'Quiet Auditor');
+    // The same task with nothing said is silent for longer than the limit.
+    const still = await start({ until: 'never' }, 'Quiet Auditor');
+    await fifteenMinutesPass(quiet);
+    assert.equal((await eventsOf(quiet, still)).status, 'running', 'not after 15 minutes');
+    await fifteenMinutesPass(quiet);
+    const silent = await quiet.finished(still);
     assert.equal(silent.status, 'success', silent.error);
     assert.equal(silent.backgroundStopped, 'idle');
     assert.match(silent.result, /^Four reviewers are auditing it/);

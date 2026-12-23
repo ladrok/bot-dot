@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const router = require('../lib/group-router');
 const { startServer, restartServer, makeBot, waitFor, readData, writeData } = require('./helpers');
+const { ROUTER_ON_SIGNAL, routerTimePasses } = require('./run-limit-helpers');
 const { shortName } = require('../public/mentions.js');
 
 const MEMBERS = [{ id: 'a', name: 'Infra Admin', description: 'Keeps the servers up.' }, { id: 'b', name: 'QA Tester', prompt: 'Test every build.', skills: ['playwright'] }, { id: 'c', name: 'Manager' }];
@@ -94,7 +95,7 @@ before(async () => {
     });
   });
   await new Promise((r) => openRouter.listen(0, '127.0.0.1', r));
-  srv = await startServer({ env: { BOT_DOT_GROUP_ROUTER: 'on', BOT_DOT_GROUP_ROUTER_MS: '1500', BOT_DOT_OPENROUTER_URL: `http://127.0.0.1:${openRouter.address().port}` } });
+  srv = await startServer({ env: { ...ROUTER_ON_SIGNAL, BOT_DOT_GROUP_ROUTER: 'on', BOT_DOT_OPENROUTER_URL: `http://127.0.0.1:${openRouter.address().port}` } });
 });
 after(() => { openRouter.close(); return srv.stop(); });
 
@@ -178,10 +179,12 @@ test('the member whose question is open keeps its first turn beside the one the 
 });
 
 test('a router that is unsure, fails or is late gives every member the turn, as before', async () => {
-  for (const [files, fell] of [[{ 'route.txt': '{"members":[]}' }, 'unsure'], [{ 'route-fails': '' }, 'failed'], [{ 'route-ms.txt': '4000' }, 'late'], [{ 'route.txt': '{"members":[9]}' }, 'unsure']]) {
+  for (const [files, fell] of [[{ 'route.txt': '{"members":[]}' }, 'unsure'], [{ 'route-fails': '' }, 'failed'], [{ 'route-ms.txt': '600000' }, 'late'], [{ 'route.txt': '{"members":[9]}' }, 'unsure']]) {
     const { bots, group } = await team(srv);
     setRoute(srv, files);
+    const before = routeAsks(srv).length;
     const sent = (await send(srv, group, { text: 'Good morning, what is everyone doing?' })).data;
+    if (fell === 'late') { await waitFor(() => routeAsks(srv).length > before, { what: 'the router to be asked' }); routerTimePasses(srv); }
     await settled(srv, group, sent.id);
     assert.deepEqual(bots.map((b) => ranOf(srv, b).length), [1, 1, 1], fell);
     const m = kept(srv, group).find((x) => x.id === sent.id);

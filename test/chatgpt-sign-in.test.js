@@ -424,7 +424,7 @@ test('an app that catches the redirect says so, the page waits, and the address 
 
 test('an app cannot say it catches where there is no pasted-back attempt, and a wrong or second request ends nothing', async (t) => {
   const provider = await openAI(t);
-  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public', BOT_DOT_TEST_CHATGPT_ATTEMPT_MS: '600' } });
+  const srv = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public' } });
   t.after(() => srv.stop());
   assert.equal((await catchFlag(srv, true)).status, 400, 'no attempt');
   const params = await beginRemote(srv, provider, { catching: true });
@@ -442,11 +442,14 @@ test('an app cannot say it catches where there is no pasted-back attempt, and a 
   const refusal = await paste(srv, address(denied, { code: undefined, error: 'access_denied' }));
   assert.equal(refusal.data.signInResult, 'denied');
   assert.equal(refusal.data.message, 'ChatGPT sign-in did not finish. Go back to botdot and start again.');
-  const late = await beginRemote(srv, provider, { catching: true });
+  // On a server of its own, where an attempt lasts 0.6 s: the ones above must not run out on a busy machine (#2604).
+  const short = await startServer({ env: { ...provider.env, BOT_DOT_REACH: 'public', BOT_DOT_TEST_CHATGPT_ATTEMPT_MS: '600' } });
+  t.after(() => short.stop());
+  const late = await beginRemote(short, provider, { catching: true });
   await new Promise((resolve) => setTimeout(resolve, 700));
-  assert.equal((await srv.api('/setup/chatgpt')).data.catching, undefined);
-  assert.equal((await catchFlag(srv, true)).status, 400, 'an attempt that expired cannot be caught');
-  assert.equal((await paste(srv, address(late))).status, 400);
+  assert.equal((await short.api('/setup/chatgpt')).data.catching, undefined);
+  assert.equal((await catchFlag(short, true)).status, 400, 'an attempt that expired cannot be caught');
+  assert.equal((await paste(short, address(late))).status, 400);
 });
 
 test('the paste answer and the catch call are the owner\'s own, as the other ChatGPT routes', async (t) => {

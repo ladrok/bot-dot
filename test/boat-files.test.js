@@ -165,11 +165,13 @@ test("a key boat.dev doesn't take, and boat.dev away, are said in plain words, i
 
 test('a machine that stopped under botdot is off from then on, and Start brings it back', async () => {
   boat.state.halt.add(machineOf('@account'));
+  const first = boat.seen.length;
   const r = await upload('ann', 'a.txt', 'hello');
   assert.deepEqual([r.status, r.data], [409, { error: 'The computer is off. Start it and try again.', state: 'computer-off' }]);
   const from = boat.seen.length;
   assert.equal((await upload('ann', 'a.txt', 'hello')).status, 409);
   assert.deepEqual(sent(from), [], 'known to be off now');
+  assert.deepEqual(sent(first).map((s) => s.method), ['PUT'], 'not asked to remove a file it never took');
   assert.deepEqual(landed, []);
   assert.equal((await start('ann')).status, 200);
   assert.equal((await upload('ann', 'a.txt', 'hello')).status, 201);
@@ -272,6 +274,45 @@ test('on the machine itself: never over a file, odd names kept, links and paths 
   assert.deepEqual(found.data.results.map((h) => [h.root, h.name]), [['computer', 'report (2).txt']]);
   // The answer that went by an address of its own is removed there after it was read, with a command botdot doesn't wait for.
   await waitFor(() => !fs.readdirSync('/tmp').some((f) => /^botdot-(upload|files)-/.test(f)), { what: 'nothing of Files to be left in /tmp' });
+});
+
+test('on the machine itself: a folder whose packing was cut off half way leaves nothing in /tmp', onLinux('the scripts use GNU tools'), async (t) => {
+  assert.equal((await start('ann')).status, 200);
+  // A tar that writes half of its file, says where, and then ends the script it is in, or with it all that botdot started.
+  const bin = path.join(dir, 'half-tar');
+  const wrote = path.join(dir, 'half-tar.wrote');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'tar'), `#!/bin/bash
+while [ "$1" != -cf ]; do shift; done
+echo half > "$2"; echo "$2" >> '${wrote}'
+up() { awk '/^PPid/ { print $2 }' "/proc/$1/status"; }
+limit=$(up $PPID)
+[ "$CUT" = script ] && kill -9 $PPID || kill -9 $(up $limit) $limit $PPID
+`, { mode: 0o755 });
+  const PATH = process.env.PATH;
+  const files = () => (fs.existsSync(wrote) ? fs.readFileSync(wrote, 'utf8').trim().split('\n') : []);
+  t.after(() => { delete process.env.CUT; for (const f of files()) fs.rmSync(f, { force: true }); });
+  boat.state.run = (command, x) => {
+    try { process.env.PATH = `${bin}:${PATH}`; return run(command, x); } finally { process.env.PATH = PATH; }
+  };
+  const page = path.join(home, 'workspace', 'ann', 'half');
+  fs.mkdirSync(page, { recursive: true });
+  fs.writeFileSync(path.join(page, 'index.html'), '<link rel="stylesheet" href="a.css"><p>hi');
+  fs.writeFileSync(path.join(page, 'a.css'), 'p{}');
+  const works = {
+    'a copy to botdot': () => srv.api(ws('ann', '/copy?root=computer'), { method: 'POST', body: { from: 'half', into: '', place: { root: 'server' } } }),
+    'a page with its files': () => srv.api(ws('ann', '/file?root=computer&path=half/index.html&view=1'), { headers: { 'X-Botdot-Sites': 'https://sandbox.example', 'X-Botdot-Account': 'tester' } }),
+  };
+  let before = 0;
+  for (const [name, work] of Object.entries(works)) {
+    for (const cut of ['script', 'everything']) {
+      process.env.CUT = cut;
+      await work();
+      assert.ok(files().length > before, `${name}: tar had begun`);
+      before = files().length;
+      await waitFor(() => !files().some((f) => fs.existsSync(f)), { what: `the half tar to be gone: ${name}, ${cut} ended` });
+    }
+  }
 });
 
 test('no key at all: nothing is done there, and it says so', async () => {

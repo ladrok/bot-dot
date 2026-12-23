@@ -567,16 +567,16 @@ async function fakeConnectedApp({ connected = [], fails = {}, breaks = {}, accou
 // What the bot's tools for connected apps are started with (lib/connectors-mcp.js), for a run with this token.
 const connectorEnv = (srv, token) => ({ CONNECTORS_URL: `${srv.base}/api/connectors/session`, RUN_TOKEN: token, CONNECTOR_APPS: 'gmail' });
 
-// A stand-in docker (fixtures/fake-docker.js) in a scratch folder: bin goes first on PATH, and
-// calls() lists what it was asked, oldest first. answer(file, text) writes one of the files that steer it,
-// and answer(file, null) takes it away.
+// A stand-in docker in a scratch folder: fixtures/fake-docker.js, and fake-docker.sh for the calls without an answer.
+// bin goes first on PATH, and calls() lists what it was asked, oldest first. answer(file, text) writes one of the
+// files that steer it, and answer(file, null) takes it away.
 function fakeDocker() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-docker-'));
   const bin = path.join(dir, 'bin');
   const out = path.join(dir, 'out');
   fs.mkdirSync(bin);
   fs.mkdirSync(out);
-  fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh\nFAKE_DOCKER_OUT="${out}" exec "${process.execPath}" "${path.join(__dirname, 'fixtures', 'fake-docker.js')}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh\nexport FAKE_DOCKER_OUT="${out}"\n. "${path.join(__dirname, 'fixtures', 'fake-docker.sh')}"\nexec "${process.execPath}" "${path.join(__dirname, 'fixtures', 'fake-docker.js')}" "$@"\n`, { mode: 0o755 });
   // Only whole lines: a call the fake is still writing (a detached updater's, say) has no newline yet.
   const calls = () => (fs.existsSync(path.join(out, 'calls.jsonl')) ? fs.readFileSync(path.join(out, 'calls.jsonl'), 'utf8').split('\n').slice(0, -1).filter(Boolean).map((l) => JSON.parse(l)) : []);
   // A botdot that still runs, or a call it left behind, may still write here. The folder gets another name first, so that

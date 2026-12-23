@@ -6,7 +6,7 @@ Use your [Board](#board) for things you check often, like your next meeting or l
 
 **We value your privacy.** Self-hosted botdot sends us no usage telemetry or analytics. Usage counts stay on your server. Your model provider and connected services can receive data needed for your requests. [What leaves your server](docs/FAQ.md#does-botdot-send-anything-off-my-server)
 
-[Install on Linux](#linux-server) | [Desktop downloads](#desktop-app) | [Android](#android) | [Manage your server](#manage-your-server) | [Screenshots](#screenshots) | [User guide](docs/user-guide.md) | [FAQ](docs/FAQ.md)
+[Install on Linux](#linux-server) | [Desktop downloads](#desktop-app) | [Android and iPhone](#android-and-iphone) | [Manage your server](#manage-your-server) | [Screenshots](#screenshots) | [User guide](docs/user-guide.md) | [FAQ](docs/FAQ.md)
 
 ## Board
 
@@ -18,11 +18,11 @@ Give a bot access to the backup log. Review the proposed script in **Needs you**
 
 [Build your Board and set an alert](docs/user-guide.md#board)
 
-*On this demo Board, the Drive Watch bot reads a disk log and shows an alert when the photo drive crosses 85%.*
+*On this demo Board, the 07:42 to work is 12 minutes late, over its alert at 5. A script reads the delay every five minutes.*
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-board.png">
-  <img src="docs/screenshots/web-board.png" alt="Personal Board with the photo drive at 87%, an alert above 85%, 428 new photos and 130 GB free. Below are a temperature chart and light switches. Demo data.">
+  <img src="docs/screenshots/web-board.png" alt="Personal Board with the 07:42 train 12 minutes late, over an alert at 5, the next meeting at 09:00, a temperature chart and a shopping list. A wide screen also shows two switches and the last backup. Demo data.">
 </picture>
 
 ## Projects
@@ -39,11 +39,11 @@ Keep the comparison on the project board and give each follow-up a due date. The
 
 [Set up a project and review a plan](docs/user-guide.md#projects)
 
-*In the Photo archive demo, two bots compare file lists. The board shows the result and the team chat names the three missing files.*
+*In this demo, two bots compare three movers' quotes and the team chat says which one to book.*
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-team.png">
-  <img src="docs/screenshots/web-project.png" alt="The Photo archive team checks 18,420 originals, finds 18,417 matching copies and names the three files missing from the Coast album. Demo data.">
+  <img src="docs/screenshots/web-project.png" alt="The project Moving in June. In the team chat, one bot compares the quotes, another says who can come and the answer is to book Harbour. On a wide screen, the board beside it has the three prices and four to-dos with due dates. Demo data.">
 </picture>
 
 ## Between chats
@@ -57,24 +57,24 @@ Keep the comparison on the project board and give each follow-up a due date. The
 
 These screenshots show one [demo account](docs/screenshots/scene.cjs) in the web app. Open the full [Board](docs/screenshots/web-board.png) or [project](docs/screenshots/web-project.png) on a large screen, or choose a phone view below.
 
-[Home](docs/screenshots/phone-list.png) | [Board](docs/screenshots/phone-board.png) | [Script review](docs/screenshots/phone-chief.png) | [Drive report](docs/screenshots/phone-page.png) | [Project board](docs/screenshots/phone-project.png) | [Team chat](docs/screenshots/phone-team.png)
+[Home](docs/screenshots/phone-list.png) | [Board](docs/screenshots/phone-board.png) | [Script review](docs/screenshots/phone-chief.png) | [Budget page](docs/screenshots/phone-page.png) | [Project board](docs/screenshots/phone-project.png) | [Team chat](docs/screenshots/phone-team.png)
 
 <details>
-<summary>Review the drive check in the Chief's chat</summary>
+<summary>Review the train check in the Chief's chat</summary>
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-chief.png">
-  <img src="docs/screenshots/web-chief.png" alt="The Chief shows the command that reads the latest disk use, with options to approve or decline it.">
+  <img src="docs/screenshots/web-chief.png" alt="The Chief shows the command that reads the train's delay, with options to approve or decline it.">
 </picture>
 
 </details>
 
 <details>
-<summary>Read the weekly report from Drive Watch</summary>
+<summary>Read the page the Budget bot wrote</summary>
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-page.png">
-  <img src="docs/screenshots/web-page.png" alt="Drive Watch reports the last import and plots seven days of disk use, rising from 72% to 87%.">
+  <img src="docs/screenshots/web-page.png" alt="A page on the household budget: €1,514 of €2,600 spent in May, where it went, and €1,086 left.">
 </picture>
 
 </details>
@@ -84,7 +84,7 @@ These screenshots show one [demo account](docs/screenshots/scene.cjs) in the web
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/screenshots/phone-list.png">
-  <img src="docs/screenshots/web-home.png" alt="Home shows the photo drive, next appointment, room temperature and lamp.">
+  <img src="docs/screenshots/web-home.png" alt="Home shows the late train, the next meeting, the last backup and the lamp.">
 </picture>
 
 </details>
@@ -95,7 +95,7 @@ botdot is open source under the [MIT license](LICENSE) and still at version 0.x.
 
 - **[Linux server](#linux-server)** for phone access, multiple accounts or work that continues while your laptop sleeps.
 - **[Desktop app](#desktop-app)** to run botdot on your own computer or connect to a server.
-- **[Android](#android)** or a phone browser to use an existing server.
+- **[Android or iPhone app](#android-and-iphone)** or a phone browser to use an existing server.
 
 Choose an eligible ChatGPT, Claude or Google account, an OpenAI project key, an Anthropic API key, Mistral where enabled, or a compatible provider. [See which model runs](docs/user-guide.md#settings-model-and-reasoning-level) for each bot and how to allow background work. For unattended work on a Claude subscription, [check the terms](docs/install-linux.md#sign-in-to-claude). [Review what bots can reach](#security) before connecting apps or sharing files.
 
@@ -157,9 +157,16 @@ To connect to a server, enter its address and sign in with your passkey.
 
 **[Running locally (preview)](docs/desktop.md#run-botdot-on-this-computer-preview)** needs 12 GB RAM on Mac or Linux, 16 GB on Windows and 40 GB free disk (under `/var/lib` on Linux). Only this computer can connect. Bots pause during sleep and when you sign out of Windows. [Check OS requirements](docs/desktop.md#requirements) or [watch the Linux installation](docs/screenshots/desktop-linux.gif).
 
-## Android
+## Android and iPhone
 
-Open [Android releases](https://github.com/ladrok/bot-dot/releases?q=android) on your phone. Under **Assets** in the newest `android-v…` release, install the `.apk`. Enter your server's address and sign in with your passkey. The [Android app](android/README.md#install-on-your-phone) gets updates from your server. You can also use a phone browser, including Safari on iPhone.
+| System | App |
+| --- | --- |
+| Android 8 or later | [Google Play](https://play.google.com/store/apps/details?id=app.botdot) / [.apk](https://github.com/ladrok/bot-dot/releases?q=android) |
+| iPhone and iPad with iOS 26 or later | [App Store](https://apps.apple.com/app/id6848825152) |
+
+Enter your server's address and sign in with your passkey. You can also open that address in any phone's browser. In EU countries, use Safari on iPhone and iPad for now: the App Store there doesn't have the app yet.
+
+For the `.apk`, open the newest `android-v…` release on your phone and install the file under **Assets**. That app gets [updates from your server](android/README.md#install-on-your-phone). The Google Play app updates through Google Play. Neither can update the other.
 
 ## Security
 

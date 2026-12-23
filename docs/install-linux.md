@@ -57,7 +57,7 @@ On a managed machine, each owner chooses separately during sign-up and can chang
 
 - On a **public domain**, Caddy gets the HTTPS certificate automatically. Check DNS and ports 80 and 443 if it can't. Port 8443 serves interactive pages.
 - On a **tailnet**, follow the installer's link to sign the server into Tailscale. If prompted, enable Tailscale Serve and rerun the installer. Only devices with tailnet access can reach botdot.
-- On a **phone**, open the server address in your browser or the [Android app](../android/README.md#install-on-your-phone). On iPhone or iPad, use **Share → Add to Home Screen**.
+- On a **phone**, open the server address in the [app](../README.md#android-and-iphone) from Google Play or, on iOS 26 or later, the App Store. A browser works too. In Safari, use **Share → Add to Home Screen**.
 
 Keep the front door on `127.0.0.1:4700` and each account's server on its private Unix socket. Never expose them directly.
 

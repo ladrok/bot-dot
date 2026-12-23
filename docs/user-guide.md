@@ -95,7 +95,7 @@ Use your personal **Board** for things you check or control often. A **tile** ca
 
 **Find your tiles.** On a wide screen, select **Board** above the Chief. The pencil lets you choose which tiles appear on Home. **All tiles** opens the full Board. On a phone, tap the readings above your bots. If you have no tiles yet, start in the Chief's chat.
 
-**Try a drive alert.** The photo drive in the [Board screenshot](../README.md#board) uses a server that already logs the percentage of disk space used.
+**Try a drive alert.** This example uses a server that already logs the percentage of disk space used.
 
 1. Give the bot a source it can read, such as a copy of the log that updates in its workspace. Tell the Chief where the reading comes from and which bot can read it.
 2. Ask “Put my photo drive on the Board. Check every five minutes and tell me if it goes above 85%.” If the Chief proposes a script, read the command in chat or in **Needs you** before choosing **Approve**. It runs with the bot's permissions.

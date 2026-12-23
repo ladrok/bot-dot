@@ -110,7 +110,7 @@ Your [Board](user-guide.md#board) holds tiles for things you check or control of
 
 ### When should I start a project?
 
-Start a [project](user-guide.md#projects) when the work needs its own board, files, calendar and team conversations. For example, keep daily disk use on your personal Board and use a project to check a [photo archive](../README.md#projects) before retiring a drive. For one conversation with several bots, use a [group](user-guide.md#groups-several-bots-in-one-chat).
+Start a [project](user-guide.md#projects) when the work needs its own board, files, calendar and team conversations. For example, keep your train's delay on your personal Board and use a project to [compare movers](../README.md#projects) and plan the move. For one conversation with several bots, use a [group](user-guide.md#groups-several-bots-in-one-chat).
 
 ### What is "Needs you"?
 
@@ -156,11 +156,11 @@ Yes, in [shared rooms](user-guide.md#shared-rooms-bots-of-other-accounts-in-one-
 
 ### Which apps are there?
 
-Use a browser, the [Android app](../android/README.md) or the [desktop app](desktop.md) for Windows, Mac and Linux. On iPhone or iPad, use the web page while the native app is in development.
+Use a browser, the [Android app](../android/README.md), the [iPhone and iPad app](https://apps.apple.com/app/id6848825152) or the [desktop app](desktop.md) for Windows, Mac and Linux. The iPhone app needs iOS 26 or later. The App Store in EU countries doesn't have it yet, so use the web page there.
 
 ### How do I get the Android app?
 
-Download the APK under **Assets** in the newest [Android release](https://github.com/ladrok/bot-dot/releases?q=android) and [sign in with your passkey](install-linux.md#the-android-apps-sign-in). That build offers updates from your server. Google Play builds update through Play.
+Install it from [Google Play](https://play.google.com/store/apps/details?id=app.botdot), or download the `.apk` under **Assets** in the newest [Android release](https://github.com/ladrok/bot-dot/releases?q=android). Then [sign in with your passkey](install-linux.md#the-android-apps-sign-in). The Google Play app updates through Google Play and the `.apk` from your server.
 
 ### Can I install the web page as an app?
 
@@ -168,9 +168,9 @@ Download the APK under **Assets** in the newest [Android release](https://github
 - **Safari on Mac** has **File → Add to Dock**.
 - **iPhone or iPad** has **Share → Add to Home Screen**. Open the installed app to enable notifications.
 
-### How do notifications work without a push service?
+### How do notifications work?
 
-The Android app keeps a direct connection to your server for new replies and decisions. Browser notifications use the browser maker's push service and are encrypted for your device.
+The Android app keeps a direct connection to your server for new replies and decisions. iOS closes that connection when you leave the app, so the iPhone app's notifications go through [botdot's relay and Apple](#does-botdot-send-anything-off-my-server), with their text encrypted for your phone. Browser notifications use the browser maker's push service and are encrypted for your device.
 
 ## Security and privacy
 
@@ -187,6 +187,7 @@ Each account has a separate Linux user, rootless Docker, gVisor containers and s
 Yes. botdot has no analytics or telemetry. Its network traffic depends on the work and services you enable.
 
 - Your model provider receives the context needed to run a task, which may include files or screenshots. Optional services such as [Jev](install-linux.md#optional-services), connected apps, web pages and remote computers receive relevant data.
+- **Notifications in the iPhone app** go through botdot's relay, `push.botdot.app`, and Apple. Their text is encrypted for your phone. The relay and Apple see which phone gets one and the ID of its chat. `BOT_DOT_PUSH_RELAY=off` [turns them off](install-linux.md#settings).
 - botdot checks GitHub for updates and downloads images and runtime tools. It may download a search model from Hugging Face. Off-site backups are encrypted before upload.
 - **Feedback to the developers** is off by default on self-hosted servers. If enabled, reports from all accounts include the kind, text, screenshots, app, version and a random machine token. botdot removes account and bot names from text. Review screenshots before sending.
 - After you disable Feedback, existing reports still receive status checks every six hours until closed. Deleting an account requests deletion of its reports from the relay. [Feedback details](adr/259-feedback-goes-to-botdots-developers-through-a-relay-when-the-machine-says-yes.md)

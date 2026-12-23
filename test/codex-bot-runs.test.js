@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip } = require('./helpers');
+const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip, trackStandIn } = require('./helpers');
 const { turnOn, call } = require('./call-helpers');
 
 const CODEX = path.join(__dirname, 'fixtures', 'fake-codex.js');
@@ -26,6 +26,7 @@ async function responses(t, answer) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     answer(res, body, requests.length);
   });
+  trackStandIn(openai);
   openai.listen(0, '127.0.0.1');
   await once(openai, 'listening');
   t.after(() => {
@@ -600,7 +601,7 @@ test('a Codex requester gets one follow-up in its chat after a Claude teammate a
 test('one group Stop ends the Claude and Codex turns and the outside run a member asked for', async (t) => {
   const { requests, url } = await responses(t, (res, body) => fixtureReply(res, body.model === 'gpt-5.4' ? { calls: [
     { server: 'self', tool: 'ask_bot', args: { to: 'Jade', question: 'Find the forecast.' } },
-  ] } : { text: 'Finishing.', hold: true }));
+  ] } : { calls: [{ server: 'self', tool: 'list_jobs' }], text: 'Finishing.', hold: true }));
   const srv = await withOpenAI(t, CODEX, url);
   const amber = await makeBot(srv, { name: 'Amber', model: 'codex:gpt-5.4' });
   const jade = await makeBot(srv, { name: 'Jade', model: 'codex:gpt-5.4-mini' });
@@ -613,6 +614,9 @@ test('one group Stop ends the Claude and Codex turns and the outside run a membe
   await waitFor(() => requests.length === 2, { what: 'the two Codex turns to be running' });
   const groupRuns = (await srv.api(`/runs?group=${group.id}`)).data;
   const [outside] = (await srv.api(`/runs?botId=${jade.id}`)).data;
+  // Codex asks its model before it says which turn it began, and a Stop before that ends its process instead of interrupting the
+  // turn. Jade's tool call in her run's log says botdot knows her turn; Amber's was known when she asked Jade.
+  await waitFor(async () => JSON.stringify((await srv.api(`/runs/${outside.id}`)).data.events).includes('mcp__self__list_jobs'), { what: "Jade's Codex turn to have begun" });
   const stopped = await srv.api(`/group-chats/${group.id}/stop`, { method: 'POST' });
   assert.deepEqual(stopped.data, { ok: true, stopped: 3, dropped: 0 });
   const results = await Promise.all([...groupRuns, outside].map(({ id }) => srv.finished(id)));
@@ -1225,7 +1229,6 @@ test('a Codex Chief reads and delegates a readable document from its own chat', 
 
 test('a Codex bot uses granted skills, Vault and computer tools without receiving their credentials', async (t) => {
   const docker = fakeDocker();
-  t.after(() => docker.remove());
   docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:example"');
   docker.answer('labels.txt', '2|2');
   docker.answer('exec.txt', 'The computer ran the check.');
@@ -1252,6 +1255,7 @@ test('a Codex bot uses granted skills, Vault and computer tools without receivin
     fixtureReply(res, { text: 'The tools worked.', calls });
   });
   const srv = await withOpenAI(t, CODEX, url, { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` });
+  t.after(() => docker.remove()); // after the server's own: botdot calls docker for as long as it runs
   const bot = await makeBot(srv, { name: 'Worker', model: 'codex:gpt-5.4', allowedTools: ['Read'], disabledSkills: ['kit:shopping'] });
   const workspace = path.join(srv.data, 'workspaces', bot.id);
   await srv.api(`/uploads?to=bot:${bot.id}`, { method: 'POST', raw: Buffer.from('make the workspace'), headers: { 'X-File-Name': 'init.txt' } });

@@ -74,10 +74,21 @@ test('a team that is not there, and the owner writing through the route, are ref
 
 test("botdot's turns may write to teams a few times in a row, then the Chief tells the owner", async () => {
   fs.writeFileSync(path.join(srv.out, `result-${shortName(lead.name)}.txt`), 'PASS');
-  let last;
-  for (let i = 0; i < 4; i++) last = await srv.asChief(`/company/teams/${team.id}/message`, { method: 'POST', headers: { 'X-Chief-Chat': pmChat }, body: { text: `Ping ${i}` } });
+  const sent = [];
+  for (let i = 0; i < 4; i++) sent.push(await srv.asChief(`/company/teams/${team.id}/message`, { method: 'POST', headers: { 'X-Chief-Chat': pmChat }, body: { text: `Ping ${i}` } }));
+  const last = sent.at(-1);
   assert.equal(last.status, 429);
   assert.match(last.data.error, /Tell the owner where it stands/);
+  // The lead takes those that were sent one at a time. They end here: one still going when a later test holds the runs would
+  // be held too, and the lead's turn that test waits for would never start (#2569).
+  const { id } = await teamChat(team.id);
+  const chat = async () => (await srv.api(`/group-chats/${id}/chat`)).data;
+  const pings = (await chat()).items.filter((x) => x.type === 'message' && /^Ping \d$/.test(x.text));
+  assert.ok(pings.length > 0 && pings.length === sent.filter((x) => x.status === 201).length, `${pings.length} pings`);
+  for (const ping of pings) {
+    await srv.nextRun((x) => x.who === 'Planner' && x.stdin.includes(ping.text), `the lead's turn for "${ping.text}"`);
+    await waitFor(async () => !(await chat()).working.some((w) => w.messageId === ping.id), { what: `the lead's turn for "${ping.text}" to end` });
+  }
 });
 
 test("the owner's message in the project's own chat tells the Chief it is the Project Manager, with its teams", async () => {
@@ -198,12 +209,12 @@ test("the owner writing to the bot starts its count again in every project, not 
   assert.equal((await srv.api(at('/company', other), { method: 'PATCH', body: { lead: boss.id } })).status, 200);
   const hops = require('../lib/project-manager').MAX_HOPS;
   // Lets every run that is held go, until nothing has run or waited for two seconds: a turn's end may start the next
-  // one (a team's answer comes back as a run).
+  // one (a team's answer comes back as a run). groups=1: the lead's turns in its teams' chats too, which else are not listed.
   const idle = async () => {
     let since = Date.now();
     await waitFor(async () => {
       for (const x of srv.runs()) srv.release(x);
-      if (((await srv.api('/runs')).data || []).some((r) => ['running', 'queued'].includes(r.status))) since = Date.now();
+      if (((await srv.api('/runs?groups=1')).data || []).some((r) => ['running', 'queued'].includes(r.status))) since = Date.now();
       return Date.now() - since > 2000;
     }, { timeout: 40_000, what: 'the queued turns to end' });
   };

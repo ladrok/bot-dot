@@ -63,7 +63,13 @@ before(async () => {
   assert.equal((await srv.api('/bots/cy', { method: 'PUT', body: { boatOwnMachine: true } })).status, 200);
 });
 after(async () => { await srv.stop(); boat.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-beforeEach(() => { Object.assign(boat.state, { run: played, answer: null, fail: null, cut: null }); landed.length = 0; out = ''; });
+// Each test begins with a machine that has nothing of Files in /tmp: what a failed one left is not found by the next.
+beforeEach(() => {
+  Object.assign(boat.state, { run: played, answer: null, fail: null, cut: null });
+  landed.length = 0;
+  out = '';
+  for (const f of boat.files.keys()) if (UPLOAD.test(f) || SCRIPT.test(f)) boat.files.delete(f);
+});
 
 const ws = (bot, rest) => `/bots/${bot}/workspace${rest}`;
 const upload = async (bot, name, bytes, { query = '', headers = {} } = {}) => {
@@ -136,7 +142,9 @@ test('a transfer that breaks off leaves nothing in the folder and nothing in /tm
   boat.state.run = (command, x) => { if (UPLOAD.test(command) && !command.startsWith('rm ')) { boat.state.fail = null; return { timedOut: true, exitCode: null }; } return played(command, x); };
   assert.equal((await upload('ann', 'cut.bin', 'hello')).status, 502, 'the script itself gave no answer');
   assert.deepEqual(landed, []);
-  assert.deepEqual([...boat.files.keys()].filter((f) => UPLOAD.test(f)), []);
+  // The owner has the answer at once: the file of a script that gave none is removed by a command botdot doesn't wait for. It is
+  // waited for here, and not only looked at: in the next test boat.dev refuses every command, that one too (#1747).
+  await waitFor(() => ![...boat.files.keys()].some((f) => UPLOAD.test(f)), { what: 'the upload to be gone from /tmp' });
 });
 
 test("a key boat.dev doesn't take, and boat.dev away, are said in plain words, in the account's language", async (t) => {
@@ -239,7 +247,8 @@ test('on the machine itself: never over a file, odd names kept, links and paths 
   assert.ok(!fs.existsSync(path.join(at, 'deep')));
   const found = await srv.api(ws('ann', '/search?root=all&q=report'));
   assert.deepEqual(found.data.results.map((h) => [h.root, h.name]), [['computer', 'report (2).txt']]);
-  assert.deepEqual(fs.readdirSync('/tmp').filter((f) => /^botdot-(upload|files)-/.test(f)), [], 'nothing is left in /tmp');
+  // The answer that went by an address of its own is removed there after it was read, with a command botdot doesn't wait for.
+  await waitFor(() => !fs.readdirSync('/tmp').some((f) => /^botdot-(upload|files)-/.test(f)), { what: 'nothing of Files to be left in /tmp' });
 });
 
 test('no key at all: nothing is done there, and it says so', async () => {

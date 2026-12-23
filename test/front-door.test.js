@@ -108,13 +108,13 @@ test('a browser signs in with the passkey and keeps its own session; signing out
     assert.equal((await second.get('/api/bots')).data.account, 'gus');
     const binding = async b => {
       await b.post('/api/push/subscriptions', {}, { 'X-Botdot-Push-Session': 'ignored' });
-      return stand.seen.at(-1).headers['x-botdot-push-session'];
+      return ownSeen(stand).at(-1).headers['x-botdot-push-session'];
     };
     const firstId = await binding(first);
     assert.match(firstId, /^[a-f0-9]{64}$/);
     assert.notEqual(await binding(second), firstId);
     await first.post('/api/push/preview', {});
-    assert.equal(stand.seen.at(-1).headers['x-botdot-push-session'], firstId);
+    assert.equal(ownSeen(stand).at(-1).headers['x-botdot-push-session'], firstId);
     assert.equal((await second.post('/sign-out', {})).status, 200);
     assert.equal((await second.post('/api/push/preview', {})).status, 401);
     const cleanup = await require('./helpers').waitFor(() => stand.seen.find(req => req.url === '/api/push/end'));
@@ -127,11 +127,11 @@ test('a browser signs in with the passkey and keeps its own session; signing out
 
 test("a session reaches only its own account's botdot server", async () => {
   const { b: ann } = await signUp('ann2');
-  const before = stands.bob.seen.length;
+  const before = ownSeen(stands.bob).length;
   // Naming another account in the request changes nothing: the front door says whose it is.
   const r = await ann.get('/api/bots', { 'X-Botdot-Account': 'bob' });
   assert.notEqual(r.data?.account, 'bob');
-  assert.equal(stands.bob.seen.length, before, "nothing of ann2's reached bob's botdot server");
+  assert.equal(ownSeen(stands.bob).length, before, "nothing of ann2's reached bob's botdot server");
 });
 
 test("the session cookie stays with the front door: the botdot server doesn't get it", async () => {
@@ -149,7 +149,7 @@ test("a person can't ask for a room turn: the front door strips the room header 
   const stand = await standIn(door, 'rue');
   try {
     assert.equal((await b.post('/api/room-turn', { bot: 'x' }, { 'X-Botdot-Room': '1' })).status, 200);
-    const got = stand.seen.at(-1);
+    const got = ownSeen(stand).at(-1);
     assert.equal(got.url, '/api/room-turn');
     assert.equal(got.headers['x-botdot-room'], undefined, 'the botdot server never sees it from a person');
   } finally { stand.close(); }
@@ -312,7 +312,7 @@ test("a call reaches its account's botdot server without a session, as the job's
     });
     assert.equal(r.status, 202, JSON.stringify(r.data));
     assert.equal(r.data.runId, 'r1');
-    const got = stand.seen.at(-1);
+    const got = ownSeen(stand).at(-1);
     assert.equal(got.method, 'POST');
     assert.equal(got.url, '/api/bots/b123/jobs/j456/call');
     assert.equal(got.body, '{"camera":"garage"}');
@@ -324,7 +324,7 @@ test("a call reaches its account's botdot server without a session, as the job's
     // A signed call's signature, in either form (#37), reaches it too; the botdot server checks it.
     const signed = { 'X-Botdot-Timestamp': '1800000000', 'X-Botdot-Signature-256': `sha256=${'a'.repeat(64)}`, 'X-Hub-Signature-256': `sha256=${'b'.repeat(64)}`, 'X-GitHub-Event': 'push' };
     assert.equal((await call('/call/pat/b123/j456', { key: 'right', body: '{}', headers: signed })).status, 202);
-    const passed = stand.seen.at(-1).headers;
+    const passed = ownSeen(stand).at(-1).headers;
     assert.deepEqual([passed['x-botdot-timestamp'], passed['x-botdot-signature-256'], passed['x-hub-signature-256'], passed['x-github-event']], ['1800000000', `sha256=${'a'.repeat(64)}`, `sha256=${'b'.repeat(64)}`, undefined]);
   } finally { stand.close(); }
 });
@@ -358,12 +358,12 @@ test('repeated wrong keys are slowed down, and a sign-in is not', async () => {
       for (let i = 0; i < 7; i++) statuses.push((await call('/call/rex/b1/j1', { key: 'wrong', d: slow })).status);
       assert.deepEqual(statuses.slice(0, 5), [401, 401, 401, 401, 401]);
       assert.ok(statuses.slice(5).every((s) => s === 429), `then slowed down: ${statuses}`);
-      const seen = stand.seen.length;
+      const seen = ownSeen(stand).length;
       const r = await call('/call/rex/b1/j1', { key: 'right', d: slow });
       assert.equal(r.status, 429, 'the right key waits too');
       assert.ok(Number(r.headers['retry-after']) >= 1);
       assert.match(r.data.error, /wrong key.*Try again in/);
-      assert.equal(stand.seen.length, seen, 'a slowed-down call reaches no botdot server');
+      assert.equal(ownSeen(stand).length, seen, 'a slowed-down call reaches no botdot server');
       // Calls to accounts that don't exist count, each client on its own, and sign-ins have their own count.
       const other = { 'X-Forwarded-For': '198.51.100.7' };
       for (let i = 0; i < 5; i++) assert.equal((await call('/call/nobody-here/b1/j1', { key: 'x', d: slow, headers: other })).status, 401);
@@ -383,7 +383,7 @@ test("a phone's upload reaches its account's botdot server without a session, ma
     const others = seenOf(stands);
     const r = await call(`/drop/tia/${token}/files`, { body: 'jpeg', headers: { 'X-Bot-Dot': '1', 'X-File-Name': 'a.jpg', Cookie: 'theme=dark', 'X-Chief-Key': 'k', 'X-Botdot-Drop': '0', 'X-Botdot-Account': 'bob', 'X-Forwarded-For': '203.0.113.9' } });
     assert.equal(r.status, 201, JSON.stringify(r.data));
-    const got = stand.seen.at(-1);
+    const got = ownSeen(stand).at(-1);
     assert.equal(got.url, `/api/drop/${token}/files`);
     assert.equal(got.body, 'jpeg');
     assert.deepEqual([got.headers['x-botdot-drop'], got.headers['x-botdot-account'], got.headers['x-file-name'], got.headers['x-bot-dot']], ['1', 'tia', 'a.jpg', '1']);
@@ -391,8 +391,8 @@ test("a phone's upload reaches its account's botdot server without a session, ma
     assert.equal(seenOf(stands), others, "no other account's botdot server saw it");
     // A session's own request never carries the mark.
     await b.get('/api/bots', { 'X-Botdot-Drop': '1' });
-    assert.equal(stand.seen.at(-1).url, '/api/bots');
-    assert.equal(stand.seen.at(-1).headers['x-botdot-drop'], undefined);
+    assert.equal(ownSeen(stand).at(-1).url, '/api/bots');
+    assert.equal(ownSeen(stand).at(-1).headers['x-botdot-drop'], undefined);
     // An account that doesn't exist answers as a code that was never made.
     const was = seenOf(stands);
     const none = await call(`/drop/nobody-here/${token}/files`, { body: 'x' });
@@ -421,7 +421,7 @@ test("an own PC's line reaches its account's botdot server without a session, ma
     for (const [from, to, method] of [[`/connect/lou/${code}`, `/api/connect/${code}`, 'GET'], [`/connect/lou/${code}/connector.py`, `/api/connect/${code}/connector.py`, 'GET'], [`/connect/lou/${code}/trade`, `/api/connect/${code}/trade`, 'POST']]) {
       const r = await connect(from, { method, headers: { Cookie: 'theme=dark', 'X-Chief-Key': 'k', 'X-Botdot-Link': '0', 'X-Botdot-Account': 'bob', 'X-Botdot-Key': 'pc-key', 'X-Forwarded-For': '203.0.113.9' } });
       assert.equal(r.status, 200, `${from}: ${r.text}`);
-      const got = stand.seen.at(-1);
+      const got = ownSeen(stand).at(-1);
       assert.equal(got.url, to);
       assert.deepEqual([got.headers['x-botdot-link'], got.headers['x-botdot-account'], got.headers['x-botdot-key']], ['1', 'lou', 'pc-key']);
       for (const h of ['cookie', 'x-chief-key']) assert.equal(got.headers[h], undefined, h);
@@ -433,7 +433,7 @@ test("an own PC's line reaches its account's botdot server without a session, ma
     const mine = await standIn(door, 'lou2');
     try {
       await b.get('/api/bots', { 'X-Botdot-Link': '1' });
-      assert.equal(mine.seen.at(-1).headers['x-botdot-link'], undefined);
+      assert.equal(ownSeen(mine).at(-1).headers['x-botdot-link'], undefined);
     } finally { mine.close(); }
     // An account that doesn't exist answers as a code that was never made; so does an address that is no line's.
     const was = seenOf(stands);
@@ -452,7 +452,7 @@ test("an own PC's connector is passed on as a WebSocket, marked, with its key an
     try {
       const ok = await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'right', Cookie: 'theme=dark', 'X-Chief-Key': 'k', 'X-Botdot-Link': '0' });
       assert.match(ok, /^HTTP\/1\.1 101/);
-      const got = stand.seen.at(-1);
+      const got = ownSeen(stand).at(-1);
       assert.equal(got.url, '/api/link');
       assert.deepEqual([got.headers['x-botdot-link'], got.headers['x-botdot-account'], got.headers['x-botdot-key'], got.headers.upgrade], ['1', 'moe', 'right', 'websocket']);
       for (const h of ['cookie', 'x-chief-key']) assert.equal(got.headers[h], undefined, h);
@@ -460,9 +460,9 @@ test("an own PC's connector is passed on as a WebSocket, marked, with its key an
       const answers = [];
       for (let i = 0; i < 5; i++) answers.push((await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'wrong' })).split('\r\n')[0]);
       assert.deepEqual(answers, Array(5).fill('HTTP/1.1 401 Unauthorized'));
-      const seen = stand.seen.length;
+      const seen = ownSeen(stand).length;
       assert.match(await slow.upgrade('/link/moe', { 'X-Botdot-Key': 'right' }), /^HTTP\/1\.1 429/);
-      assert.equal(stand.seen.length, seen, 'a slowed-down connector reaches no botdot server');
+      assert.equal(ownSeen(stand).length, seen, 'a slowed-down connector reaches no botdot server');
       assert.equal((await slow.browser().post('/sign-in/options', {})).status, 200, 'a sign-in is not slowed down');
     } finally { stand.close(); }
     assert.match(await slow.upgrade('/link/nobody-here', { 'X-Botdot-Key': 'x', 'X-Forwarded-For': '198.51.100.9' }), /^HTTP\/1\.1 401/);

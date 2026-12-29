@@ -787,5 +787,6 @@
   "Add card": "Kart ekle",
   "Ask the Chief to fix it": "Şefe düzelttir",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} “{task}” işini bitiremedi. Onu ne durdurdu ve düzeltebilir misin?",
+  "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Bunu Kurmay Başkanın önerdi. Adresi kontrol et, gerekiyorsa anahtarını gir, sonra Ekle'ye bas.",
   "Add by address": "Adresle ekle"
 }

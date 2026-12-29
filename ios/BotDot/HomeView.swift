@@ -60,7 +60,8 @@ struct HomeView: View {
     /// What Home's menu opens.
     enum Route: Hashable {
         case settings
-        case apps
+        /// Apps, and the card whose Open Apps opens it.
+        case apps(String?)
         case needs
         case bot(String)
         /// The Board and the shared rooms, which the iPad's list opens beside it.
@@ -86,6 +87,7 @@ struct HomeView: View {
                       chief: { show(ChiefRoute(chatId: home.state?.chiefFresh)) }, search: { searchFocused = true })
         .environment(\.tileTicks, home.home.store.tileTicks)
         .environment(\.projectUpdateWays, updateWays)
+        .environment(\.openApps, { show(Route.apps($0)) })
         .heldLines(held, home: home.home) // the lines above a chat's message box (HeldLinesView)
         .environment(\.appDesk, home.apps)
         .environment(\.sharedStore, home.home.store)
@@ -363,7 +365,7 @@ struct HomeView: View {
         Task {
             guard let press = try? await home.home.connect(id: id) else { return }
             switch onEnum(of: press) {
-            case .apps: show(Route.apps)
+            case .apps: show(Route.apps(id))
             case .page(let p): if let url = URL(string: p.url) { openURL(url) }
             case .done: break
             }
@@ -512,7 +514,7 @@ struct HomeView: View {
         .navigationDestination(for: Route.self) { route in
             switch route {
             case .settings: SettingsView(app: model, home: home.home, figure: home.figure, deletion: home.offers?.deletion) { words in model.accountDeleted(server, words) }
-            case .apps: AppsView(home: home.home)
+            case .apps(let ask): AppsView(home: home.home, opened: ask)
             case .needs: NeedsYouView(home: home.home, figure: home.figure).catchUpOpened(CatchUp.OpenedNeeds.shared, showing: $showing)
             case .bot(let id): BotSettingsView(home: home.home, botId: id, figure: home.figure)
             case .board: BoardView(home: home.home, figure: home.figure)
@@ -563,7 +565,7 @@ struct HomeView: View {
             .accessibilityIdentifier("files")
         }
         Button(tr("Settings")) { show(Route.settings) }
-        Button(tr("Apps")) { show(Route.apps) }
+        Button(tr("Apps")) { show(Route.apps(nil)) }
         if let bots = home.state?.bots, !bots.isEmpty {
             Menu(tr("Bots")) {
                 ForEach(bots, id: \.id) { b in Button(b.name) { show(Route.bot(b.id)) } }

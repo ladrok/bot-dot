@@ -149,7 +149,7 @@ fun rememberNeeds(app: BotDotApp, chat: String? = null, named: Map<String, List<
     val context = LocalContext.current
     val openConnectors by rememberUpdatedState(LocalOpenConnectors.current)
     val hands = remember(api, chat) {
-        api?.let { NeedsHands(NeedsDesk(app.store, it, scope, chat, app.secrets, openApps = { openConnectors?.invoke() }, time = ::shortTime), app.scope, context, scope) }
+        api?.let { NeedsHands(NeedsDesk(app.store, it, scope, chat, app.secrets, openApps = { openConnectors?.invoke(it) }, time = ::shortTime), app.scope, context, scope) }
     }
     DisposableEffect(hands) { onDispose { hands?.desk?.close() } }
     val lists = remember(named) { dev.botdot.app.data.NamedCards.lists(named) }

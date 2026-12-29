@@ -991,6 +991,8 @@ data class Ask(
     @SerialName("app") val appValue: JsonElement? = null,
     @SerialName("name") val nameValue: JsonElement? = null,
     @SerialName("mode") val modeValue: JsonElement? = null,
+    // The address of an MCP server the Chief proposes (mode `server`, ADR 266).
+    @SerialName("serverUrl") val serverUrlValue: JsonElement? = null,
     @SerialName("act") val actValue: JsonElement? = null,
     // A new version that waits (`update`, #1690, ADR 271): its buttons by verb (`acts`) and whether the account is busy.
     @SerialName("acts") val actsValue: JsonElement? = null,
@@ -1008,8 +1010,10 @@ data class Ask(
     val app: String get() = appValue.textOrNull().orEmpty()
     /** A missing app's name ("Gmail"), else its slug. */
     val appName: String get() = nameValue.textOrNull() ?: app
-    /** A missing app's card: "connect", "reconnect" or "setup"; "" for any other card. */
+    /** A missing app's card: "connect", "reconnect" or "setup", or "server" for an MCP server the Chief proposes; "" for any other card. */
     val mode: String get() = modeValue.textOrNull().orEmpty()
+    /** The proposed MCP server's address, or "". */
+    val serverUrl: String get() = serverUrlValue.textOrNull().orEmpty()
     /** The no button's word the server gives ("Not now"), or null. */
     val no: String? get() = noValue.textOrNull()
     /** The Chief chat a card was offered in, or null. */

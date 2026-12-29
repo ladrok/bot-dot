@@ -10,6 +10,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -612,10 +613,10 @@ class SettingsDesksTest {
         assertEquals("has a key · all bots have it", s.serverLine(linear))
         assertEquals("Add your Composio key", s.keyTitle)
 
-        assertTrue(desk.addServer("Docs", "https://docs.example/mcp", ""))
+        assertTrue(desk.addServer(ServerForm("Docs", " https://docs.example/mcp ")))
         assertEquals("Added", desk.state.value.notice)
         assertEquals("""{"name":"Docs","url":"https://docs.example/mcp"}""", botdot.changes().last().body)
-        assertFalse(desk.addServer("Old", "http://old.example/mcp", "k"), "refused: the form keeps what was typed")
+        assertFalse(desk.addServer(ServerForm("Old", "http://old.example/mcp", "k")), "refused: the form keeps what was typed")
         assertEquals("The address must start with https://.", desk.state.value.notice)
 
         desk.setServerBots("mcp-1", listOf("a"))
@@ -627,6 +628,37 @@ class SettingsDesksTest {
         assertEquals("DELETE" to "/connectors/servers/mcp-1", botdot.changes().last().let { it.method to it.path })
         assertEquals("Removed", desk.state.value.notice)
         assertEquals(5, botdot.sent().count { it.method == "GET" && it.path == "/connectors/servers" }, "read again after each change")
+    }
+
+    @Test fun theChiefsProposalWaitsUntilItsServerIsAdded() = runTest {
+        var added = false
+        val botdot = MockBotdot { r ->
+            when {
+                r.path == "/connectors" -> 200 to """{"configured":false,"connections":[]}"""
+                r.path == "/bots" -> 200 to "[]"
+                r.path == "/connectors/servers" && r.method == "POST" && r.body.contains("wrong") -> 400 to """{"error":"The server refused the key."}"""
+                r.path == "/connectors/servers" && r.method == "POST" -> { added = true; 201 to """{"id":"mcp-2","name":"Linear","url":"https://mcp.linear.example/mcp"}""" }
+                // A list that can't be read after the add: the server botdot answered with counts all the same.
+                r.path == "/connectors/servers" -> if (added) 502 to "{}" else 200 to """{"servers":[]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val store = store(listOf(Apps.CUSTOM_SERVERS))
+        fun card(id: String, name: String) = Api.JSON.decodeFromString(Ask.serializer(), """{"id":"$id","kind":"connect-app","mode":"server","name":"$name","serverUrl":"https://mcp.${name.lowercase()}.example/mcp"}""")
+        store.needs.set(Needs(asks = listOf(card("a1", "Docs"), card("a2", "Linear"))))
+        val desk = AppsDesk(botdot.api, store, opened = "a2")
+        assertNull(desk.proposal, "not before the servers are read: it may be added already")
+        desk.load()
+        assertEquals(ServerProposal("a2", "Linear", "https://mcp.linear.example/mcp"), desk.proposal, "the card that was pressed")
+        assertEquals(desk.proposal, desk.proposals.first())
+        assertFalse(desk.addServer(ServerForm().offered(desk.proposal).withKey("wrong")))
+        assertEquals("The server refused the key.", desk.state.value.notice)
+        assertEquals("a2", desk.proposal?.ask)
+        assertTrue(desk.addServer(ServerForm().offered(desk.proposal).withKey("k")))
+        assertEquals("""{"name":"Linear","url":"https://mcp.linear.example/mcp","key":"k","ask":"a2"}""", botdot.changes().last().body, "with the card it answers")
+        assertEquals("a1", desk.proposal?.ask, "added: the next one that waits")
+        store.needs.set(Needs())
+        assertNull(desk.proposal)
     }
 
     @Test fun aBotdotWithoutOwnMcpServersShowsNoneAndIsNotAsked() = runTest {

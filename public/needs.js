@@ -660,7 +660,7 @@ function pressConnect(x) {
 function actNeed(x) {
   const act = x.a?.act;
   if (act?.verb === 'connect') return pressConnect(x);
-  if (act?.verb === 'open' && act.screen === 'connectors') return setView('connectors');
+  if (act?.verb === 'open' && act.screen === 'connectors') return x.a.mode === 'server' ? openServerCard(x.a) : setView('connectors');
   return openNeed(x);
 }
 // A new version's buttons (#1690, ADR 271): the front door's own routes with the owner's session, never the account's botdot

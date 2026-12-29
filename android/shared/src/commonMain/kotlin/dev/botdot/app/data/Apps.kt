@@ -1,9 +1,12 @@
 package dev.botdot.app.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Apps (Connectors): the owner's apps through Composio, drawn by Android's ConnectorsScreen and the iPhone's AppsView.
@@ -91,11 +94,15 @@ class AppsState(
 /**
  * Apps on the iPhone (#1370), with Android's rules: botdot's connections, a search of Composio's apps, Connect (the
  * app's sign-in page to open in the browser, or connected at once), Remove, Revoke, the Composio key, and the owner's
- * own MCP servers (ADR 266) with the bots that have each.
+ * own MCP servers (ADR 266) with the bots that have each. [opened]: the card whose Open Apps opened the screen.
  */
-class AppsDesk(private val api: Api, private val store: Store) {
+class AppsDesk(private val api: Api, private val store: Store, private val opened: String? = null) {
     private val _state = MutableStateFlow(AppsState())
     val state: StateFlow<AppsState> = _state.asStateFlow()
+
+    /** The MCP server the Chief proposed that waits to be added, for the form ([ServerForm.offered]). */
+    val proposal: ServerProposal? get() = ServerProposal.waiting(store.needs.value.value?.asks, _state.value.servers, opened)
+    val proposals: Flow<ServerProposal?> = combine(_state, store.needs.value) { s, n -> ServerProposal.waiting(n?.asks, s.servers, opened) }.distinctUntilChanged()
 
     private fun say(text: String) { _state.value = _state.value.say(text) }
 
@@ -175,8 +182,11 @@ class AppsDesk(private val api: Api, private val store: Store) {
     }
 
     /** Adds one of the owner's MCP servers: whether botdot kept it, which clears the form. */
-    suspend fun addServer(name: String, url: String, key: String): Boolean =
-        attempt(tr("Couldn't add"), tr("Added")) { api.addCustomServer(name.trim(), url.trim(), key.trim()) }
+    suspend fun addServer(form: ServerForm): Boolean =
+        attempt(tr("Couldn't add"), tr("Added")) {
+            val servers = form.add(api, store, _state.value.servers)
+            _state.value = _state.value.copy(servers = servers)
+        }
 
     /** Removes one of the owner's MCP servers, once the owner said yes: bots and the Chief lose its tools. */
     suspend fun removeServer(id: String) {

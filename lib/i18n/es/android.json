@@ -1986,5 +1986,6 @@
   "Add card": "Añadir tarjeta",
   "Ask the Chief to fix it": "Pedir al Jefe que lo arregle",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} no pudo terminar “{task}”. ¿Qué lo detuvo y puedes arreglarlo?",
+  "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Tu Jefe de gabinete sugirió este. Revisa la dirección, añade su clave si la necesita y pulsa Añadir.",
   "Add by address": "Añadir por dirección"
 }

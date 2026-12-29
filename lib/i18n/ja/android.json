@@ -804,5 +804,6 @@
   "Add card": "カードを追加",
   "Ask the Chief to fix it": "チーフに直してもらう",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}は「{task}」を完了できませんでした。何が原因で止まったのか、直せますか？",
+  "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "チーフ・オブ・スタッフからの提案です。アドレスを確認し、必要ならキーを入力して「追加」を押してください。",
   "Add by address": "アドレスで追加"
 }

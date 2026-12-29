@@ -15,6 +15,7 @@ struct NeedsYouView: View {
     @State private var model: NeedsYouModel?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.openApps) private var openApps
     @Environment(\.scenePhase) private var phase
     @State private var asking: Asking?
     @State private var notice: String?
@@ -77,7 +78,7 @@ struct NeedsYouView: View {
         }
         .task {
             if model == nil {
-                let made = NeedsYouModel(home: home)
+                let made = NeedsYouModel(home: home, openApps: openApps)
                 made.start()
                 model = made
             }

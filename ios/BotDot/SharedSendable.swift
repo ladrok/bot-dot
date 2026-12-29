@@ -51,6 +51,7 @@ extension ComputerStore: @retroactive @unchecked Sendable {}
 extension ComputerState: @retroactive @unchecked Sendable {}
 extension AppsStore: @retroactive @unchecked Sendable {}
 extension AppsState: @retroactive @unchecked Sendable {}
+extension ServerForm: @retroactive @unchecked Sendable {}
 extension ScreenStore: @retroactive @unchecked Sendable {}
 extension ScreenState: @retroactive @unchecked Sendable {}
 extension BoatStore: @retroactive @unchecked Sendable {}

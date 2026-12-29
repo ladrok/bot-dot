@@ -134,12 +134,16 @@ class ProxiesStore(home: HomeStore) {
     fun close() = scope.cancel()
 }
 
-/** Apps on the iPhone (#1370): its [AppsDesk] on Home's Store. */
-class AppsStore(home: HomeStore) {
+/** Apps on the iPhone (#1370): its [AppsDesk] on Home's Store. [opened]: the card whose Open Apps opened it. */
+class AppsStore(home: HomeStore, opened: String?) {
     private val scope = MainScope()
-    private val desk = AppsDesk(home.api, home.store)
+    private val desk = AppsDesk(home.api, home.store, opened)
 
     fun watch(onChange: (AppsState) -> Unit): Job = scope.launch { desk.state.collect { onChange(it) } }
+
+    /** The MCP server the Chief proposed that waits, now and after every change, for the form ([ServerForm.offered]). */
+    fun watchProposal(onChange: (ServerProposal?) -> Unit): Job = scope.launch { desk.proposals.collect { onChange(it) } }
+    val proposal: ServerProposal? get() = desk.proposal
 
     @Throws(Exception::class)
     suspend fun load() = desk.load()
@@ -168,7 +172,7 @@ class AppsStore(home: HomeStore) {
 
     /** One of the owner's MCP servers added: whether botdot kept it. */
     @Throws(Exception::class)
-    suspend fun addServer(name: String, url: String, key: String): Boolean = desk.addServer(name, url, key)
+    suspend fun addServer(form: ServerForm): Boolean = desk.addServer(form)
 
     @Throws(Exception::class)
     suspend fun removeServer(id: String) = desk.removeServer(id)

@@ -1247,8 +1247,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** The owner's own MCP servers (ADR 266), only with `custom-mcp-servers`. A server's key never comes back. */
     suspend fun customServers(): List<CustomServer> = json.decodeFromString<CustomServers>(get("/connectors/servers")).servers
     /** botdot checks the server (its address, its key) before it keeps it; a refusal comes back in words. */
-    suspend fun addCustomServer(name: String, url: String, key: String): CustomServer =
-        json.decodeFromString(send("POST", "/connectors/servers", buildJsonObject { put("name", name); put("url", url); if (key.isNotBlank()) put("key", key) }))
+    suspend fun addCustomServer(name: String, url: String, key: String, ask: String? = null): CustomServer =
+        json.decodeFromString(send("POST", "/connectors/servers", buildJsonObject { put("name", name); put("url", url); if (key.isNotBlank()) put("key", key); ask?.let { put("ask", it) } }))
     suspend fun removeCustomServer(id: String) { send("DELETE", "/connectors/servers/${enc(id)}") }
     /** The bots that have the server: every other bot is taken from it. */
     suspend fun setCustomServerBots(id: String, bots: List<String>) { send("PUT", "/connectors/servers/${enc(id)}/bots", buildJsonObject { putJsonArray("bots") { bots.forEach { add(it) } } }) }

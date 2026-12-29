@@ -826,5 +826,6 @@
   "Add card": "Kaart toevoegen",
   "Ask the Chief to fix it": "De Chef vragen het te herstellen",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} kon “{task}” niet afmaken. Wat hield het tegen, en kun je het oplossen?",
+  "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Je Stafchef stelde deze voor. Controleer het adres, voeg de sleutel toe als die nodig is en klik op Toevoegen.",
   "Add by address": "Toevoegen via adres"
 }

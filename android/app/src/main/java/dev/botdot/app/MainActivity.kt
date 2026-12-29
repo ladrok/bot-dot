@@ -513,7 +513,7 @@ class MainActivity : ComponentActivity() {
                 val inFront by app.resumed.collectAsState()
                 LaunchedEffect(inFront) { if (inFront) dev.botdot.app.ui.ConnectAsks.check(app) }
                 CompositionLocalProvider(LocalListToggle provides toggleList.takeIf { panes && !mainPanel }, LocalChiefName provides chiefName,
-                    dev.botdot.app.ui.LocalOpenConnectors provides { nav.navigate("connectors") },
+                    dev.botdot.app.ui.LocalOpenConnectors provides { ask -> nav.navigate("connectors?ask=${android.net.Uri.encode(ask)}") },
                     // The rows of a project update's card open a chat, the cards in Needs you or the project's Board (#1755).
                     dev.botdot.app.ui.LocalProjectUpdateWays provides dev.botdot.app.ui.ProjectUpdateWays(botsNow, { open(it) }, { goSpace(it) }, cardsWaiting, groupsNow),
                     // A bot's name in a message opens its chat; the Chief's, the latest chat of the Chief.
@@ -685,7 +685,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("skills") { SkillsScreen(app) { nav.popBackStack() } }
                     composable("pages") { PagesScreen(app) { nav.popBackStack() } }
-                    composable("connectors") { ConnectorsScreen(app) { nav.popBackStack() } }
+                    composable("connectors?ask={ask}", listOf(navArgument("ask") { nullable = true })) { e -> ConnectorsScreen(app, opened = e.arguments?.getString("ask")) { nav.popBackStack() } }
                     composable("vault") { VaultScreen(app) { nav.popBackStack() } }
                     composable("storage") {
                         StorageScreen(app, onFiles = { owner, root, path -> nav.navigate("files/${Uri.encode(owner)}?root=${Uri.encode(root)}&path=${Uri.encode(path)}") },

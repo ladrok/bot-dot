@@ -10,16 +10,15 @@ import kotlinx.coroutines.launch
  * feed while the screen is open, so that a card answered elsewhere, or withdrawn by its bot, goes from the list as it
  * does on Android. [watch] hands the screen a new [NeedsState] after every change, on the main thread. [close] it when
  * the screen goes. With a [chat], the same for the cards that wait inside that chat.
+ * [openApps] opens Apps for the card of that id, where the screen can: only there has such a card its Open Apps.
  */
-class NeedsYouStore(home: HomeStore, chat: String?) {
-    /** Needs you, every card. */
-    constructor(home: HomeStore) : this(home, null)
+class NeedsYouStore(home: HomeStore, chat: String?, openApps: ((String) -> Unit)?) {
 
     private val scope = MainScope()
     private val store = home.store
     private val api = home.api
     // With a chat ("chief", a bot's id, "group:<id>"): the cards at its end and those its messages name (ChatPlace).
-    private val desk = NeedsDesk(store, api, scope, chat, time = { shortClock(it) })
+    private val desk = NeedsDesk(store, api, scope, chat, openApps = openApps, time = { shortClock(it) })
 
     /** In a chat: the ids of the cards each of its messages names, which stand under them and not at its end. */
     fun namedHere(lists: List<List<String>>) = desk.namedHere(lists)

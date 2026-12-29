@@ -56,7 +56,7 @@ class NeedsDeskTest {
         suspend fun posts(): List<Sent> = sent().filter { it.method == "POST" }
     }
 
-    private fun TestScope.desk(on: Api = api, chat: String? = null, secrets: NeedsSecrets = NeedsSecrets(), openApps: (() -> Unit)? = null): Pair<Store, NeedsDesk> {
+    private fun TestScope.desk(on: Api = api, chat: String? = null, secrets: NeedsSecrets = NeedsSecrets(), openApps: ((String) -> Unit)? = null): Pair<Store, NeedsDesk> {
         val store = Store(backgroundScope, MutableStateFlow(null))
         val desk = NeedsDesk(store, on, backgroundScope, chat, secrets, openApps) { "13:52" }
         store.version.set(VersionInfo(features = listOf(VaultTypes.FEATURE)))
@@ -743,8 +743,8 @@ class NeedsDeskTest {
 
     @Test fun openAppsStandsOnlyWhereThePhoneHasThatScreen() = runTest {
         val card = ask("""{"id":"c1","kind":"connect-app","title":"Set up Composio","name":"Gmail","act":{"verb":"open","screen":"connectors","label":"Open Apps"},"bot":{"id":"b","name":"B"}}""")
-        var opened = 0
-        for ((openApps, labels) in listOf<Pair<(() -> Unit)?, List<String>>>(null to listOf("Not now"), { opened++; Unit } to listOf("Not now", "Open Apps"))) {
+        val opened = mutableListOf<String>()
+        for ((openApps, labels) in listOf<Pair<((String) -> Unit)?, List<String>>>(null to listOf("Not now"), { id: String -> opened += id } to listOf("Not now", "Open Apps"))) {
             val (store, desk) = desk(openApps = openApps)
             store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
             store.bots.set(emptyList())
@@ -753,7 +753,7 @@ class NeedsDeskTest {
             assertEquals(labels, desk.state.value.cards.single().buttons.map { it.label })
             desk.press("a:c1", NeedsDesk.YES)
         }
-        assertEquals(1, opened)
+        assertEquals(listOf("c1"), opened, "the card whose button it was")
     }
 
     @Test fun anAskTheRunsYesCouldNotAnswerSaysWhyOnItsOwnCard() = runTest {

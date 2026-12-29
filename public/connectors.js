@@ -1,6 +1,6 @@
 // ---------- connectors (apps through Composio) ----------
 
-const conn = { data: null, catalog: [], next: null, total: 0, search: '', loading: false, askKey: null, addOpen: false };
+const conn = { data: null, catalog: [], next: null, total: 0, search: '', loading: false, askKey: null, addOpen: false, card: null, from: null, arrive: false };
 const CONN_STATUS = { ACTIVE: ['ok', tr('connected')], INITIATED: ['warn', tr('waiting for sign-in')], INITIALIZING: ['warn', tr('waiting for sign-in')], EXPIRED: ['err', tr('expired, connect again')], FAILED: ['err', tr('failed')], INACTIVE: ['warn', tr('switched off')] };
 
 
@@ -13,9 +13,11 @@ const getKey = `<a class="bs-row bs-link" href="${COMPOSIO_KEYS}" target="_blank
 // Only fetch when the page is opened or something changed, not on every regular refresh of the web page.
 async function renderConnectors(force = false) {
   const root = $('#view-connectors');
-  if (root.dataset.ready && !force) return; // the web page's regular refresh would wipe the search box
+  if (root.dataset.ready && !force && !conn.card) return; // the web page's regular refresh would wipe the search box
+  if (!root.dataset.ready || conn.card) arriveAtServer(conn.card); // a visit, not a redraw
   root.dataset.ready = '1';
-  if (!conn.data && state.view === 'connectors') root.innerHTML = connHead(); // its title at once, not a blank page while Composio answers
+  // Its title at once, not a blank page while Composio answers, nor another server's form from the last visit when a card opens it.
+  if ((!conn.data || conn.arrive) && state.view === 'connectors') root.innerHTML = connHead();
   try { conn.data = await api('/connectors'); } catch (e) { conn.data = { configured: false, error: e.message, connections: [] }; }
   const works = conn.data.configured && !conn.data.keyRejected;
   if (!works) { conn.catalog = []; conn.next = null; conn.replacing = false; }
@@ -187,17 +189,41 @@ function serverChips(ids) {
   if (state.bots.length > 1 && known.length === state.bots.length) return `<span class="chip">${tr('All bots')}</span>`;
   return known.map((id) => `<span class="chip">${botLabel(state.bots.find((b) => b.id === id))}</span>`).join('');
 }
+// Open Apps on the card of an MCP server the Chief proposed (needs.js): its form filled in, in view, the cursor in its key field.
+function openServerCard(ask) {
+  conn.card = ask;
+  setView('connectors');
+  if (conn.card && state.view === 'connectors') renderConnectors(); // already there
+}
+// A visit to the page, from a card or from anywhere else (null). What was typed for another server gives way to the card's,
+// with its key; what was typed for the card's own server stays.
+function arriveAtServer(card) {
+  conn.card = null;
+  conn.from = card?.id || null;
+  conn.arrive = !!card;
+  if (!card || !conn.draft) return;
+  const same = conn.draft.url === card.serverUrl || (conn.draft.for === card.id && sameHost(conn.draft.url, card.serverUrl)); // its path corrected
+  conn.draft = same ? { ...conn.draft, for: card.id } : null;
+}
+const sameHost = (a, b) => { try { return new URL(a).host === new URL(b).host; } catch { return false; } };
+// The proposal the form is filled from: the pressed card's, else the first that waits.
+function serverProposal() {
+  const waiting = (Array.isArray(state.asks) ? state.asks : []).filter((a) => a?.kind === 'connect-app' && a.mode === 'server' && !conn.servers.some((x) => x.url === a.serverUrl));
+  return waiting.find((a) => a.id === conn.from) || waiting[0];
+}
 // "Add by address": a row of its own under the list, which opens the form of an MCP server. A server the Chief proposed in a
-// card (Needs you) opens it filled in; the key is typed here, never in a chat. conn.draft keeps what was typed when the page
-// is drawn again. Nothing on a botdot that has no custom servers (conn.servers null).
+// card (Needs you) opens it filled in; the key is typed here, never in a chat. conn.draft keeps what was typed (`for`: the
+// card it was typed for) when the page is drawn again; the key goes back into its field, never into the markup. Nothing on a botdot that has no custom servers (conn.servers null).
 function addByAddressHTML() {
   if (!conn.servers) return '';
-  const proposal = (Array.isArray(state.asks) ? state.asks : []).find((a) => a?.kind === 'connect-app' && a.mode === 'server' && !conn.servers.some((x) => x.url === a.serverUrl));
+  const proposal = serverProposal();
+  // A key typed beside it leaves it the Chief's server; another name or address does not.
+  const suggested = proposal && (!conn.draft || (conn.draft.name === (proposal.name || '') && conn.draft.url === proposal.serverUrl));
   const open = conn.addOpen || !!conn.draft || !!proposal;
   const pre = conn.draft || (proposal ? { name: proposal.name || '', url: proposal.serverUrl || '' } : { name: '', url: '' });
   return `<div class="set-list conn-setup"><button type="button" class="bs-row bs-link" id="mcp-open" aria-expanded="${open}"><b>${tr('Add by address')}</b><span class="bs-chev" aria-hidden="true">${open ? '⌄' : '›'}</span></button>
     ${open ? `<form id="mcp-add" class="bs-group" autocomplete="off">
-      ${proposal && !conn.draft ? `<div class="req-note">${tr('Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.')}</div>` : ''}
+      ${suggested ? `<div class="req-note">${tr('Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.')}</div>` : ''}
       <div class="bs-row key-row"><input type="text" name="name" maxlength="60" placeholder="${esc(tr('Name, e.g. Linear'))}" aria-label="${esc(tr('Name'))}" value="${esc(pre.name)}"></div>
       <div class="bs-row key-row"><input type="url" name="url" placeholder="https://…/mcp" aria-label="${esc(tr('Address'))}" required value="${esc(pre.url)}"></div>
       <div class="bs-row key-row"><input type="password" name="key" placeholder="${esc(tr('Key, if it needs one'))}" aria-label="${esc(tr('API key'))}" autocomplete="off"><button class="btn primary">${tr('Add')}</button></div>
@@ -209,15 +235,22 @@ function bindServers(root) {
   if (opener) opener.onclick = () => { conn.addOpen = !conn.addOpen; if (!conn.addOpen) conn.draft = null; drawConnectors(); if (conn.addOpen) $('#mcp-add input[name=url]')?.focus(); };
   const form = $('#mcp-add', root);
   if (form) {
-    const keep = () => { conn.draft = { name: form.name.value, url: form.url.value }; };
+    if (conn.draft) form.key.value = conn.draft.key;
+    const card = conn.draft ? conn.draft.for : serverProposal()?.id || null;
+    const keep = () => { conn.draft = { name: form.name.value, url: form.url.value, key: form.key.value, for: card }; };
     form.name.oninput = keep;
     form.url.oninput = keep;
+    form.key.oninput = keep;
+    if (conn.arrive) {
+      form.parentElement.scrollIntoView({ block: 'center' }); // its list: the form has no box of its own (.bs-group)
+      form.key.focus({ preventScroll: true });
+    }
     form.onsubmit = async (e) => {
       e.preventDefault();
       const button = form.querySelector('.btn.primary');
       button.disabled = true;
       try {
-        await api('/connectors/servers', { method: 'POST', body: { name: form.name.value, url: form.url.value, key: form.key.value } });
+        await api('/connectors/servers', { method: 'POST', body: { name: form.name.value, url: form.url.value, key: form.key.value, ...(card ? { ask: card } : {}) } });
         form.key.value = '';
         conn.draft = null;
         conn.addOpen = false;
@@ -227,6 +260,7 @@ function bindServers(root) {
       } catch (err) { toast(err.message, true); button.disabled = false; }
     };
   }
+  conn.arrive = false; // once: a redraw moves nothing
   $$('[data-server-remove]', root).forEach((b) => (b.onclick = async () => {
     const x = conn.servers.find((v) => v.id === b.dataset.serverRemove);
     if (!(await askFirst(tr('Remove {name}? Bots and your Chief of Staff lose its tools.', { name: x?.name || '' }), tr('Remove')))) return;

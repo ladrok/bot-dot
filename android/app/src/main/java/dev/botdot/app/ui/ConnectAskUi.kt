@@ -10,8 +10,8 @@ import dev.botdot.app.data.NeedsRows
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Opens the Connectors screen, for the cards whose button does (`act` open, and Connect on a server without connect cards). */
-val LocalOpenConnectors = compositionLocalOf<(() -> Unit)?> { null }
+/** Opens the Connectors screen for the card of that id, for the cards whose button does (`act` open, and Connect on a server without connect cards). */
+val LocalOpenConnectors = compositionLocalOf<((String) -> Unit)?> { null }
 
 /**
  * A missing app's card's Connect on Android: where it stands is the shared [dev.botdot.app.data.Connects]
@@ -23,12 +23,12 @@ internal object ConnectAsks {
      * The card's main button ([dev.botdot.app.data.Connects.press]). Connect: the sign-in page in the browser, or connected
      * at once. Open Connectors, and Connect on a server without connect cards: the Connectors screen.
      */
-    fun press(scope: CoroutineScope, app: BotDotApp, context: Context, a: Ask, openConnectors: (() -> Unit)?) {
+    fun press(scope: CoroutineScope, app: BotDotApp, context: Context, a: Ask, openConnectors: ((String) -> Unit)?) {
         if (a.act == null) return
         val connects = app.store.connects
         scope.launch {
             when (val p = connects.press(app.api.value, a, app.store.version.value.value?.features)) {
-                NeedsRows.Press.Apps -> openConnectors?.invoke()
+                NeedsRows.Press.Apps -> openConnectors?.invoke(a.id)
                 is NeedsRows.Press.Page -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { connects.notOpened(a) }
                 NeedsRows.Press.Done -> {}

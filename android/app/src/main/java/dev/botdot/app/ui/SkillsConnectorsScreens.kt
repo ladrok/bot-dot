@@ -57,6 +57,8 @@ import dev.botdot.app.data.BuiltinSkill
 import dev.botdot.app.data.CatalogApp
 import dev.botdot.app.data.ConnectorsInfo
 import dev.botdot.app.data.CustomServer
+import dev.botdot.app.data.ServerForm
+import dev.botdot.app.data.ServerProposal
 import dev.botdot.app.data.Skill
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.launch
@@ -140,11 +142,10 @@ private fun ComposioKeyField(save: suspend (String) -> Boolean, onCancel: (() ->
 private const val COMPOSIO_KEYS = dev.botdot.app.data.Apps.COMPOSIO_KEYS
 
 /**
- * The owner's own MCP servers (ADR 266): the ones added, each with the bots that have it and Remove, and the form that adds
- * one with its address and a key if it needs one. Nothing when this botdot has none of it ([servers] null).
- * [add] says whether botdot kept it, which clears the form.
+ * The owner's own MCP servers (ADR 266): the ones added, each with the bots that have it and Remove. Nothing when this
+ * botdot has none of it ([servers] null).
  */
-private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<dev.botdot.app.data.Bot>, onBots: (CustomServer) -> Unit, onRemove: (CustomServer) -> Unit, add: suspend (String, String, String) -> Boolean) {
+private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<dev.botdot.app.data.Bot>, onBots: (CustomServer) -> Unit, onRemove: (CustomServer) -> Unit) {
     if (servers == null) return
     if (servers.isNotEmpty()) item { Text(tr("Your MCP servers"), color = LocalPaper.current.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Space.s12)) }
     items(servers, key = { "s:${it.id}" }) { s ->
@@ -159,39 +160,37 @@ private fun LazyListScope.serverItems(servers: List<CustomServer>?, bots: List<d
             TextButton(onClick = { onRemove(s) }) { Text(tr("Remove"), color = p.err) }
         }
     }
-    item {
+}
+
+/**
+ * "Add by address": a row whose [form] opens under it, filled in with a server the Chief proposed ([ServerForm], shared with
+ * the iPhone). [add] sends it, and empties it once botdot kept it.
+ */
+private fun LazyListScope.serverForm(form: ServerForm, adding: Boolean, onForm: (ServerForm) -> Unit, add: () -> Unit) {
+    item(key = if (form.onTop) "server-form-top" else "server-form") { // two keys: the list does not follow the form to its end once it is added
         val p = LocalPaper.current
-        val scope = rememberCoroutineScope()
-        var name by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf("") }
-        var key by remember { mutableStateOf("") }
-        var adding by remember { mutableStateOf(false) }
-        var open by remember { mutableStateOf(false) }
-        // "Add by address" is a row; the form opens under it.
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = Space.s12, horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { onForm(form.toggled()) }.padding(vertical = Space.s12, horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Add by address"), color = p.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(if (open) "−" else "+", color = p.muted, style = MaterialTheme.typography.titleMedium)
+            Text(if (form.open) "−" else "+", color = p.muted, style = MaterialTheme.typography.titleMedium)
         }
-        if (open) Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-            Field(name, { name = it }, placeholder = { Text(tr("Name, e.g. Linear")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Field(url, { url = it }, placeholder = { Text("https://…/mcp") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-            Field(key, { key = it }, placeholder = { Text(tr("Key, if it needs one")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+        if (form.open) Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            if (form.suggested) Text(tr("Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add."), color = p.muted, style = MaterialTheme.typography.bodySmall)
+            Field(form.name, { onForm(form.withName(it)) }, placeholder = { Text(tr("Name, e.g. Linear")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Field(form.url, { onForm(form.withUrl(it)) }, placeholder = { Text("https://…/mcp") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+            Field(form.key, { onForm(form.withKey(it)) }, placeholder = { Text(tr("Key, if it needs one")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
             Row {
                 Spacer(Modifier.weight(1f))
-                TextButton(enabled = url.isNotBlank() && !adding, onClick = {
-                    adding = true
-                    scope.launch { if (add(name.trim(), url.trim(), key.trim())) { name = ""; url = ""; key = ""; open = false }; adding = false }
-                }) { Text(tr("Add"), color = p.okText) }
+                TextButton(enabled = form.canAdd && !adding, onClick = add) { Text(tr("Add"), color = p.okText) }
             }
         }
     }
 }
 
-/** Connectors: your apps through Composio. Connecting opens the app's sign-in in the phone's browser. */
+/** Connectors: your apps through Composio. Connecting opens the app's sign-in in the phone's browser. [opened]: the card whose Open Apps opened it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
+fun ConnectorsScreen(app: BotDotApp, opened: String? = null, onBack: () -> Unit) {
     val p = LocalPaper.current
     val api by app.api.collectAsState()
     val scope = rememberCoroutineScope()
@@ -220,6 +219,25 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
         else servers = null
         if ("every-bot-always" in app.store.version.value.value?.features.orEmpty()) runCatching { api?.everyBotGrants() }.onSuccess { everyBot = it.orEmpty() }
     }
+    // The form that adds one, filled in with the server the Chief proposed on a card; what the owner typed stays.
+    val needs by app.store.needs.value.collectAsState()
+    var form by remember { mutableStateOf(ServerForm()) }
+    var adding by remember { mutableStateOf(false) }
+    val proposal = ServerProposal.waiting(needs?.asks, servers, opened)
+    LaunchedEffect(proposal) { form = form.offered(proposal) }
+    fun addServer() {
+        adding = true
+        val sent = form
+        scope.launch {
+            runCatching { sent.add(api!!, app.store, servers) }.onSuccess {
+                servers = it
+                form = form.added(sent, ServerProposal.waiting(app.store.needs.value.value?.asks, it, opened))
+                tell(tr("Added"))
+                load()
+            }.onError { tell(it.message ?: tr("Couldn't add")) }
+            adding = false
+        }
+    }
     suspend fun saveKey(key: String): Boolean = runCatching { api!!.setComposioKey(key) }
         .onSuccess { replacing = false; found = emptyList(); tell(tr("Saved")); load() }.onError { tell(it.message ?: tr("Couldn't save")) }.isSuccess
     LaunchedEffect(api) { load() }
@@ -245,13 +263,13 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
     ) { pad ->
         val i = info ?: return@Scaffold
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(Space.s16), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            if (servers != null && form.onTop) serverForm(form, adding, { form = it }, ::addServer)
             val title = dev.botdot.app.data.Apps.keyTitle(i)
             if (title != null) {
                 // No key yet, or Composio refuses it (#409): botdot makes no Composio account, so the owner pastes one.
                 item { Section(title) { ComposioKeyField({ saveKey(it) }) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(COMPOSIO_KEYS))) } } }
-                serverItems(servers, botsNow.orEmpty(), { serverBots = it }, { askRemoveServer = it }) { name, url, key ->
-                    runCatching { api!!.addCustomServer(name, url, key) }.onSuccess { tell(tr("Added")); load() }.onError { tell(it.message ?: tr("Couldn't add")) }.isSuccess
-                }
+                serverItems(servers, botsNow.orEmpty(), { serverBots = it }, { askRemoveServer = it })
+                if (servers != null && !form.onTop) serverForm(form, adding, { form = it }, ::addServer)
                 return@LazyColumn
             }
             item {
@@ -316,9 +334,8 @@ fun ConnectorsScreen(app: BotDotApp, onBack: () -> Unit) {
                     }
                 }
             }
-            serverItems(servers, botsNow.orEmpty(), { serverBots = it }, { askRemoveServer = it }) { name, url, key ->
-                runCatching { api!!.addCustomServer(name, url, key) }.onSuccess { tell(tr("Added")); load() }.onError { tell(it.message ?: tr("Couldn't add")) }.isSuccess
-            }
+            serverItems(servers, botsNow.orEmpty(), { serverBots = it }, { askRemoveServer = it })
+            if (servers != null && !form.onTop) serverForm(form, adding, { form = it }, ::addServer)
         }
     }
 

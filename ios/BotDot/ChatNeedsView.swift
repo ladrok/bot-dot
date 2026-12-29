@@ -31,6 +31,11 @@ struct ChatNamedCardsView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Opens Apps for the card of that id, for a card whose button is Open Apps (Android's LocalOpenConnectors).
+    @Entry var openApps: ((String) -> Void)? = nil
+}
+
 extension View {
     /// The cards that wait inside the chat [chat] ("chief", a bot's id, "group:<id>"), kept in [model] while the chat is
     /// on screen; [names]: the cards each of its messages names, which stand under those messages.
@@ -44,12 +49,13 @@ private struct ChatNeedsKeeper: ViewModifier {
     let chat: String
     let names: [[String]]
     @Binding var model: NeedsYouModel?
+    @Environment(\.openApps) private var openApps
 
     func body(content: Content) -> some View {
         content
             .task {
                 guard model == nil else { return }
-                let made = NeedsYouModel(home: home, chat: chat)
+                let made = NeedsYouModel(home: home, chat: chat, openApps: openApps)
                 made.namedHere(names)
                 made.start()
                 model = made

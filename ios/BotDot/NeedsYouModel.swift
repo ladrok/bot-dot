@@ -11,14 +11,15 @@ final class NeedsYouModel {
     let store: NeedsYouStore
     private var watching: Kotlinx_coroutines_coreJob?
 
-    init(home: HomeStore) {
-        store = NeedsYouStore(home: home)
+    /// [openApps] opens Apps for the card of that id (Open Apps); without it such a card has no such button.
+    init(home: HomeStore, openApps: ((String) -> Void)? = nil) {
+        store = NeedsYouStore(home: home, chat: nil, openApps: openApps)
     }
 
     /// The cards that wait inside the chat [chat] ("chief", a bot's id, "group:<id>"; Android's ChatNeeds): `cards` at its
     /// end, `named` for the messages that name them (ChatNeedsView).
-    init(home: HomeStore, chat: String) {
-        store = NeedsYouStore(home: home, chat: chat)
+    init(home: HomeStore, chat: String, openApps: ((String) -> Void)? = nil) {
+        store = NeedsYouStore(home: home, chat: chat, openApps: openApps)
     }
 
     /// In a chat: the cards its messages name, which stand under them and not at its end.

@@ -58,6 +58,21 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(Apps.shared.COMPOSIO_KEYS.hasPrefix("https://"))
     }
 
+    /// A server the Chief proposed fills the form in (#2621); a reload keeps what was typed, and a refused add too.
+    func testAProposedServerFillsTheFormAndTypingStays() async {
+        let model = AppsModel(home: home(), opened: "a1")
+        let linear = ServerProposal(ask: "a1", name: "Linear", url: "https://mcp.linear.example/mcp")
+        model.offer(linear)
+        XCTAssertTrue(model.form.open && model.form.onTop && model.form.suggested)
+        XCTAssertEqual(model.form.url, linear.url)
+        model.form = model.form.withKey(key: "k")
+        model.offer(nil)
+        XCTAssertEqual(model.form.name, "Linear")
+        await model.addServer() // no botdot answers
+        XCTAssertEqual(model.form.key, "k")
+        XCTAssertFalse(model.adding)
+    }
+
     func testAKeysPillIsAndroidsAndOnlyNeedsYouIsLoud() {
         let s = Keypad.shared.status(running: true, needs: false, unread: 0, last: nil, runs: 2, seen: false, watching: false, lastTime: "")
         XCTAssertEqual(s.text, "Working ×2")

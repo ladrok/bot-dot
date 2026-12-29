@@ -246,11 +246,11 @@ internal fun newMessageKey(): String = Random.nextBytes(16).joinToString("") { (
  * reads them itself as it opens.
  *
  * [secrets]: the passwords on their way, shared where the phone keeps them beyond a screen. [openApps]: opens the Apps
- * screen, on a phone that has one to open: only there has a card whose button is "Open Apps" that button.
+ * screen for the card of that id, on a phone that has one to open: only there has a card whose button is "Open Apps" that button.
  */
 class NeedsDesk(
     private val store: Store, private val api: Api, scope: CoroutineScope, chat: String? = null, private val secrets: NeedsSecrets = NeedsSecrets(),
-    private val openApps: (() -> Unit)? = null, private val time: (String) -> String = { "" },
+    private val openApps: ((String) -> Unit)? = null, private val time: (String) -> String = { "" },
 ) {
     private val place = chat?.let(::ChatPlace)
     private val job = SupervisorJob(scope.coroutineContext[Job])
@@ -804,7 +804,7 @@ class NeedsDesk(
                 on(key, NO, one(a.title, false, no))
                 val connectable = a.act?.verb == AskAct.CONNECT && CONNECT_CARDS in features.orEmpty()
                 val apps = openApps?.takeIf { NeedsRows.opensApps(a, features) }
-                if (apps != null) on(key, YES) { apps(); null }
+                if (apps != null) on(key, YES) { apps(a.id); null }
                 else if (connectable) on(key, YES) { (store.connects.press(api, a, features) as? NeedsRows.Press.Page)?.url }
                 val opening = at?.step == NeedsRows.Step.OPENING
                 add(a.title, Connects.line(at),

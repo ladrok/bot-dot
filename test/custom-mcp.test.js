@@ -352,6 +352,12 @@ test('the Chief proposes a server by name and address: a card that opens the App
   assert.deepEqual((await strict.api('/asks?connect-app=1')).data.filter((a) => a.mode === 'server'), []);
   const r = await chief.json('offer_mcp_server', { name: 'Linear', url: 'https://mcp.linear.example/mcp', reason: 'To read your issues.' });
   assert.equal(r.asked, true);
+  // The card adds nothing by itself: the Chief says so first, and what is left for the owner (#2621).
+  assert.match(r.note, /^Linear is NOT added yet/);
+  assert.match(r.note, /press Open Apps on the card/);
+  assert.match(r.note, /paste its key .*if it needs one/);
+  assert.match(r.note, /press Add/);
+  assert.match(r.note, /Never say it is added, connected or ready/);
   const card = (await srv.api('/asks?connect-app=1')).data.find((a) => a.kind === 'connect-app' && a.mode === 'server');
   assert.deepEqual([card.name, card.serverUrl, card.botId ?? null], ['Linear', 'https://mcp.linear.example/mcp', null]);
   assert.deepEqual(card.act, { verb: 'open', screen: 'connectors', label: 'Open Apps' });
@@ -376,6 +382,25 @@ test('the Chief proposes a server by name and address: a card that opens the App
   assert.equal(held.notNow, true);
   assert.match(held.note, /Not now/);
   assert.equal((await srv.api('/asks?connect-app=1')).data.filter((a) => a.mode === 'server').length, 0, 'no card after Not now');
+});
+
+test("adding from a card with its address corrected answers that card; another server's address leaves it", async (t) => {
+  const chief = rpcClient(t, 'mcp-server.js', { BOT_DOT_URL: srv.base, BOT_DOT_CHIEF_KEY: srv.chiefKey, BOT_DOT_TURN: 'owner', CHIEF_CHAT_ID: (await srv.api('/chief/chats', { method: 'POST' })).data.id });
+  const waiting = async () => (await srv.api('/asks?connect-app=1')).data.filter((a) => a.mode === 'server');
+  const other = await fakeMcpRemote();
+  t.after(() => other.close());
+  await chief.json('offer_mcp_server', { name: 'Wrong path', url: other.url.replace('/mcp', '/sse') });
+  await chief.json('offer_mcp_server', { name: 'Elsewhere', url: 'https://mcp.elsewhere.example/mcp' });
+  const [wrong, elsewhere] = await Promise.all(['Wrong path', 'Elsewhere'].map(async (n) => (await waiting()).find((a) => a.name === n)));
+  const own = await srv.api('/connectors/servers', { method: 'POST', body: { name: 'Mine', url: other.url, ask: elsewhere.id } });
+  assert.equal(own.status, 201, JSON.stringify(own.data));
+  assert.deepEqual((await waiting()).map((a) => a.id).sort(), [wrong.id, elsewhere.id].sort(), 'a server of another host answers no card');
+  await srv.api(`/connectors/servers/${own.data.id}`, { method: 'DELETE' });
+  const fixed = await srv.api('/connectors/servers', { method: 'POST', body: { name: 'Wrong path', url: other.url, ask: wrong.id } });
+  assert.equal(fixed.status, 201);
+  assert.deepEqual((await waiting()).map((a) => a.id), [elsewhere.id]);
+  await srv.api(`/connectors/servers/${fixed.data.id}`, { method: 'DELETE' });
+  await srv.api(`/asks/${elsewhere.id}`, { method: 'POST', body: { yes: false } });
 });
 
 // ---------- changing the key and removing it ----------

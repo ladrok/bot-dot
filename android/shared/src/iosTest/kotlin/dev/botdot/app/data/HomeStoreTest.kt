@@ -137,6 +137,19 @@ class HomeStoreTest {
         assertEquals(NeedsRows.Press.Done, older.connect("gone"), "a card no longer there")
     }
 
+    /** Open Apps stands on the card itself too, in the Chief's chat, and opens Apps at that card's server (#2621). */
+    @Test fun openAppsOnAProposedServersCardOpensAppsForThatCard() = runTest {
+        val home = HomeStore(Api("https://127.0.0.1:9"))
+        home.store.version.set(VersionInfo(features = listOf(CONNECT_CARDS)))
+        home.store.bots.set(emptyList())
+        home.store.needs.set(Needs(asks = Ask.list("""[{"id":"a1","kind":"connect-app","mode":"server","name":"Linear","title":"Add the MCP server Linear?","serverUrl":"https://mcp.linear.example/mcp","act":{"verb":"open","screen":"connectors","label":"Open Apps"}}]""")))
+        val opened = mutableListOf<String>()
+        val cards = NeedsYouStore(home, "chief") { opened += it }
+        cards.press("a:a1", NeedsDesk.YES)
+        assertEquals(listOf("a1"), opened)
+        cards.close()
+    }
+
     @Test fun aChatBlockOpensItsTilesBot() {
         val home = HomeStore(Api("https://127.0.0.1:9"))
         home.store.bots.set(listOf(bot("keeper", "Keeper")))

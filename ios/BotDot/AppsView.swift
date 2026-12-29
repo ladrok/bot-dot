@@ -8,25 +8,32 @@ import BotdotShared
 @Observable
 final class AppsModel {
     private(set) var state: AppsState?
+    /// "Add by address" as it stands: filled in with a server the Chief proposed, unless the owner typed in it.
+    var form = ServerForm.companion.empty()
+    private(set) var adding = false
     let store: AppsStore
-    private var watching: Kotlinx_coroutines_coreJob?
+    private var watching: [Kotlinx_coroutines_coreJob] = []
 
-    init(home: HomeStore) {
-        store = AppsStore(home: home)
+    /// [opened]: the card whose Open Apps opened the screen; its server is the one filled in.
+    init(home: HomeStore, opened: String? = nil) {
+        store = AppsStore(home: home, opened: opened)
     }
 
     func start() {
-        guard watching == nil else { return }
-        watching = store.watch { [weak self] state in
-            MainActor.assumeIsolated { self?.state = state }
-        }
+        guard watching.isEmpty else { return }
+        watching = [
+            store.watch { [weak self] state in MainActor.assumeIsolated { self?.state = state } },
+            store.watchProposal { [weak self] proposal in MainActor.assumeIsolated { self?.offer(proposal) } },
+        ]
         Task { await load() }
     }
 
     func stop() {
-        watching?.cancel(cause: nil)
-        watching = nil
+        watching.forEach { $0.cancel(cause: nil) }
+        watching = []
     }
+
+    func offer(_ proposal: ServerProposal?) { form = form.offered(proposal: proposal) }
 
     deinit {
         store.close() // the screen is gone for good; a screen pushed over it keeps it
@@ -46,8 +53,12 @@ final class AppsModel {
     func revoke(_ action: String) async { try? await store.revoke(action: action) }
     func saveKey(_ key: String) async -> Bool { (try? await store.saveKey(key: key))?.boolValue ?? false }
     func removeKey() async { try? await store.removeKey() }
-    func addServer(_ name: String, _ url: String, _ key: String) async -> Bool {
-        (try? await store.addServer(name: name, url: url, key: key))?.boolValue ?? false
+    /// Kept by botdot: the form is empty again; refused, it keeps what was typed and the notice says why.
+    func addServer() async {
+        adding = true
+        let sent = form
+        if (try? await store.addServer(form: sent))?.boolValue == true { form = form.added(sent: sent, proposal: store.proposal) }
+        adding = false
     }
     func removeServer(_ id: String) async { try? await store.removeServer(id: id) }
     func setServerBots(_ id: String, _ bots: [String]) async { try? await store.setServerBots(id: id, bots: bots) }
@@ -58,6 +69,8 @@ final class AppsModel {
 /// a Composio key), and a search. Connect opens the app's sign-in in Safari; back in the app, the list is read again.
 struct AppsView: View {
     let home: HomeStore
+    /// The card whose Open Apps opened it: its MCP server is the one filled in.
+    var opened: String? = nil
     @State private var model: AppsModel?
     @State private var query = ""
     @State private var key = ""
@@ -66,10 +79,6 @@ struct AppsView: View {
     @State private var askRemoveKey = false
     @State private var askRemoveServer: CustomServer?
     @State private var serverBots: CustomServer?
-    @State private var serverName = ""
-    @State private var serverUrl = ""
-    @State private var serverKey = ""
-    @State private var addingServer = false
     @State private var notice: String?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -117,7 +126,7 @@ struct AppsView: View {
         }
         .task {
             if model == nil {
-                let made = AppsModel(home: home)
+                let made = AppsModel(home: home, opened: opened)
                 made.start()
                 model = made
             }
@@ -134,6 +143,7 @@ struct AppsView: View {
 
     @ViewBuilder
     private func rows(_ model: AppsModel, _ state: AppsState, _ info: ConnectorsInfo) -> some View {
+        if state.servers != nil, model.form.onTop { Section { serverForm(model) } }
         if let title = state.keyTitle {
             // No key yet, or Composio refuses it (#409): botdot makes no Composio account, so the owner pastes one.
             Section(title) { keyField(model) }
@@ -216,10 +226,10 @@ struct AppsView: View {
     }
 
     /// The owner's own MCP servers (ADR 266): each with the bots that have it, Bots… and Remove, then the form that adds one
-    /// with its address and a key if it needs one. Nothing on a botdot that has none of it.
+    /// unless it stands first on the page. Nothing on a botdot that has none of it.
     @ViewBuilder
     private func servers(_ model: AppsModel, _ state: AppsState) -> some View {
-        if let servers = state.servers {
+        if let servers = state.servers, !(servers.isEmpty && model.form.onTop) {
             Section(tr("Your MCP servers")) {
                 if servers.isEmpty {
                     Text(tr("No MCP servers yet. Add one below: a remote server whose address starts with https://."))
@@ -237,25 +247,31 @@ struct AppsView: View {
                         Button(tr("Remove"), role: .destructive) { askRemoveServer = s }.buttonStyle(.borderless)
                     }
                 }
-                TextField(tr("Name, e.g. Linear"), text: $serverName).autocorrectionDisabled()
-                TextField("https://…/mcp", text: $serverUrl)
-                    .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .accessibilityIdentifier("server-url")
-                SecureField(tr("Key, if it needs one"), text: $serverKey).textContentType(.password)
-                HStack {
-                    Spacer()
-                    Button(tr("Add")) {
-                        let (name, url, key) = (serverName, serverUrl, serverKey)
-                        addingServer = true
-                        Task {
-                            // Kept by botdot: the form is cleared; refused, it keeps what was typed and the notice says why.
-                            if await model.addServer(name, url, key) { serverName = ""; serverUrl = ""; serverKey = "" }
-                            addingServer = false
-                        }
-                    }
+                if !model.form.onTop { serverForm(model) }
+            }
+        }
+    }
+
+    /// "Add by address": its row, and the form under it (ServerForm, shared with Android). Filled in with a server the Chief
+    /// proposed it says so, and stands first on the page.
+    @ViewBuilder
+    private func serverForm(_ model: AppsModel) -> some View {
+        let form = model.form
+        DisclosureGroup(tr("Add by address"), isExpanded: Binding(get: { model.form.open }, set: { if $0 != model.form.open { model.form = model.form.toggled() } })) {
+            if form.suggested {
+                Text(tr("Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            TextField(tr("Name, e.g. Linear"), text: Binding(get: { model.form.name }, set: { model.form = model.form.withName(name: $0) })).autocorrectionDisabled()
+            TextField("https://…/mcp", text: Binding(get: { model.form.url }, set: { model.form = model.form.withUrl(url: $0) }))
+                .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityIdentifier("server-url")
+            SecureField(tr("Key, if it needs one"), text: Binding(get: { model.form.key }, set: { model.form = model.form.withKey(key: $0) })).textContentType(.password)
+            HStack {
+                Spacer()
+                Button(tr("Add")) { Task { await model.addServer() } }
                     .buttonStyle(.borderless)
-                    .disabled(addingServer || serverUrl.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+                    .disabled(model.adding || !form.canAdd)
             }
         }
     }

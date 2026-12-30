@@ -65,4 +65,13 @@ class CarryDeskTest {
         assertEquals("Copy here", desk.state.value.goWords)
         assertEquals("plan.md: It is there already", desk.go())
     }
+
+    @Test fun aMoveThatMayHaveLeftSomethingOnTheComputerSaysSoInPlaceOfMoved() = runTest {
+        val left = "docs is on botdot now. Some of it may still be on the computer."
+        val server = FakeServer { t -> 200 to if (t.method == "GET") """{"entries":[]}""" else """{"ok":true,"path":"docs","root":"server","left":"$left"}""" }
+        val desk = CarryDesk(backgroundScope, server.api, "b1", move = true, from = WorkspaceFiles.COMPUTER, entries = listOf(docs), places = listOf(WorkspaceFiles.SERVER), say = {})
+        until("the place") { desk.state.value.nodes.size == 1 }
+        desk.pick(WorkspaceFiles.SERVER, "")
+        assertEquals(left, desk.go())
+    }
 }

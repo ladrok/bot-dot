@@ -1341,5 +1341,6 @@
   "{tool} needs {count} packages, more than botdot installs for one tool.": "{tool} a besoin de {count} paquets, plus que ce que botdot installe pour un outil.",
   "The registry's answer holds no package named {tool}.": "La réponse du registre ne contient aucun paquet nommé {tool}.",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "Cette clé de projet OpenAI fonctionne, mais le compte OpenAI n'a plus de crédit.",
-  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Je n'ai pas pu commencer car {name} n'est pas connecté et mon modèle est réglé pour l'utiliser. Dans mes paramètres, mets mon modèle sur celui par défaut, {model}, ou demande-le au Chef."
+  "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Je n'ai pas pu commencer car {name} n'est pas connecté et mon modèle est réglé pour l'utiliser. Dans mes paramètres, mets mon modèle sur celui par défaut, {model}, ou demande-le au Chef.",
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name} est maintenant sur botdot. Il en reste peut-être une partie sur l'ordinateur."
 }

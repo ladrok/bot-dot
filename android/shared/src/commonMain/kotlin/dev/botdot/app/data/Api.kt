@@ -133,6 +133,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     private val liveWait: Long = quietMs
     // "Delete account" (#1307): the front door waits up to 90 s for boat.dev before it deletes, so the answer may come later.
     private val deleteWait: Long = DELETE_WAIT_S * 1000
+    // A carry to or from the computer: up to 120 s to pack it there and 80 s to remove it, and then the answer says what may be left (#2627).
+    private val carryWait: Long = 240_000
 
     /** The full address of an API path ("/files/…"), e.g. for a picture. */
     fun url(path: String) = baseUrl.trimEnd('/') + "/api" + path
@@ -212,8 +214,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     }
 
     private suspend fun get(path: String) = call(request(path).get().build())
-    private suspend fun send(method: String, path: String, body: JsonObject = JsonObject(emptyMap())) =
-        call(request(path).header("X-Bot-Dot", "1").method(method, body.toString().let(::jsonBody)).build())
+    private suspend fun send(method: String, path: String, body: JsonObject = JsonObject(emptyMap()), wait: Long? = null) =
+        call(request(path).header("X-Bot-Dot", "1").method(method, body.toString().let(::jsonBody)).build(), wait)
 
     // ---------- the front door: signing in ----------
 
@@ -738,7 +740,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
                 put("root", if (project != null) Projects.ROOT else to)
                 if (project != null) put("project", project)
             })
-        }))
+        }, if (to != root) carryWait else null))
     /** Keeps a file on botdot in mind (#603): one the owner gave the bot as it is, any other as a copy in uploads/. */
     suspend fun keepFromWorkspace(botId: String, path: String) { send("POST", WorkspaceFiles.keep(botId), buildJsonObject { put("path", path) }) }
     /**

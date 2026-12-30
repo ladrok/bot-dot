@@ -128,6 +128,19 @@ test('web: Move to… into a project sends the place; within this place it does 
   ]);
 });
 
+test('web: a move that may have left something on the computer says so in place of "Moved" (#2627)', async () => {
+  const left = 'prices.csv is on botdot now. Some of it may still be on the computer.';
+  const { F, toasts } = page({ answers: { '/bots/b1/workspace/move': { ok: true, path: 'prices.csv', root: 'server', left } } });
+  await F.open(bot);
+  await settle();
+  const c = F.now();
+  c.sel = new Set(['prices.csv']);
+  await F.act({ dataset: { fx: 'move-to' }, closest: () => null });
+  c.dialog.to = { root: 'server', path: 'notes' };
+  await F.act({ dataset: { fx: 'dialog-go' }, closest: () => null });
+  assert.deepEqual(toasts, [[left, false]]);
+});
+
 test('web: the computer off shows Start the computer, and only a tap starts it', async () => {
   const off = Object.assign(new Error('The computer is off.'), { status: 409, state: 'computer-off' });
   const { F, calls } = page({ answers: { '/bots/b1/workspace?root=computer': off } });

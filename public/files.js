@@ -615,13 +615,16 @@ const Files = (() => {
 
   // Move or copy every one of `items` (from `from`, a place) into folder `to` ({ root, project?, path }).
   async function carry(c, mode, items, from, to) {
-    let failed = 0;
+    let told = 0; // items whose own words were said: one that failed, or one that left something where it was (`left`)
     for (const e of items) {
       const body = { from: e.path, into: to.path, ...(sameKey(from, to) ? {} : { place: { root: to.root, ...(to.project ? { project: to.project } : {}) } }) };
-      try { await api(at(c, mode, null, from), { method: 'POST', body }); } catch (err) { failed++; toast(`${e.name}: ${err.message}`, true); }
+      try {
+        const { left } = await api(at(c, mode, null, from), { method: 'POST', body });
+        if (left) { told++; toast(left); }
+      } catch (err) { told++; toast(`${e.name}: ${err.message}`, true); }
     }
     const where = [placeName(to), to.path ? nameOf(to.path) : ''].filter(Boolean).join(' / ');
-    if (!failed) {
+    if (!told) {
       const what = items.length === 1 ? items[0].name : trn(items.length, '{n} item', '{n} items');
       toast(mode === 'move' ? tr('Moved {what} to {where}', { what, where }) : tr('Copied {what} to {where}', { what, where }));
     }

@@ -136,9 +136,9 @@ data class WorkspaceListing(
 @Serializable
 data class WorkspaceCount(val type: String = "file", val files: Int = 0, val folders: Int = 0, val capped: Boolean = false)
 
-/** What a copy or a move into a folder answers (#603): where it landed, under the name it got. */
+/** What a copy or a move into a folder answers (#603): where it landed, under the name it got; [left], what to say when a move may have left some of it where it was (#2627). */
 @Serializable
-data class WorkspaceCarried(val path: String = "", val root: String = WorkspaceFiles.SERVER, val project: String? = null)
+data class WorkspaceCarried(val path: String = "", val root: String = WorkspaceFiles.SERVER, val project: String? = null, val left: String? = null)
 
 /** What making a folder answers: its path, under the name it got. */
 @Serializable

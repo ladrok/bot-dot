@@ -10,17 +10,13 @@ import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 
@@ -49,9 +45,7 @@ class ChiefDeskReadTest {
 
     private suspend fun TestScope.until(what: String, done: suspend () -> Boolean) = waitUntil(what, advanceBy = 50, done = done)
 
-    private suspend fun TestScope.settle() {
-        repeat(10) { advanceTimeBy(50); runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-    }
+    private suspend fun TestScope.settle() = quiet(advance = 500)
 
     private fun TestScope.desk(fake: FakeBotdot): ChiefDesk {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))

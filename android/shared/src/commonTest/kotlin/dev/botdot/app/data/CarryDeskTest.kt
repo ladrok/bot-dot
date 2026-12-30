@@ -1,26 +1,18 @@
 package dev.botdot.app.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /** Move to… and Copy to… for both phones (CarryDesk): the tree, what can't be picked, New folder, and the carry. */
 class CarryDeskTest {
     private val docs = WorkspaceEntry(name = "docs", path = "docs", type = "folder")
     private val plan = WorkspaceEntry(name = "plan.md", path = "docs/plan.md")
 
-    private suspend fun kotlinx.coroutines.test.TestScope.until(what: String, done: () -> Boolean) {
-        repeat(200) { if (done()) return; runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-        fail("never: $what")
-    }
+    private suspend fun kotlinx.coroutines.test.TestScope.until(what: String, done: () -> Boolean) = waitUntil(what) { done() }
 
     @Test fun theTreeOffersEveryFolderButTheOneItIsInAndCarriesItToThePickedOne() = runTest {
         val server = FakeServer { t ->

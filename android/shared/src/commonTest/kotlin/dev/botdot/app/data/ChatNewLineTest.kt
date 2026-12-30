@@ -13,13 +13,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -57,9 +55,7 @@ class ChatNewLineTest {
     // The chats wait for botdot a moment at most (ASK_MS): on the clock, not the test's, which jumps past it at once.
     private suspend fun <T> real(call: suspend () -> T): T = withContext(Dispatchers.Default) { call() }
 
-    private suspend fun TestScope.settle() {
-        repeat(10) { advanceTimeBy(50); runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
-    }
+    private suspend fun TestScope.settle() = quiet(advance = 500)
 
     private fun TestScope.setUp(fake: FakeBotdot): Pair<Store, ReadReport> {
         val store = Store(backgroundScope, MutableStateFlow(fake.api))

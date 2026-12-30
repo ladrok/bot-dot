@@ -386,15 +386,16 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
   // The iOS app (ADR 242): the shared data layer tested in the simulator, then the app from ios/ by make ios. Unsigned.
   const ios = workflow('ios.yml').jobs.app;
   const runs = ios.steps.filter((st) => st.run).map((st) => st.run).join('\n');
-  assert.match(runs, /\.\/gradlew :shared:compileKotlinIosArm64 /);
-  assert.match(runs, /\.\/gradlew :shared:iosSimulatorArm64Test /);
+  assert.match(runs, /\.\/gradlew :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test :shared:assembleBotdotSharedDebugXCFramework /);
   assert.match(runs, /^make ios$/m);
-  // Speed (2026-11-15, #2666): one Gradle run links the Debug framework make ios uses and the shared tests, the
-  // simulator boots only after it, and only a run on main writes the Kotlin/Native cache.
+  // Speed (2026-11-15, #2666): one Gradle run links the Debug framework make ios uses and runs the shared tests,
+  // and only a run on main writes the Kotlin/Native cache.
   const names = ios.steps.map((st) => st.name || st.uses);
-  const order = ['XcodeGen', 'Link the shared data layer', 'Boot the simulator', 'Shared data layer in the simulator', 'Build and test the app'];
+  // The simulator boots after them: beside a booting one a shared test ran out of its minute (#2670).
+  const order = ['XcodeGen', 'Pick the simulator', 'Shared data layer in the simulator', 'Boot the simulator', 'Build and test the app'];
   assert.deepEqual(names.filter((name) => order.includes(name)), order);
-  assert.match(ios.steps.find((st) => st.name === 'Link the shared data layer').run, / :shared:linkDebugTestIosSimulatorArm64 :shared:assembleBotdotSharedDebugXCFramework /);
+  const boots = ios.steps.filter((st) => /simctl boot /.test(st.run || '')).map((st) => st.name);
+  assert.deepEqual(boots, ['Boot the simulator'], 'nothing boots it earlier');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'Makefile'), 'utf8'), /:shared:assembleBotdotSharedDebugXCFramework/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'ios', 'project.yml'), 'utf8'), /XCFrameworks\/debug\/BotdotShared\.xcframework/);
   assert.match(ios.steps.find((st) => st.name === 'Save Kotlin/Native').if, /^github\.event_name == 'push' &&/);

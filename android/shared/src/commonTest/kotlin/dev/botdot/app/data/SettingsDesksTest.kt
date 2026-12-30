@@ -7,9 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -18,7 +16,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
@@ -48,16 +45,6 @@ class SettingsDesksTest {
         })
         suspend fun sent(): List<Sent> = lock.withLock { took.toList() }
         suspend fun changes(): List<Sent> = sent().filter { it.method != "GET" }
-    }
-
-    /** Runs what is due, and gives the fake botdot's answers, which may come on another thread, a moment to land. */
-    private suspend fun TestScope.settle(until: suspend () -> Boolean) {
-        repeat(200) {
-            runCurrent()
-            if (until()) return
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        runCurrent()
     }
 
     private fun bot(json: String): Bot = Api.JSON.decodeFromString(Bot.serializer(), json)
@@ -188,7 +175,7 @@ class SettingsDesksTest {
         runCurrent()
         assertTrue(botdot.changes().isEmpty(), "not before the moment has passed")
         advanceTimeBy(200)
-        settle { desk.state.value.savedAt > 0 }
+        waitUntil("the save") { desk.state.value.savedAt > 0 }
         assertEquals(listOf(Sent("PUT", "/bots/mail", """{"name":"Post"}""")), botdot.changes(), "one save, of the last change")
         assertEquals("Post", desk.state.value.bot?.name)
         assertEquals(1, desk.state.value.savedAt)
@@ -206,14 +193,14 @@ class SettingsDesksTest {
         desk.load()
         desk.edit { it.copy(name = "Ops") }
         advanceTimeBy(BotSettings.SAVE_MS + 1)
-        settle { desk.state.value.error != null }
+        waitUntil("the refusal") { desk.state.value.error != null }
         assertEquals("That name is taken.", desk.state.value.error)
         advanceTimeBy(BotSettings.SAVE_MS * 3)
-        settle { false }
+        quiet()
         assertEquals(1, botdot.changes().size, "said once")
         desk.edit { it.copy(name = "Ops 2") }
         advanceTimeBy(BotSettings.SAVE_MS + 1)
-        settle { botdot.changes().size == 2 }
+        waitUntil("the second change") { botdot.changes().size == 2 }
         assertEquals(2, botdot.changes().size, "changed again: sent")
     }
 
@@ -224,7 +211,7 @@ class SettingsDesksTest {
         desk.edit { it.withName("Post") }
         desk.edit { it.withColor("#378add") }
         advanceTimeBy(BotSettings.SAVE_MS + 1)
-        settle { botdot.changes().isNotEmpty() }
+        waitUntil("the change") { botdot.changes().isNotEmpty() }
         assertEquals("""{"color":"#378add","name":"Post"}""", botdot.changes().single().body)
     }
 
@@ -286,7 +273,7 @@ class SettingsDesksTest {
         assertEquals("Copying files · 40%", desk.state.value.moveLine)
         assertFalse(desk.state.value.moveFailed)
         s.bots.set(listOf(bot(failed)))
-        settle { desk.state.value.moveFailed }
+        waitUntil("the failed move") { desk.state.value.moveFailed }
         assertEquals("Files not copied", desk.state.value.moveLine, "the bot list's news reaches the open settings")
         assertNull(desk.retryMove())
         assertTrue(botdot.changes().any { it.method == "POST" && it.path == "/bots/a/computer/move" })
@@ -350,7 +337,7 @@ class SettingsDesksTest {
         desk.load()
         desk.edit { it.copy(name = " ") }
         advanceTimeBy(BotSettings.SAVE_MS * 2)
-        settle { false }
+        quiet()
         assertTrue(botdot.changes().isEmpty())
     }
 

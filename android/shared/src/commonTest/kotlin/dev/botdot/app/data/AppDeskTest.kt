@@ -5,10 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -72,7 +69,7 @@ class AppDeskTest {
         val heard = mutableListOf<JsonElement>()
         val f = desk.hold("keeper", "weather-todo", null, post = { heard += it }, onHeight = {})
         f.loaded()
-        repeat(400) { if (heard.isNotEmpty()) return@repeat; runCurrent(); withContext(Dispatchers.Default) { delay(5) } } // botdot answers on its own thread
+        waitUntil("the kept data") { heard.isNotEmpty() } // botdot answers on its own thread
         assertEquals(listOf<JsonElement>(Api.JSON.parseToJsonElement("""{"n":1}""")), heard)
         assertEquals("The data of the app was reset", desk.reset("keeper", "weather-todo"))
         val sent = server.posts().single()

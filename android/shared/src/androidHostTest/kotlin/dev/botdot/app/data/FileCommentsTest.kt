@@ -257,7 +257,6 @@ class FileCommentsTest {
     }
 
     private suspend fun awaitState(desk: FileCommentsDesk, ok: (FileCommentsState) -> Boolean) {
-        repeat(200) { if (ok(desk.state.value)) return; kotlinx.coroutines.delay(10) }
-        assertTrue("the desk's state never came: ${desk.state.value}", ok(desk.state.value))
+        waitReal("the desk's state") { ok(desk.state.value) }
     }
 }

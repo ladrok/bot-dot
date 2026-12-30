@@ -1,12 +1,8 @@
 package dev.botdot.app.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -115,15 +111,6 @@ class ComputerDeskTest {
 
     // ---------- the desk, against a fake botdot ----------
 
-    private suspend fun TestScope.settle(until: suspend () -> Boolean) {
-        repeat(200) {
-            runCurrent()
-            if (until()) return
-            withContext(Dispatchers.Default) { delay(5) }
-        }
-        runCurrent()
-    }
-
     private val features = """["account-computer","boat-size","boat-own-key","own-pc","advanced"]"""
 
     private fun server(onKey: (Took) -> Pair<Int, String> = { 200 to """{"set":true,"check":"ok"}""" }) = FakeServer { t ->
@@ -148,7 +135,7 @@ class ComputerDeskTest {
         val s = server()
         val d = ComputerDesk(s.api, store())
         d.load()
-        settle { d.state.value.place != null && d.state.value.boatKey != null && d.state.value.ownPc != null }
+        waitUntil("all it reads") { d.state.value.place != null && d.state.value.boatKey != null && d.state.value.ownPc != null }
         val st = d.state.value
         assertEquals(ComputerSection.Kind.SECTION, st.section.kind)
         assertEquals("Boat PC", st.section.value)
@@ -162,7 +149,7 @@ class ComputerDeskTest {
         val s = server()
         val d = ComputerDesk(s.api, store())
         d.load()
-        settle { d.state.value.place != null }
+        waitUntil("its place") { d.state.value.place != null }
         d.setSize("default")
         d.move("linux", true)
         assertTrue(d.setBoatKey("k-123"))
@@ -186,7 +173,7 @@ class ComputerDeskTest {
     @Test fun advancedSwitchedOffHidesTheOwnKeyAndTheOwnPcAtOnce() = runTest {
         val d = ComputerDesk(server().api, store())
         d.load()
-        settle { d.state.value.ownPc != null && d.state.value.boatKey != null }
+        waitUntil("the own PC and key") { d.state.value.ownPc != null && d.state.value.boatKey != null }
         assertTrue(d.state.value.section.boatKey)
         d.takeAdvanced(false)
         assertFalse(d.state.value.section.boatKey)

@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withContext
 import kotlin.test.fail
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -50,6 +51,23 @@ internal suspend fun waitReal(what: String, done: suspend () -> Boolean) {
         withContext(Dispatchers.Default) { delay(10) }
     }
     if (!done()) fail("never: $what")
+}
+
+/**
+ * Gives what must not happen the time to happen, before a test asserts that it did not: runs what is due on the test's
+ * clock for [real] time, never for a count of tries, which ran past runTest's minute on a busy Mac (#2670).
+ * [advance]: the virtual clock moved that many milliseconds meanwhile, 50 a try and what is left at the end.
+ */
+internal suspend fun TestScope.quiet(real: Duration = 500.milliseconds, advance: Long = 0) {
+    val since = TimeSource.Monotonic.markNow()
+    var left = advance
+    while (since.elapsedNow() < real) {
+        if (left > 0) { val step = minOf(left, 50); advanceTimeBy(step); left -= step }
+        runCurrent()
+        withContext(Dispatchers.Default) { delay(5) }
+    }
+    if (left > 0) advanceTimeBy(left)
+    runCurrent()
 }
 
 /**

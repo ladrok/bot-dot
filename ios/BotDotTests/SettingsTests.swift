@@ -110,6 +110,30 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(Storage.shared.size(bytes: 1_500_000), "1.5 MB")
         XCTAssertTrue(Storage.shared.shows(features: ["storage"]))
     }
+    /// Storage follows the desk for as long as the screen is there, not only until its first read has ended (#2637).
+    func testStorageShowsAFolderOpenedAfterItsFirstRead() async throws {
+        let model = StorageModel(home: home())
+        let screen = Task { await model.follow() }
+        try await wait { model.state?.error != nil }
+        XCTAssertNotNil(model.state?.error, "the first read has ended: no botdot answered it")
+        try await Task.sleep(for: .milliseconds(200))
+        model.desk.open(name: "bots")
+        try await wait { model.state?.trail == ["bots"] }
+        XCTAssertEqual(model.state?.trail, ["bots"], "the folder opened shows")
+        XCTAssertTrue(model.desk.back())
+        try await wait { model.state?.trail == [] }
+        XCTAssertEqual(model.state?.trail, [], "Back shows the groups")
+        try await model.desk.check()
+        try await wait { model.state?.notice != nil }
+        XCTAssertNotNil(model.state?.notice, "Check again says why it failed")
+
+        screen.cancel()
+        await screen.value
+        model.desk.open(name: "bots")
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(model.state?.trail, [], "closed, it follows no more")
+    }
+
     /// Storage's Ask the Chief: the shared question, and a new Chief chat that starts with it in its box.
     func testStorageAsksTheChiefInANewChat() {
         let h = home()

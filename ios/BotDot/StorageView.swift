@@ -18,11 +18,14 @@ final class StorageModel {
 
     func stop() { watching?.cancel(cause: nil); watching = nil }
 
-    /// Read it while the screen is there, and again every few seconds while botdot measures.
+    /// Follows it while the calling task runs, as PagesModel does: the view's own, which SwiftUI cancels when Storage
+    /// goes off screen and starts again when it comes back. A folder opened, Delete, Clear and Check again come after
+    /// the read has ended (#2637).
     func follow() async {
         start()
         defer { stop() }
         try? await desk.load()
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
     }
 }
 

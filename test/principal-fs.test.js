@@ -64,6 +64,12 @@ test('filesystem facade preserves stat, dirent and binary semantics and streams 
     for await (const chunk of api.createReadStream(big)) { assert.equal(chunk[0], 42); size += chunk.length; }
     assert.equal(size, 4194304);
     await assert.rejects(async () => { for await (const chunk of api.createReadStream(path.join(dir, 'missing'))) void chunk; });
+    // plain: a plain file of at most that size, nothing else.
+    const plain = async (name, max) => { let n = 0; for await (const chunk of api.createReadStream(path.join(dir, name), { plain: max })) n += chunk.length; return n; };
+    assert.equal(await plain('streamed', 4194304), 4194304);
+    await assert.rejects(plain('streamed', 4194303));
+    fs.symlinkSync(big, path.join(dir, 'link'));
+    await assert.rejects(plain('link', 4194304));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

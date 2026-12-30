@@ -7,6 +7,7 @@ const https = require('https');
 const os = require('os');
 const path = require('path');
 const favicon = require('../lib/favicon');
+const { iconLinks } = require('../lib/web-text');
 const { certificate } = require('./link-helpers');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
@@ -50,7 +51,7 @@ test("the page's own icons come first, a touch icon after, an SVG never", () => 
   const html = `<head><link rel="apple-touch-icon" href="/touch.png"><link rel="icon" type="image/svg+xml" href="/i.svg">
     <link href='/i-32.png' rel='icon' sizes='32x32'><link rel="shortcut icon" href="https://cdn.example.com/f.ico?v=2&amp;x=1">
     <link rel="stylesheet" href="/s.css"><link rel="icon" href="http://example.com/plain.png"></head>`;
-  assert.deepEqual(favicon.iconLinks(html, 'https://example.com/'),
+  assert.deepEqual(iconLinks(html, 'https://example.com/'),
     ['https://example.com/i-32.png', 'https://cdn.example.com/f.ico?v=2&x=1', 'https://example.com/touch.png']);
 });
 

@@ -24,6 +24,29 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(keep.read(server: "https://b.example.com"), "two", "the other address keeps its session")
     }
 
+    /// A session an older version kept, readable only while the phone is unlocked (#2635): reading it moves the same item.
+    func testAnOlderVersionsSessionIsReadableAfterTheFirstUnlock() throws {
+        let server = "https://a.example.com"
+        let item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: keep.service, kSecAttrAccount: server]
+        let old: [CFString: Any] = [kSecValueData: Data("s3cret".utf8), kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        XCTAssertEqual(SecItemAdd(item.merging(old) { $1 } as CFDictionary, nil), errSecSuccess)
+        func kept() throws -> [CFString: Any] {
+            var found: CFTypeRef?
+            XCTAssertEqual(SecItemCopyMatching(item.merging([kSecReturnAttributes: true]) { $1 } as CFDictionary, &found), errSecSuccess)
+            return try XCTUnwrap(found as? [CFString: Any])
+        }
+        let made = try kept()[kSecAttrCreationDate] as? Date
+
+        XCTAssertEqual(keep.read(server: server), "s3cret")
+        XCTAssertEqual(try kept()[kSecAttrAccessible] as? String, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        XCTAssertEqual(try kept()[kSecAttrCreationDate] as? Date, made, "the same item, not a new one")
+        XCTAssertEqual(keep.read(server: server), "s3cret", "still signed in")
+
+        keep.write(server: server, token: "new")
+        XCTAssertEqual(keep.read(server: server), "new")
+        XCTAssertEqual(try kept()[kSecAttrAccessible] as? String, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    }
+
     func testTheSessionCarriesTheKeptSecret() {
         let session = Session(keep: keep)
         keep.write(server: "https://a.example.com", token: "s3cret")

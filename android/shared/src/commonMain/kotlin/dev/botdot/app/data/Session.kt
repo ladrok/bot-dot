@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 class Session(private val keep: Keep) {
     /** Where the secret is kept: the phone's private preferences, or memory in a test. */
     interface Keep {
+        /** The secret, or null: none is kept, or the phone can't read it now (an iPhone not unlocked since it started). */
         fun read(server: String): String?
         fun write(server: String, token: String?)
     }
@@ -62,9 +63,10 @@ class Session(private val keep: Keep) {
             save(server, if (cleared) null else value)
             _signInNeeded.value = if (cleared) server else _signInNeeded.value.takeIf { it != server }
         }
-        // Only the session this request carried has ended: a sign-in that came meanwhile keeps its new one.
+        // Only the session this request carried has ended: a sign-in that came meanwhile keeps its new one. A request
+        // that carried none ends none: the phone may keep one it couldn't read (#2635).
         if (code == 401 && asksForSignIn(body()) && keep.read(server) == sent) {
-            save(server, null)
+            if (sent != null) save(server, null)
             _signInNeeded.value = server
         }
         // Paused until botdot itself answers otherwise (the front door's own routes answer a paused account too), or

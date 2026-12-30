@@ -125,6 +125,28 @@ class SessionTest {
         assertFalse(kept.isEmpty())
     }
 
+    @Test fun aRequestThatCarriedNoSessionEndsNoneThePhoneCouldNotRead() = runBlocking {
+        // An iPhone that is locked: the session is there, and can't be read (#2635).
+        var locked = true
+        var writes = 0
+        val session = Session(object : Session.Keep {
+            override fun read(server: String) = if (locked) null else kept[server]
+            override fun write(server: String, token: String?) { writes++; keep.write(server, token) }
+        })
+        kept[url] = "s3cret"
+        val api = Api(url, session)
+        door.enqueue(json(signInFirst, 401))
+        refused(api)
+        assertNull(door.takeRequest().headers["Cookie"])
+        assertEquals("nothing is written", 0, writes)
+        assertEquals("the app still knows it needs a sign-in", url, session.signInNeeded.value)
+        // Unlocked, the session is there and goes with the next request.
+        locked = false
+        door.enqueue(json("[]"))
+        api.bots()
+        assertEquals("botdot_session=s3cret", door.takeRequest().headers["Cookie"])
+    }
+
     @Test fun signOutEverywhereEndsTheSession() = runBlocking {
         val session = Session(keep)
         val api = Api(url, session)

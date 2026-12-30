@@ -406,7 +406,9 @@ async function unlockInBackground(password) {
   try {
     const r = await api('/vault/bitwarden/unlock', { method: 'POST', body: { password } });
     state.bw = { ...state.bw, ...r };
-    unlockPill('ok', r.moved ? trn(r.moved, 'Unlocked. Moved {n} saved login into Bitwarden.', 'Unlocked. Moved {n} saved logins into Bitwarden.') : tr('Unlocked'));
+    const said = r.moved ? trn(r.moved, 'Unlocked. Moved {n} saved login into Bitwarden.', 'Unlocked. Moved {n} saved logins into Bitwarden.') : tr('Unlocked');
+    if (r.stayed) unlockPill('err', `${said.replace(/[^.。]$/, '$&.')} ${tr("Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.")}`);
+    else unlockPill('ok', said);
     showBitwardenBanner();
     if (state.view === 'vault') renderVault();
   } catch (err) {

@@ -1824,6 +1824,7 @@
     "other": "잠금 해제됨. 저장된 로그인 {n}개를 Bitwarden으로 옮겼어요."
   },
   "Unlocked": "잠금 해제됨",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden이 저장된 로그인을 모두 받지는 않았어요. 나머지는 botdot에 남아 있다가 다음에 잠금을 풀 때 옮겨져요.",
   "Wrong master password": "마스터 비밀번호가 틀렸어요",
   "{name} needs a saved login.": "{name}에게 저장된 로그인이 필요해요.",
   "{name} wants to pay": "{name}이(가) 결제하려고 해요",

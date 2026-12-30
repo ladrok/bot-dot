@@ -1824,6 +1824,7 @@
     "other": "ロックを解除しました。保存済みのログイン{n}件をBitwardenに移しました。"
   },
   "Unlocked": "ロックを解除しました",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwardenが受け付けなかった保存済みログインがあります。残りはbotdotに残り、次にロックを解除したときに移ります。",
   "Wrong master password": "マスターパスワードが違います",
   "{name} needs a saved login.": "{name}が保存済みのログインを必要としています。",
   "{name} wants to pay": "{name}が支払いをしようとしています",

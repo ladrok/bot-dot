@@ -1824,6 +1824,7 @@
     "other": "Terbuka. {n} login tersimpan dipindahkan ke Bitwarden."
   },
   "Unlocked": "Terbuka",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden tidak menerima semua login tersimpan. Sisanya tetap di botdot dan dipindahkan saat Bitwarden dibuka lagi.",
   "Wrong master password": "Kata sandi utama salah",
   "{name} needs a saved login.": "{name} butuh login tersimpan.",
   "{name} wants to pay": "{name} ingin membayar",

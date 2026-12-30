@@ -421,18 +421,18 @@ class AppCardsTest {
         val f = store.appData.hold("b1", "groceries", "rev0", post = { heard += it })
         f.release()
         val live = store.appData.hold("b1", "groceries", "rev0", post = { heard += it })
-        // The fake botdot answers on its own thread: wait for what it says, in real time.
-        suspend fun settle(until: () -> Boolean) { repeat(200) { runCurrent(); if (until()) return; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(10) } } }
-        live.loaded(); settle { heard.isNotEmpty() }
+        live.loaded()
+        waitUntil("the kept data") { heard.isNotEmpty() }
         assertEquals(listOf(obj("n", 1)), heard)
         heard.clear()
         kept = """{"data":{"n":2},"rev":"rev-other","at":"now"}""" // another device saved
         store.handle(FeedEvent("1.1", "page-data", buildJsonObject { put("botId", "b1"); put("slug", "groceries"); put("rev", "rev-other"); put("source", "someone-else") }))
-        settle { heard.isNotEmpty() }
+        waitUntil("the other device's save") { heard.isNotEmpty() }
         assertEquals(listOf(obj("n", 2)), heard)
+        kept = """{"data":{"n":3},"rev":"rev-x","at":"later"}""" // what a read would hand on, were one made
         store.handle(FeedEvent("1.2", "page-data", buildJsonObject { put("botId", "b1"); put("slug", "groceries"); put("rev", "rev-x"); put("source", store.appData.me) }))
-        settle { false }
-        assertEquals(1, heard.size, "this device's own save is not told back")
+        quiet()
+        assertEquals(listOf(obj("n", 2)), heard, "this device's own save is not told back")
     }
 
     @Test fun savesFollowTheLastAcceptedVersionAndReset() = runTest {

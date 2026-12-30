@@ -7,8 +7,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -70,7 +68,7 @@ class ViewerCommentsTest {
         done = true
         saves.handle(FeedEvent("1.1", "file_comments", buildJsonObject { put("botId", JsonPrimitive("other")); put("file", JsonPrimitive("a.md")) }))
         saves.handle(FeedEvent("1.2", "file_comments", buildJsonObject { put("botId", JsonPrimitive("ops")); put("file", JsonPrimitive("a.md")) }))
-        withContext(Dispatchers.Default) { repeat(300) { if (edited == 0) delay(10) } } // real time: the desk reads on its own scope
+        waitReal("the file edited") { edited > 0 } // real time: the desk reads on its own scope
         assertEquals(1, edited, "the bot answered: the file was edited")
         assertTrue(FileComments.edited(comments.desk.state.value.comments))
         assertEquals("Scout · " + tr("Edited after your comments"), comments.subtitle("Scout", comments.desk.state.value))

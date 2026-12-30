@@ -38,6 +38,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -924,7 +925,7 @@ class CompanySetupDeskTest {
             late.on = false
             if (late.held) delayed++
             until("saved") { b.saved.size == 1 && store.saves.counts.value.isEmpty() || late.held }
-            repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
+            quiet(100.milliseconds)
             late.letGo()
             until("the next question's chips, with wake-up $nth late") { b.fake.asked().any { it.path == "/company/suggest" && "today" in it.body } }
         }

@@ -6,16 +6,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 
 /**
  * The Board as a phone draws it (BoardDesk, #1372): the Android app's order, colours, notes and taps, from the shared
@@ -197,7 +194,7 @@ class BoardDeskTest {
         val desk = BoardDesk(store, server.api, backgroundScope) { ticks.receive() }
         suspend fun reads() = server.sent().count { it.path.contains("/dashboard") }
         suspend fun until(n: Int) = waitUntil("$n reads") { reads() >= n }
-        suspend fun stays(n: Int) { repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }; assertEquals(n, reads()) }
+        suspend fun stays(n: Int) { quiet(); assertEquals(n, reads()) }
 
         until(1) // read as it opens
         stays(1)
@@ -390,7 +387,7 @@ class BoardDeskTest {
         assertEquals(false, store.dashboard.value.value!!.tiles.single { it.id == "g1" }.look?.dot?.filled)
         // The dropped read is made again soon, and botdot has the switch off by then.
         advanceTimeBy(1_000)
-        repeat(100) { if (server.sent().count { it.method == "GET" } < 2) withContext(Dispatchers.Default) { delay(20) } }
+        waitReal("the read made again") { server.sent().count { it.method == "GET" } >= 2 }
         assertEquals(2, server.sent().count { it.method == "GET" })
         store.dashboard.refresh() // waits for that read to land
         assertEquals(false, store.dashboard.value.value!!.tiles.single { it.id == "g1" }.look?.dot?.filled)

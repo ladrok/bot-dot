@@ -6,8 +6,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -15,7 +13,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -163,7 +160,7 @@ class ReplyExtrasTest {
         chat.start()
         until("its runs") { chat.state.value.runs.size == 2 }
         assertTrue(chat.state.value.runs.all { it.reconnect.isEmpty() })
-        repeat(20) { runCurrent(); withContext(Dispatchers.Default) { delay(5) } }
+        quiet()
         val all = asked.all()
         assertTrue(all.none { it.startsWith("/asks") || it.startsWith("/vault/") || it.startsWith("/memory") }, "Needs you was read: $all")
     }

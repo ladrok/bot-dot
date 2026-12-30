@@ -85,8 +85,5 @@ class DuplicateDeskTest {
         assertFalse(seen.last().busy)
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.until(what: String, done: () -> Boolean) {
-        repeat(200) { if (done()) return; runCurrent(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(5) } }
-        kotlin.test.fail("never: $what")
-    }
+    private suspend fun kotlinx.coroutines.test.TestScope.until(what: String, done: () -> Boolean) = waitUntil(what) { done() }
 }

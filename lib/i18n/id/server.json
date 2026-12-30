@@ -808,6 +808,7 @@
   "You stopped this reply.": "Kamu menghentikan balasan ini.",
   "This reply was stopped because Claude was signed out.": "Balasan ini dihentikan karena Claude keluar dari akunnya.",
   "botdot was off.": "botdot sedang mati.",
+  "the computer was asleep.": "komputer sedang tidur.",
   "its last run was still going.": "proses terakhirnya masih berjalan.",
   "Claude was signed out.": "Claude keluar dari akunnya.",
   "This reply was cut off because botdot was restarted.": "Balasan ini terputus karena botdot dimulai ulang.",

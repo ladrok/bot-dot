@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const jobsLib = require('../lib/chief-jobs');
-const { startServer, feed, waitFor, makeBot, sleep } = require('./helpers');
+const { startServer, restartServer, writeData, feed, waitFor, makeBot, sleep } = require('./helpers');
 
 const store = () => jobsLib.create(fs.mkdtempSync(path.join(os.tmpdir(), 'chief-jobs-')));
 
@@ -42,6 +42,30 @@ test('a job is due in its minute once, paused it is not, and a one-time job goes
   s.ran(once.id);
   assert.deepEqual(s.list().map((x) => x.name), ['News']);
   assert.throws(() => s.remove('nope'), /no job of yours/);
+});
+
+test('a time that passed between two looks is on the job, for the latest, until its next run', () => {
+  const s = store();
+  const d = (h, m, day = 7) => new Date(2030, 0, day, h, m, 10);
+  const news = s.add({ name: 'News', task: 'x', cron: '0 * * * *' });
+  const ran = s.add({ name: 'Ran', task: 'x', cron: '0 8 * * *' });
+  const waits = s.add({ name: 'Waits', task: 'x', cron: '1 8 * * *' });
+  const paused = s.add({ name: 'Paused', task: 'x', cron: '0 8 * * *', on: false });
+  const once = s.add({ name: 'Once', task: 'x', at: '2030-01-07T08:00' });
+  s.ran(ran.id, d(8, 0));
+  s.due(d(8, 1)); // it waits for another run
+  assert.equal(s.missed(d(7, 30), d(9, 30), 'the computer was asleep.'), true);
+  const last = (j) => s.list().find((x) => x.id === j.id).last;
+  assert.deepEqual([last(news).status, last(news).at], ['missed', new Date(2030, 0, 7, 9, 0).toISOString()]);
+  assert.match(last(news).text, /^Did not run .*09:00: the computer was asleep\.$/);
+  assert.deepEqual([ran, waits, paused, once].map(last), [undefined, undefined, undefined, undefined]);
+  assert.equal(s.due(d(9, 30)).id, once.id, 'the one-time job runs late');
+  assert.equal(s.missed(d(9, 30), d(9, 45), 'the computer was asleep.'), false);
+  const early = s.add({ name: 'Early', task: 'x', cron: '50 9 * * *' });
+  assert.equal(s.missed(d(9, 50), d(9, 55), 'the computer was asleep.'), true, 'the look saw its minute, and the sleep began before the round of the Chief');
+  assert.match(last(early).text, /09:50/);
+  s.ran(news.id, d(10, 0));
+  assert.equal(last(news), undefined);
 });
 
 let srv, f;
@@ -172,4 +196,22 @@ test('consecutive minutes of a repeating job wait separately and expire on resta
     jobs.ran(j.id, now);
   }
   assert.equal(jobs.due(now), null);
+});
+
+test('a job whose time passed while botdot was off says so in the list, once it is back', async () => {
+  let own = await startServer();
+  try {
+    const job = (await own.api('/chief/jobs', { method: 'POST', body: { name: 'News', task: 'x', cron: '0 0 1 1 *' } })).data;
+    own = await restartServer(own, (data) => {
+      const file = path.join(data, 'chief-jobs.json');
+      const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const due = new Date(Date.now() - 10 * 60_000);
+      kept.jobs[0].cron = `${due.getUTCMinutes()} ${due.getUTCHours()} * * *`;
+      writeData(file, kept);
+      writeData(path.join(data, 'scheduler.json'), { lookedAt: new Date(Date.now() - 30 * 60_000).toISOString() });
+    });
+    const shown = (await own.api('/chief/jobs')).data.jobs.find((j) => j.id === job.id);
+    assert.equal(shown.last.status, 'missed');
+    assert.match(shown.last.text, /^Did not run .*: botdot was off\.$/);
+  } finally { await own.stop(); }
 });

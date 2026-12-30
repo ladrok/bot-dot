@@ -879,6 +879,7 @@
   "You stopped this reply.": "Du hast diese Antwort gestoppt.",
   "This reply was stopped because Claude was signed out.": "Diese Antwort wurde gestoppt, weil Claude abgemeldet wurde.",
   "botdot was off.": "botdot war ausgeschaltet.",
+  "the computer was asleep.": "der Computer war im Ruhezustand.",
   "its last run was still going.": "der letzte Durchlauf lief noch.",
   "Claude was signed out.": "Claude war abgemeldet.",
   "This reply was cut off because botdot was restarted.": "Diese Antwort wurde abgebrochen, weil botdot neu gestartet wurde.",

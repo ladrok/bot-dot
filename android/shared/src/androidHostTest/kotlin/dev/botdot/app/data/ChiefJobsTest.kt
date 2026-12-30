@@ -21,6 +21,8 @@ class ChiefJobsTest {
         assertEquals("Every weekday at 08:00", ChiefJobs.line(list[0]))
         assertEquals("Once, 1 Nov 2026 · paused", ChiefJobs.line(list[1]))
         assertEquals("2026-11-01T08:00:00.000Z", list[1].at)
+        val missed = Api.JSON.decodeFromString<ChiefJob>("""{"id":"cj3","when":"Daily at 08:00","last":{"status":"missed","at":"2026-11-01T08:00:00.000Z","text":"Did not run at 08:00: the computer was asleep."}}""")
+        assertEquals("Daily at 08:00\nDid not run at 08:00: the computer was asleep.", ChiefJobs.line(missed))
     }
 
     @Test fun theFeedCarriesTheWholeList() {

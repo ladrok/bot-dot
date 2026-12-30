@@ -808,6 +808,7 @@
   "You stopped this reply.": "この返信はあなたが停止しました。",
   "This reply was stopped because Claude was signed out.": "Claudeがサインアウトしていたため、この返信は停止しました。",
   "botdot was off.": "botdotがオフでした。",
+  "the computer was asleep.": "コンピュータがスリープ中でした。",
   "its last run was still going.": "前回の実行がまだ続いていました。",
   "Claude was signed out.": "Claudeがサインアウトしていました。",
   "This reply was cut off because botdot was restarted.": "botdotが再起動したため、この返信は中断されました。",

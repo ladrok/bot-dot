@@ -808,6 +808,7 @@
   "You stopped this reply.": "你停止了这次回复。",
   "This reply was stopped because Claude was signed out.": "Claude 已退出登录，这次回复因此停止。",
   "botdot was off.": "botdot 当时是关闭的。",
+  "the computer was asleep.": "电脑当时处于睡眠状态。",
   "its last run was still going.": "上次运行仍在进行。",
   "Claude was signed out.": "Claude 已退出登录。",
   "This reply was cut off because botdot was restarted.": "botdot 重启了，这次回复被中断。",

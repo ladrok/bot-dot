@@ -110,6 +110,32 @@ test('a small image comes as itself for a grid, kept a few minutes; anything els
   assert.notEqual((await srv.api(u('thumb', '?path=linked.png'))).status, 200, 'never through a link');
 });
 
+// #2627: once it is whole on botdot, nothing of the removal on the computer deletes it there.
+test('a move from the computer whose removal failed, or gave no answer, keeps what arrived on botdot and says so', async () => {
+  docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:a"');
+  const pack = (name) => docker.answer('exec.txt', `ok\n${tar.pack([{ name, type: 'folder' }, { name: `${name}/a.txt`, type: 'file', data: Buffer.from('from box') }]).toString('base64')}`);
+  const removal = (answer) => docker.answer('exec-when.json', answer && JSON.stringify([{ has: 'rm -rf -- "$t" && echo ok', ...answer }]));
+  const moved = (name) => post('move', { from: `proj/${name}`, into: '', place: { root: 'server' } }, '?root=computer', pc);
+  const cases = [
+    ['plain', { text: 'ok\n' }, false],
+    ['taken-meanwhile', { text: 'gone\n' }, false],
+    ['locked', { text: '', code: 1 }, true], // rm could not empty a subfolder of root's
+    ['lost', { text: '', code: 137 }, true], // no answer: it may have taken all of it
+    ['silent', { text: '' }, true],
+    ['locked', { text: '', code: 1 }, true, 'locked (2)'], // its name is taken: the owner is told the one it got
+  ];
+  try {
+    for (const [name, answer, left, got = name] of cases) {
+      pack(name); removal(answer);
+      const r = await moved(name);
+      assert.equal(r.status, 200, `${name}: ${JSON.stringify(r.data)}`);
+      assert.deepEqual(r.data, { ok: true, path: got, root: 'server', ...(left ? { left: `${got} is on botdot now. Some of it may still be on the computer.` } : {}) });
+      assert.equal(fs.readFileSync(path.join(ws(pc), got, 'a.txt'), 'utf8'), 'from box', name);
+      assert.equal(audit().at(-1).left, left || undefined, name);
+    }
+  } finally { removal(null); }
+});
+
 test('between botdot and the computer: off it says so and nothing starts; on, a tar goes each way as box', async () => {
   put('report.md', '# On botdot\n', pc);
   put('site/index.html', '<p>', pc);

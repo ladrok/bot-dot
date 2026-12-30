@@ -18,7 +18,7 @@ class CarryState(val title: String, val move: Boolean, val nodes: List<CarryNode
  * Move to… and Copy to… in the Files screen, for both phones (Android's CarryDialog): every place of the owner as a
  * tree, each folder opened as it is tapped ([toggle]); the folder the items are in, and the items themselves with what
  * they hold, are not offered ([FilesExplorer.takes]). [makeFolder] makes one in the folder picked and picks it; [go]
- * carries each item there and answers what to say: what went, or each that didn't with why ([say] for a failed read).
+ * carries each item there and answers what to say: what went, or each that didn't with why and each that left something behind ([say] for a failed read).
  */
 class CarryDesk(
     private val scope: CoroutineScope, private val api: Api, private val ownerId: String, val move: Boolean,
@@ -81,16 +81,16 @@ class CarryDesk(
         }
     }
 
-    /** Move here or Copy here: each item carried to the folder picked. What to say: what went, else each that didn't. */
+    /** Move here or Copy here: each item carried to the folder picked. What to say: what went, else each that didn't or that left something behind. */
     @Throws(Exception::class)
     suspend fun go(): String {
         val r = to ?: return ""
-        val missed = mutableListOf<String>()
+        val told = mutableListOf<String>()
         for (x in entries) {
-            try { api.carryInWorkspace(ownerId, x.path, folder, FilesExplorer.rootOf(from), r, move) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { missed += "${x.name}: ${e.message}" }
+            try { api.carryInWorkspace(ownerId, x.path, folder, FilesExplorer.rootOf(from), r, move).left?.let { told += it } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { told += "${x.name}: ${e.message}" }
         }
-        return if (missed.isEmpty()) FilesExplorer.carriedWords(move, entries.map { it.name }, r, folder) else missed.joinToString("\n")
+        return if (told.isEmpty()) FilesExplorer.carriedWords(move, entries.map { it.name }, r, folder) else told.joinToString("\n")
     }
 
     private fun publish() { _state.value = snapshot() }

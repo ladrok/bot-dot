@@ -143,6 +143,9 @@ class FilesExplorerTest {
         val back = server.takeRequest()
         assertEquals("/api/bots/b1/workspace/copy?root=project&project=my%20site", back.target)
         assertEquals("""{"from":"a.md","into":"","place":{"root":"server"}}""", back.body?.utf8())
+        server.enqueue(json("""{"ok":true,"path":"proj","root":"server","left":"proj is on botdot now."}"""))
+        assertEquals("proj is on botdot now.", api.carryInWorkspace("b1", "proj", "", "computer", "server", move = true).left)
+        server.takeRequest()
 
         server.enqueue(json("""{"ok":true,"file":"uploads/1-ab-prices.csv"}"""))
         api.keepFromWorkspace("b1", "prices.csv")

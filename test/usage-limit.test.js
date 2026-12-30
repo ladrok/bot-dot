@@ -5,7 +5,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { startServer, makeBot, feed, waitFor, sleep } = require('./helpers');
-const { USAGE_LIMIT, LIMIT_GUESS_MS, limitResetOf } = require('../lib/usage-limit');
+const { USAGE_LIMIT, LIMIT_GUESS_MS, limitResetOf, ofOneModel, limitOfEvent } = require('../lib/usage-limit');
+const { errorKind } = require('../lib/outcomes');
+const { friendlyProblem, problemKind } = require('../lib/problems');
+
+const TEMPORARY = 'API Error: Server is temporarily limiting requests (not your usage limit) · Rate limited';
 
 test('Claude Code\'s words for the limit, and when it resets', () => {
   const now = Date.parse('2026-11-06T10:00:00');
@@ -18,6 +22,98 @@ test('Claude Code\'s words for the limit, and when it resets', () => {
   assert.ok(early > now && new Date(early).getHours() === 9, 'a time gone by today is tomorrow');
   assert.equal(new Date(limitResetOf('limit will reset at 16:30', 0, now)).getMinutes(), 30);
   assert.equal(limitResetOf('Claude AI usage limit reached', 0, now), now + LIMIT_GUESS_MS, 'no time given: a guess');
+});
+
+test('words that are no limit of the account (#2623): a server that is busy, one model\'s own limit, an unrelated one', () => {
+  assert.equal(USAGE_LIMIT.test(TEMPORARY), false);
+  assert.deepEqual([errorKind({ status: 'error', error: TEMPORARY }), problemKind(TEMPORARY)], ['rate_limit', 'busy']);
+  assert.match(friendlyProblem({ status: 'error', error: TEMPORARY }), /^Claude's servers were busy/);
+  assert.equal(USAGE_LIMIT.test('recursion limit reached'), false);
+  for (const said of ["You've hit your Opus limit · resets 3pm", "You've hit your Sonnet limit · resets Jan 2, 3pm (UTC)", "You're out of usage credits. /model to switch models.", "You've hit your monthly spend limit. It resets Jan 2. Run /usage-credits to raise it and keep using Fable 5 or /model to switch models."]) assert.ok(ofOneModel(said), said);
+  const event = { modelLimited: true };
+  assert.deepEqual([ofOneModel("You've hit your limit", event), ofOneModel("You've hit your weekly limit · resets 3pm", event), ofOneModel("You've hit your limit", { ...event, limitResetsAt: 1 })], [true, false, false], 'the event names a model: the words say whether it is the account\'s');
+  for (const said of ["You've hit your limit · resets 3pm", "You've hit your weekly limit · resets Jan 2, 3pm (UTC)", "You've hit your session limit", "You've hit your org's monthly spend limit", "You're out of extra usage · resets 3pm"]) {
+    assert.deepEqual([USAGE_LIMIT.test(said), ofOneModel(said)], [true, false], said);
+    assert.equal(errorKind({ status: 'error', error: said }), 'claude_limit', said);
+    assert.equal(problemKind(said), 'limit', said);
+  }
+});
+
+test('a reset given with its date', () => {
+  const now = new Date(2026, 11, 30, 10, 0).getTime();
+  const at = (said) => new Date(limitResetOf(said, 0, now));
+  assert.equal(at("You've hit your weekly limit · resets Jan 2, 3pm (UTC)").getTime(), new Date(2027, 0, 2, 15).getTime(), 'next year');
+  assert.equal(at('resets Dec 31 at 9:30am').getTime(), new Date(2026, 11, 31, 9, 30).getTime());
+  assert.equal(at('resets January 3, 2027, 12am').getTime(), new Date(2027, 0, 3, 0).getTime());
+  assert.equal(at('resets Jan 5').getTime(), new Date(2027, 0, 5).getTime(), 'no hour');
+  assert.equal(at('resets Dec 29, 3pm').getTime(), now + LIMIT_GUESS_MS, 'a day gone by is no reset');
+});
+
+test('only a refusal in the event counts, not one that the paid extra usage covers', () => {
+  const event = (info) => limitOfEvent({ resetsAt: 1794000000, ...info });
+  assert.equal(event({ status: 'allowed', rateLimitType: 'five_hour' }), null);
+  assert.equal(event({ status: 'allowed_warning', rateLimitType: 'seven_day' }), null);
+  assert.equal(event({ status: 'rejected', rateLimitType: 'five_hour', isUsingOverage: true }), null);
+  assert.equal(limitOfEvent(undefined), null);
+  assert.deepEqual(event({ status: 'rejected', rateLimitType: 'five_hour' }), { at: 1794000000000, model: false, holds: true });
+  assert.deepEqual(event({ status: 'rejected', rateLimitType: 'seven_day_opus' }), { at: 1794000000000, model: true, holds: false });
+  assert.deepEqual(event({ status: 'rejected', rateLimitType: 'seven_day_new_kind' }), { at: 1794000000000, model: false, holds: false }, 'the words the run ends with decide');
+});
+
+test('a failed script is not explained in Claude\'s words because of what it printed', () => {
+  for (const printed of ['usage limit reached', 'HTTP 429', 'connect ECONNREFUSED 127.0.0.1', 'run /login first']) {
+    assert.match(friendlyProblem({ kind: 'script', status: 'error', error: 'The script ended with exit code 1', result: printed }), /exit code 1/, printed);
+  }
+});
+
+test('the page\'s copy of the pattern is the server\'s', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'computers.js'), 'utf8');
+  assert.ok(page.includes(`if (${USAGE_LIMIT}.test(text)) return meta.limitOf`));
+});
+
+test('nothing is held by a busy server, one model\'s limit, an ordinary turn\'s event or paid extra usage; a sign-in lifts a hold', async (t) => {
+  const srv = await startServer({ env: { BOT_DOT_TRANSIENT_RETRY_MS: '100' } });
+  t.after(() => srv.stop());
+  const bot = await makeBot(srv, { name: 'Reader', emoji: '📖' });
+  const f = await feed(srv);
+  t.after(() => f.close());
+  const kept = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(srv.data, 'scheduler.json'), 'utf8')).limits || {}); } catch { return []; } };
+  const said = path.join(srv.out, 'error-result.txt');
+  const events = path.join(srv.out, 'events.json');
+  const later = Math.ceil(Date.now() / 1000) + 4 * 3600;
+  const run = async ({ error = null, info = null }) => {
+    if (error) fs.writeFileSync(said, error); else fs.rmSync(said, { force: true });
+    if (info) fs.writeFileSync(events, JSON.stringify([{ type: 'rate_limit_event', rate_limit_info: { resetsAt: later, ...info } }])); else fs.rmSync(events, { force: true });
+    try { return await srv.finished((await srv.api(`/bots/${bot.id}/run`, { method: 'POST', body: { prompt: 'Do it' } })).data.id); } finally { fs.rmSync(said, { force: true }); fs.rmSync(events, { force: true }); }
+  };
+  const allowed = { status: 'allowed', rateLimitType: 'five_hour' };
+
+  let before = srv.runs().length;
+  const busy = await run({ error: TEMPORARY, info: allowed });
+  assert.match(busy.problem, /^Claude's servers were busy/);
+  assert.equal(srv.runs().length - before, 2, 'it carried on by itself once');
+  assert.deepEqual(kept(), []);
+
+  before = srv.runs().length;
+  const opus = await run({ error: "You've hit your Opus limit · resets 3pm", info: { status: 'rejected', rateLimitType: 'seven_day_opus' } });
+  assert.deepEqual([opus.status, opus.carriesOnAfterLimit], ['error', undefined]);
+  assert.match(opus.problem, new RegExp(`^${opus.limitOf}'s usage limit was reached, so I stopped\\. Try again once it resets\\.`));
+  assert.equal(srv.runs().length - before, 1);
+  assert.deepEqual(kept(), []);
+
+  assert.equal((await run({ info: { status: 'rejected', rateLimitType: 'five_hour', isUsingOverage: true } })).status, 'success');
+  assert.deepEqual(kept(), [], 'the owner lets the bots go on, on the extra usage they pay for');
+
+  // The account's limit, whose event of the same turn was an ordinary one: its reset is not the limit's.
+  const limited = await run({ error: "You've hit your limit", info: allowed });
+  assert.equal(limited.carriesOnAfterLimit, true);
+  const told = (await f.wait('claude', (d) => !!d.backAt)).data;
+  assert.ok(Date.parse(told.backAt) < Date.now() + LIMIT_GUESS_MS + 60_000, 'a guess, not the 4 hours of the event');
+  await srv.api('/setup/claude/login', { method: 'POST' });
+  const signedIn = await srv.api('/setup/claude/code', { method: 'POST', body: { code: 'the-code' } });
+  assert.equal(signedIn.status, 200, JSON.stringify(signedIn.data));
+  assert.deepEqual(kept(), []);
+  assert.ok(await srv.nextRun((x) => x.stdin.includes("stopped because Claude's usage limit was reached"), 'the run that hit the limit, carrying on'));
 });
 
 test('a run that hits the limit holds what follows until the reset, then the waiting message and the run carry on', async (t) => {

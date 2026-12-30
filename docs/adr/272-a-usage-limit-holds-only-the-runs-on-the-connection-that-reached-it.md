@@ -17,6 +17,15 @@ Since ADR 267 an account has the Claude connection (the subscription, or an Anth
 - **Signing out decides by the connection.** `DELETE /api/setup/claude` is a plain sign-out (nothing stopped, nothing held) only when the Claude connection runs on an API key; otherwise it holds the Claude connection and stops the runs on Claude (`stopAllRuns('signout', 'claude')`), also when the account default is a provider. The scheduler's sign-in is the Claude connection's: an API key is signed in whatever the subscription is, the subscription is its own check, also while the account default is a provider.
 - **API.** `connection-limits` in `features`. In `hello.claude` and the `claude` event `loggedIn` and `backAt` keep saying what the account default's connection waits for, so an app from before shows what it did; the new `held` lists every *other* held connection (`[{ connection, name, signedOut?, backAt? }]`), one line each in the apps ("DeepSeek's usage limit is reached: its bots carry on at 15:00"). An older app ignores `held`; iOS (shared data layer) reads it and ignores it until its screens catch up ([#1355](https://github.com/ladrok/bot-dot/issues/1355)). Settings shows no hold today, so it shows none now.
 
+## Amended by #2623 (30 December 2026): what counts as the limit
+
+- **Only a refusal sets the hold's reset.** Claude Code's `rate_limit_event` comes with ordinary turns too (`allowed`), and its `resetsAt` is then the end of a window nobody used up. Only `rejected` is kept.
+- **"Server is temporarily limiting requests (not your usage limit)" is a busy server.** The run carries on once by itself, a scheduled job gets its retries (ADR 182), and nothing is held.
+- **One model's own limit holds nothing.** `seven_day_opus` and `seven_day_sonnet`, or words that name the model or say to switch models: the run fails and names the model, and the other models go on. Rejected: a hold per model, which the apps can't show and no owner has asked for. Its jobs fail until the reset, and are told once per row.
+- **Paid extra usage goes on.** An event with `isUsingOverage` is no refusal: the owner chose that the bots may spend it, up to the cap they set at Claude.
+- **A new sign-in ends the Claude connection's hold**, as a new key does. Where the limit still stands, the next refusal sets it again.
+- **One pattern** (`lib/usage-limit.js`) serves the server. The page's copy is held equal by a test.
+
 ## Alternatives
 
 - **One hold, cleared by any credential change.** What ADR 267 left: a limit on one connection stops the others, which is the bug.

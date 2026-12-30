@@ -460,7 +460,7 @@ async function drawChiefJobs(jobs = null) {
   try { jobs ||= (await api('/chief/jobs')).jobs; } catch { box.innerHTML = `<span class="faint">${tr("Couldn't load its jobs.")}</span>`; return; }
   box.innerHTML = jobs.length ? jobs.map((j) => `
       <div class="bs-row" data-chief-job="${esc(j.id)}">
-        <div class="grow"><b>${esc(j.name)}</b><span class="bs-val">${esc(j.when)}${j.on ? '' : ` · ${tr('paused')}`}</span><div class="faint">${esc(j.task.length > 160 ? `${j.task.slice(0, 160)}…` : j.task)}</div>
+        <div class="grow"><b>${esc(j.name)}</b><span class="bs-val">${esc(j.when)}${j.on ? '' : ` · ${tr('paused')}`}</span>${j.last?.text ? `<div class="faint">${esc(j.last.text)}</div>` : ''}<div class="faint">${esc(j.task.length > 160 ? `${j.task.slice(0, 160)}…` : j.task)}</div>
           <button type="button" class="link-btn danger-text" data-chief-job-remove>${tr('Remove')}</button></div>
         <label class="switch"><input type="checkbox" data-chief-job-on ${j.on ? 'checked' : ''} aria-label="${esc(tr('{name} on', { name: j.name }))}"><span></span></label>
       </div>`).join('') : `<div class="faint">${tr('None yet.')}</div>`;

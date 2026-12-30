@@ -641,6 +641,10 @@ struct ProjectSettingsView: View {
                         .submitLabel(.done)
                         .onSubmit { let typed = link; Task { if await model.addLink(typed) { link = "" } } }
                     if c.sources.count < Int(CompanySetup.shared.MAX_SOURCES) { Button(tr("Add files")) { importing = true } }
+                    if let uploading = s.uploading {
+                        HStack(spacing: 8) { ProgressView(); Text(uploading).foregroundStyle(.secondary) }
+                            .accessibilityIdentifier("project-uploading")
+                    }
                 }
                 if let folder = c.folder, let onFolder {
                     Section(tr("Folder")) {
@@ -752,7 +756,7 @@ struct ProjectSettingsView: View {
                 .modifier(ProjectNotice(model: model))
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { Task { await model.addFiles(urls) } }
+            if case .success(let urls) = result, let id = model.state?.project?.id { Task { await model.addFiles(urls, to: id) } }
         }
         .confirmationDialog(tr("Logins"), isPresented: Binding(get: { logins != nil }, set: { if !$0 { logins = nil } })) {
             ForEach(logins ?? [], id: \.id) { l in Button(l.name) { Task { await model.addLogin(l.id) } } }

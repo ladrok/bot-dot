@@ -108,8 +108,8 @@ class ProjectStore(private val home: HomeStore) {
     @Throws(Exception::class) suspend fun addLogin(id: String): Boolean = desk.addLogin(id)
     @Throws(Exception::class) suspend fun removeLogin(id: String): Boolean = desk.removeLogin(id)
     /** Files picked in Files, by their copies' [paths] and their [names], added as sources; [unread]: those not copied. */
-    @Throws(Exception::class) suspend fun addFiles(paths: List<String>, names: List<String>, unread: List<String>): Boolean =
-        desk.addFiles(paths.zip(names) { p, n -> outgoingFile(p, n) }, unread)
+    @Throws(Exception::class) suspend fun addFiles(project: String, paths: List<String>, names: List<String>, unread: List<String>): Boolean =
+        desk.addFiles(project, paths.zip(names) { p, n -> outgoingFile(p, n) }, unread)
 
     fun close() {
         desk.close()

@@ -3983,6 +3983,8 @@ dialog.cf-cal-modal { width: min(1080px, calc(100% - 24px)); }
 .ps-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .ps-add, .ps-add .ps-input { min-width: 0; }
 .ps-add .ps-input { max-width: none; }
+.ps-uploading:empty { display: none; }
+.ps-uploading { align-self: center; }
 .ps-adds { display: flex; flex-wrap: wrap; gap: var(--sp-8); padding: var(--sp-8) 0; }
 .ps-login-add { position: relative; }
 .ps-login-menu { top: 44px; left: 0; right: auto; max-height: 280px; overflow-y: auto; }

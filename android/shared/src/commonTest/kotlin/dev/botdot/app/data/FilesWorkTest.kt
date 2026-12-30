@@ -35,7 +35,7 @@ class FilesWorkTest {
         return end
     }
 
-    private suspend fun words(api: Api) = FilesWork.words(FilesWork.going.first(), api, "b1")
+    private suspend fun words(api: Api) = Underway.words(Underway.going.first(), api, "b1")
 
     @Test fun theQuestionBeforeADeleteNamesThePlace() = runTest {
         val api = FakeServer { 200 to """{"type":"file","files":1,"folders":0}""" }.api
@@ -49,7 +49,7 @@ class FilesWorkTest {
         val done = async { FilesWork.delete(api, "b1", FilesDelete(docs, listOf(file, folder), "")) }
         b.started.await()
         assertEquals("Deleting 1 of 2", words(api), "said on any screen of these files")
-        assertNull(FilesWork.words(FilesWork.going.value, api, "b2"), "not on another bot's")
+        assertNull(Underway.words(Underway.going.value, api, "b2"), "not on another bot's")
         val end = nextEnd(api)
         b.go.complete(Unit)
         assertEquals("Deleted 2 items", done.await())

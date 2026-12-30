@@ -56,7 +56,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,8 +136,8 @@ internal fun TodoPanel(ui: CompanyUi, c: Company, bots: List<Bot>, features: Col
         if (full) Filters(panel.filter, desk::todoFilter)
         if (panel.plan != null) PlanCard(ui, c)
         panel.rows.forEach { r -> key(r.todo.id) { TodoRow(ui, desk, r, full, c, bots, ways, tilesMove) } }
-        if (full) AddTodo(ui, desk, s.adding, c, bots) else AddTask(ui, desk, s.adding)
-        if (ProjectDecisions.FEATURE in features) Decisions(ui, desk, c)
+        key(c.id) { if (full) AddTodo(ui, desk, s.adding, c, bots) else AddTask(ui, desk, s.adding, c) }
+        if (ProjectDecisions.FEATURE in features) key(c.id) { Decisions(ui, desk, c) }
     }
 }
 
@@ -185,10 +184,13 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
         return
     }
     val canEdit = full && ProjectTodo.editable(t)
-    var editing by remember(t.id) { mutableStateOf(false) }
+    // Its field is open while it has a draft, which stays with the project (#2638).
+    val drafts = ui.app.projectDrafts
+    val field = ProjectDrafts.todo(t.id)
+    val editing = drafts[c.id, field]
     var whoOpen by remember(t.id) { mutableStateOf(false) }
     var whenOpen by remember(t.id) { mutableStateOf(false) }
-    if (editing && canEdit) { EditText(ui, desk, t, bot) { editing = false }; return }
+    if (editing != null && canEdit) { EditText(ui, desk, t, bot, editing, { drafts[c.id, field] = it }) { drafts[c.id, field] = null }; return }
     val swipes = ProjectTodo.swipes(full, tilesMove, r.hold)
     SwipeRow(swipes, t.done, r.deleteWords, ProjectTodo.tickWords(t), onTick = { ui.scope.launch { desk.tickTodo(t.id, !t.done) } }, onDelete = { ui.scope.launch { desk.deleteTodo(t.id) } }) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -206,7 +208,7 @@ private fun TodoRow(ui: CompanyUi, desk: ProjectDesk, r: ProjectTodo.Row, full: 
         Column(Modifier.weight(1f).padding(horizontal = Space.s12)) {
             Text(t.text, color = if (t.done) p.faint else p.text, fontSize = Type.s14, lineHeight = Type.line20, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                modifier = Modifier.then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { editing = true }, onClick = {}) else Modifier))
+                modifier = Modifier.then(if (canEdit) Modifier.combinedClickable(onLongClickLabel = tr("Edit"), onLongClick = { drafts[c.id, field] = t.text }, onClick = {}) else Modifier))
             // Who added, edited or ticked it, when that was not the owner (#1887).
             r.by?.let { Text(it, color = p.faint, fontSize = Type.s12, lineHeight = Type.line16, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
@@ -285,17 +287,16 @@ private fun TodoResult(ui: CompanyUi, c: Company, res: ProjectTodo.Result, ways:
 
 /** An item's text turned into a field in its row: Save (or Done on the keyboard) sends only a change, Cancel restores it. Max 300. */
 @Composable
-private fun EditText(ui: CompanyUi, desk: ProjectDesk, t: Todo, bot: Bot?, onClose: () -> Unit) {
-    var typed by rememberSaveable(t.id) { mutableStateOf(t.text) }
+private fun EditText(ui: CompanyUi, desk: ProjectDesk, t: Todo, bot: Bot?, typed: String, onType: (String) -> Unit, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     fun save() {
         if (busy) return
         busy = true
-        ui.scope.launch { try { if (desk.editTodo(t.id, ProjectTodo.Edit(text = typed))) onClose() } finally { busy = false } }
+        ui.app.scope.launch { try { if (desk.editTodo(t.id, ProjectTodo.Edit(text = typed))) onClose() } finally { busy = false } }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
         if (bot != null) BotFigure(bot.color, "idle", 24, bot.outfit) else YouHead()
-        Field(typed, { typed = it.take(300) }, singleLine = true, enabled = !busy,
+        Field(typed, { onType(it.take(300)) }, singleLine = true, enabled = !busy,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.weight(1f).semantics { contentDescription = tr("Edit") })
         RoundButton(Icons.Filled.Check, tr("Save"), size = 40.dp) { save() }
@@ -340,11 +341,10 @@ private fun TodoChip(r: ProjectTodo.Row, onClick: (() -> Unit)?) {
 @Composable
 private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Company, bots: List<Bot>) {
     val p = LocalPaper.current
-    var typed by rememberSaveable { mutableStateOf("") }
-    var who by rememberSaveable { mutableStateOf<String?>(null) }
-    var due by rememberSaveable { mutableStateOf<String?>(null) }
-    var repeat by remember { mutableStateOf<Repeat?>(null) }
-    var dropped by rememberSaveable { mutableStateOf("") } // the words the owner kept as text: they are not read again
+    val drafts = ui.app.projectDrafts
+    val row = drafts.adding(c.id)
+    val (typed, who, due, repeat, dropped) = row
+    fun keep(now: ProjectDrafts.Adding) = drafts.keepAdding(c.id, now)
     var whoOpen by remember { mutableStateOf(false) }
     var whenOpen by remember { mutableStateOf(false) }
     val bot = who?.let { id -> bots.firstOrNull { it.id == id } }
@@ -352,13 +352,13 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
     // Opening When over typed words takes them over: what was read becomes the pick and leaves the text, so None is no rhythm.
     fun openWhen() {
         val t = ProjectTodo.takeOver(typed, bots, due, repeat, dropped)
-        typed = t.typed; due = t.due; repeat = t.repeat
+        keep(row.copy(typed = t.typed, due = t.due, repeat = t.repeat))
         whenOpen = true
     }
     // "@Bot text" gives it to that bot; one at a time, while [adding] Add waits.
     fun go() {
         if (adding) return
-        ui.scope.launch { if (desk.addTyped(typed, bot?.id, due, repeat, dropped)) { typed = ""; who = null; due = null; repeat = null; dropped = "" } }
+        ui.app.scope.launch { if (desk.addTyped(typed, bot?.id, due, repeat, dropped)) keep(ProjectDrafts.Adding()) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
         Box {
@@ -366,13 +366,13 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
                 if (bot != null) BotFigure(bot.color, "idle", 28, bot.outfit) else YouHead(28)
             }
             DropdownMenu(whoOpen, { whoOpen = false }) {
-                DropdownMenuItem({ Text(tr("You"), color = p.text) }, { who = null; whoOpen = false }, leadingIcon = { YouHead() })
+                DropdownMenuItem({ Text(tr("You"), color = p.text) }, { keep(row.copy(who = null)); whoOpen = false }, leadingIcon = { YouHead() })
                 ProjectTodo.projectBots(c, bots).forEach { b ->
-                    DropdownMenuItem({ Text(b.name, color = p.text) }, { who = b.id; whoOpen = false }, leadingIcon = { BotFigure(b.color, "idle", 24, b.outfit) })
+                    DropdownMenuItem({ Text(b.name, color = p.text) }, { keep(row.copy(who = b.id)); whoOpen = false }, leadingIcon = { BotFigure(b.color, "idle", 24, b.outfit) })
                 }
             }
         }
-        Field(typed, { typed = it.take(300) }, singleLine = true, enabled = !adding, placeholder = { Text(tr("Add a task")) },
+        Field(typed, { keep(row.copy(typed = it.take(300))) }, singleLine = true, enabled = !adding, placeholder = { Text(tr("Add a task")) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (typed.isNotBlank()) go() }),
             modifier = Modifier.weight(1f).semantics { contentDescription = tr("Add a task") })
         // What adding will give: the day and rhythm picked here, else those read from the words (shown the same).
@@ -382,7 +382,7 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
             modifier = Modifier.widthIn(max = 90.dp).clip(Radius.pill).background(p.sunk).clickable(onClickLabel = tr("Due")) { openWhen() }.padding(horizontal = Space.s12, vertical = Space.s8))
         else RoundButton(Icons.Outlined.CalendarMonth, tr("Due"), size = 40.dp) { openWhen() }
         // The words it understood stay text if the owner says so: a misread day would delay a bot's start.
-        if (pv.read.isNotEmpty()) RoundButton(Icons.Filled.Close, tr("Keep “{words}” as text", "words" to pv.read), size = 40.dp) { dropped = pv.read }
+        if (pv.read.isNotEmpty()) RoundButton(Icons.Filled.Close, tr("Keep “{words}” as text", "words" to pv.read), size = 40.dp) { keep(row.copy(dropped = pv.read)) }
         // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
         GoButton(pv.addWords, enabled = typed.isNotBlank(), busy = adding, modifier = Modifier.widthIn(max = 180.dp), maxLines = 1) { go() }
     }
@@ -390,7 +390,7 @@ private fun AddTodo(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Compan
         // The sheet shows, and acts on, what the typed words say taken over (also words typed while it is open): a change takes them over with it.
         val t = ProjectTodo.takeOver(typed, bots, due, repeat, dropped)
         ModalBottomSheet(onDismissRequest = { whenOpen = false }) {
-            WhenSheet(t.due, t.repeat) { d, rr -> typed = t.typed; due = d; repeat = rr }
+            WhenSheet(t.due, t.repeat) { d, rr -> keep(row.copy(typed = t.typed, due = d, repeat = rr)) }
         }
     }
 }
@@ -441,10 +441,11 @@ private fun WhenSheet(due: String?, repeat: Repeat?, quick: List<ProjectTodo.Qui
 
 /** Add a task as before #692: "@Bot text" is that bot's, anything else the owner's. */
 @Composable
-private fun AddTask(ui: CompanyUi, desk: ProjectDesk, adding: Boolean) {
-    var typed by rememberSaveable { mutableStateOf("") }
-    AskField(typed, { typed = it.take(300) }, label = tr("Add a task"), placeholder = tr("Add a task"), button = tr("Add"), busy = adding) {
-        if (!adding) ui.scope.launch { if (desk.addTodo(typed, null, null, null)) typed = "" }
+private fun AddTask(ui: CompanyUi, desk: ProjectDesk, adding: Boolean, c: Company) {
+    val drafts = ui.app.projectDrafts
+    val typed = drafts[c.id, ProjectDrafts.ADD_PLAIN].orEmpty()
+    AskField(typed, { drafts[c.id, ProjectDrafts.ADD_PLAIN] = it.take(300) }, label = tr("Add a task"), placeholder = tr("Add a task"), button = tr("Add"), busy = adding) {
+        if (!adding) ui.app.scope.launch { if (desk.addTodo(typed, null, null, null)) drafts[c.id, ProjectDrafts.ADD_PLAIN] = null }
     }
 }
 
@@ -452,15 +453,16 @@ private fun AddTask(ui: CompanyUi, desk: ProjectDesk, adding: Boolean) {
 @Composable
 private fun Decisions(ui: CompanyUi, desk: ProjectDesk, c: Company) {
     val p = LocalPaper.current
-    var typed by rememberSaveable { mutableStateOf("") }
+    val drafts = ui.app.projectDrafts
+    val typed = drafts[c.id, ProjectDrafts.DECIDE].orEmpty()
     var adding by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         Text(tr("Decisions"), color = p.text, fontSize = Type.s14, fontWeight = FontWeight.SemiBold)
         ProjectDecisions.shown(c.decisions).forEach { d -> DecisionRow(ui, desk, c, d) }
-        AskField(typed, { typed = it.take(600) }, label = tr("Add a decision"), placeholder = tr("Add a decision"), button = tr("Add"), busy = adding) {
+        AskField(typed, { drafts[c.id, ProjectDrafts.DECIDE] = it.take(600) }, label = tr("Add a decision"), placeholder = tr("Add a decision"), button = tr("Add"), busy = adding) {
             if (adding) return@AskField
             adding = true
-            ui.scope.launch { try { if (desk.addDecision(typed)) typed = "" } finally { adding = false } }
+            ui.app.scope.launch { try { if (desk.addDecision(typed)) drafts[c.id, ProjectDrafts.DECIDE] = null } finally { adding = false } }
         }
     }
 }

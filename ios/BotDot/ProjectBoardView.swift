@@ -65,7 +65,7 @@ private struct PiecePicks: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(state.pieces, id: \.self) { k in
-                        Button { Task { await model.putPiece(k) } } label: { Label(ProjectBoard.shared.label(k: k), systemImage: "plus") }
+                        Button { ProjectDrafts.shared[model.id, ProjectDrafts.card(nil)] = nil; Task { await model.putPiece(k) } } label: { Label(ProjectBoard.shared.label(k: k), systemImage: "plus") }
                             .buttonStyle(.bordered).font(.subheadline)
                     }
                 }
@@ -90,12 +90,19 @@ struct CardSlotView: View {
                 .buttonStyle(.bordered).clipShape(.capsule)
                 .accessibilityIdentifier("new-card")
         case .ask(let a):
-            AskCard(start: state.refused ?? a.card?.name ?? "", figure: figure, onClose: { model.closeCard() }) { text in
-                Task { await model.ask(text) }
+            let project = model.id, field = ProjectDrafts.card(a.card?.id)
+            AskCard(typed: ProjectDrafts.shared.field(project, field, start: state.refused ?? a.card?.name ?? "", most: Int(ProjectRules.shared.ASK_MAX)), figure: figure,
+                    onClose: { ProjectDrafts.shared[project, field] = nil; model.closeCard() }) { text in
+                ProjectDrafts.shared[project, field] = text // kept until botdot took it
+                Task { if await model.ask(text) { ProjectDrafts.shared.sent(project, field, text) } }
             }
         case .questions(let q):
-            QuestionsCard(card: q.card, figure: figure, onClose: { Task { await model.closeQuestions(q.card.id) } }) { text in
-                await model.answer(q.card.id, text)
+            let project = model.id, field = ProjectDrafts.answer(q.card.id, q.card.next?.q)
+            QuestionsCard(card: q.card, other: ProjectDrafts.shared.field(project, field, most: 120), figure: figure,
+                          onClose: { ProjectDrafts.shared[project, field] = nil; Task { await model.closeQuestions(q.card.id) } }) { text in
+                let ok = await model.answer(q.card.id, text)
+                if ok { ProjectDrafts.shared[project, field] = nil }
+                return ok
             }
         case .removed(let r):
             UndoLine(what: tr("Removed")) { model.undoRemoveCard(r.card.id) }
@@ -135,11 +142,10 @@ private extension View {
 
 /// The ask field: a new card's, or a card's Change with its title in it.
 struct AskCard: View {
-    let start: String
+    @Binding var typed: String
     let figure: FigureDef?
     let onClose: () -> Void
     let onGo: (String) -> Void
-    @State private var typed = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -149,10 +155,6 @@ struct AskCard: View {
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit(go)
-                .onChange(of: typed) { _, now in
-                    let most = Int(ProjectRules.shared.ASK_MAX)
-                    if now.count > most { typed = String(now.prefix(most)) }
-                }
             Button(action: go) { Image(systemName: "arrow.up") }
                 .buttonStyle(.borderedProminent).clipShape(Circle())
                 .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -160,7 +162,7 @@ struct AskCard: View {
             Button(action: onClose) { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityLabel(tr("Close"))
         }
         .cardBox()
-        .onAppear { typed = start; focused = true }
+        .onAppear { focused = true }
     }
 
     private func go() {
@@ -172,10 +174,11 @@ struct AskCard: View {
 /// The Chief's questions for a card, in its place on the board: the question that waits, its choices, and Other.
 struct QuestionsCard: View {
     let card: ProjectCard
+    /// The words typed under the choices.
+    @Binding var other: String
     let figure: FigureDef?
     let onClose: () -> Void
     let onAnswer: (String) async -> Bool
-    @State private var other = ""
     @State private var sent = false
 
     var body: some View {
@@ -214,15 +217,15 @@ struct QuestionsCard: View {
             }
         }
         .cardBox()
-        .onChange(of: card.answers.count) { sent = false; other = "" }
+        .onChange(of: card.answers.count) { sent = false }
     }
 
     private func answer(_ text: String) {
         guard !sent, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         sent = true
         Task {
-            // Taken or refused (said on the page), the buttons work again; what was typed goes once it was taken.
-            if await onAnswer(text) { other = "" }
+            // Taken or refused (said on the page), the buttons work again.
+            _ = await onAnswer(text)
             sent = false
         }
     }

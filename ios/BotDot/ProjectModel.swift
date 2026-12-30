@@ -12,6 +12,9 @@ final class ProjectModel {
     let store: ProjectStore
     private var watching: Kotlinx_coroutines_coreJob?
 
+    /// The project on screen, which the page's half-typed words are kept for (ProjectDrafts).
+    var id: String { state?.project?.id ?? "" }
+
     init(home: HomeStore) {
         store = ProjectStore(home: home)
     }
@@ -42,8 +45,14 @@ final class ProjectModel {
     func chiefChat() async -> String { (try? await store.chiefChat()) ?? "" }
 
     func openCard(_ id: String) { store.openCard(id: id) }
+    /// Back in a project where an ask was left half-typed: its field opens again (#2638).
+    func reopenAsk() {
+        guard let s = state, let c = s.project, s.asking == nil, let card = ProjectDrafts.shared.ask(c.id, cards: c.cards.map { $0.id }) else { return }
+        openCard(card)
+    }
     func closeCard() { store.closeCard() }
-    func ask(_ text: String) async { try? await store.ask(text: text) }
+    /// The ask field's Send: whether botdot took it.
+    func ask(_ text: String) async -> Bool { (try? await store.ask(text: text))?.boolValue ?? false }
     func answer(_ card: String, _ text: String) async -> Bool { (try? await store.answer(card: card, text: text))?.boolValue ?? false }
     func closeQuestions(_ card: String) async { try? await store.closeQuestions(card: card) }
     func refreshCard(_ card: String) async { try? await store.refreshCard(card: card) }

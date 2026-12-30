@@ -97,6 +97,9 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** Work references stay with each bot's draft while the owner moves between chats (ADR 337). */
     val workTargets = androidx.compose.runtime.mutableStateMapOf<String, dev.botdot.app.data.CardEdit.Target>()
 
+    /** What is half-typed on the projects' pages, kept while the owner moves between them (#2638). */
+    internal val projectDrafts = dev.botdot.app.ui.ProjectDrafts()
+
     /** Words to start a new Chief chat with, taken once by the chat that opens (the Company's "Change direction"). */
     var chiefWords: String? = null
 
@@ -227,6 +230,7 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 if (url == _api.value?.baseUrl && url != null) return@collect // the same botdot: keep it as it is
                 val a = url?.let { Api(it, session) }
                 workTargets.clear()
+                if (_api.value != null) projectDrafts.clear() // another botdot; at the app's start, what Android kept stays
                 _api.value = a
                 notifier.serverUrl = url
                 feed.connect(a)
@@ -240,6 +244,7 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
                 if (it != null) {
                     store.chatPages.clear()
                     workTargets.clear()
+                    projectDrafts.clear()
                 }
             }
         }

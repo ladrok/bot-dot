@@ -31,7 +31,7 @@ struct TodoPanelView: View {
             }
             if let plan = panel.plan { PlanCardView(plan: plan, rows: panel.planRows, model: model) }
             ForEach(panel.rows, id: \.todo.id) { r in TodoRowView(row: r, full: panel.full, canvas: canvas, forBots: panel.forBots, figure: figure, model: model, folder: folder, onResult: onResult) }
-            AddTodoRow(full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
+            AddTodoRow(project: model.id, full: panel.full, forBots: panel.forBots, adding: adding, figure: figure, model: model)
             if let decisions = panel.decisions { DecisionsView(decisions: decisions, ongoing: panel.ongoing, model: model) }
         }
         .buttonStyle(.borderless)
@@ -105,25 +105,27 @@ private struct TodoRowView: View {
     let model: ProjectModel
     let folder: String?
     let onResult: (ProjectTodo.Opens) -> Void
-    @State private var editing = false
-    @State private var typed = ""
     @State private var picking = false
     @State private var busy = false
 
+    /// Its field is open while it has a draft, which stays with the project (#2638).
+    private var draft: String? {
+        get { ProjectDrafts.shared[model.id, ProjectDrafts.todo(t.id)] }
+        nonmutating set { ProjectDrafts.shared[model.id, ProjectDrafts.todo(t.id)] = newValue }
+    }
     private var t: Todo { row.todo }
     private var canEdit: Bool { full && ProjectTodo.shared.editable(t: t) }
 
     var body: some View {
         if row.hold == .deleted {
             UndoLine(what: tr("Deleted")) { model.undoDeleteTodo(t.id) }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        } else if editing && canEdit {
+        } else if draft != nil && canEdit {
             HStack(spacing: 8) {
                 head(size: 24)
-                TextField(tr("Edit"), text: $typed)
-                    .onChange(of: typed) { _, v in if v.count > 300 { typed = String(v.prefix(300)) } }
+                TextField(tr("Edit"), text: ProjectDrafts.shared.field(model.id, ProjectDrafts.todo(t.id), most: 300, opened: true))
                     .onSubmit(save).disabled(busy)
                 Button(tr("Save"), action: save).disabled(busy)
-                Button(tr("Cancel")) { editing = false }
+                Button(tr("Cancel")) { draft = nil }
             }
         } else {
             HStack(spacing: 12) {
@@ -139,8 +141,8 @@ private struct TodoRowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t.text).font(.subheadline).lineLimit(3).foregroundStyle(t.done ? .tertiary : .primary).strikethrough(t.done)
                         .contentShape(.rect)
-                        .onLongPressGesture { if canEdit { typed = t.text; editing = true } }
-                        .accessibilityAction(named: tr("Edit")) { if canEdit { typed = t.text; editing = true } }
+                        .onLongPressGesture { if canEdit { draft = t.text } }
+                        .accessibilityAction(named: tr("Edit")) { if canEdit { draft = t.text } }
                     // Who added, edited or ticked it, when that was not the owner (#1887).
                     if let by = row.by { Text(by).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
                     // What the bot or the Chief recorded (ADR 286): its note, plain text, and what came out of it as a tap target.
@@ -199,8 +201,8 @@ private struct TodoRowView: View {
     private func save() {
         guard !busy else { return }
         busy = true
-        let words = typed
-        Task { if await model.editTodo(t.id, text: words) { editing = false }; busy = false }
+        let words = draft ?? t.text, project = model.id
+        Task { if await model.editTodo(t.id, text: words) { ProjectDrafts.shared[project, ProjectDrafts.todo(t.id)] = nil }; busy = false }
     }
 }
 
@@ -339,23 +341,25 @@ struct YouHead: View {
 
 /// Add a task: whom it is for, its text, when it is due and how it repeats, Add. "@Bot text" gives it to that bot.
 private struct AddTodoRow: View {
+    let project: String
     let full: Bool
     let forBots: [Bot]
     let adding: Bool
     let figure: FigureDef?
     let model: ProjectModel
-    @State private var typed = ""
-    @State private var who: Bot?
-    @State private var due: String?
-    @State private var repeat_: Repeat?
-    /// The words the owner kept as text with ×: they are not read again.
-    @State private var dropped = ""
     @State private var picking = false
+
+    /// What is typed and picked, the project's own (#2638).
+    private var row: ProjectDrafts.Adding {
+        get { ProjectDrafts.shared[adding: project] }
+        nonmutating set { ProjectDrafts.shared[adding: project] = newValue }
+    }
+    private var who: Bot? { forBots.first { $0.id == row.who } }
 
     /// What adding gives (#1890, ProjectTodo.preview): the day and rhythm picked, else those read at the end of the words, the
     /// words read, and what Add says.
     private var preview: ProjectTodo.Preview {
-        ProjectTodo.shared.preview(typed: typed, bots: forBots, who: who?.id, due: due, repeat: repeat_, dropped: dropped, now: ISODay.string(.now)) { TodoWords.date($0) }
+        ProjectTodo.shared.preview(typed: row.typed, bots: forBots, who: who?.id, due: row.due, repeat: row.repeat_, dropped: row.dropped, now: ISODay.string(.now)) { TodoWords.date($0) }
     }
 
     var body: some View {
@@ -363,14 +367,13 @@ private struct AddTodoRow: View {
         HStack(spacing: 8) {
             if full {
                 Menu {
-                    Button(tr("You")) { who = nil }
-                    ForEach(forBots, id: \.id) { b in Button(b.name) { who = b } }
+                    Button(tr("You")) { row.who = nil }
+                    ForEach(forBots, id: \.id) { b in Button(b.name) { row.who = b.id } }
                 } label: {
                     if let who { ProjectHead(bot: who, figure: figure, size: 28) } else { YouHead(size: 28) }
                 }
             }
-            TextField(tr("Add a task"), text: $typed)
-                .onChange(of: typed) { _, t in if t.count > 300 { typed = String(t.prefix(300)) } }
+            TextField(tr("Add a task"), text: ProjectDrafts.shared.task(project))
                 .onSubmit(go)
                 .disabled(adding)
             if full {
@@ -380,29 +383,27 @@ private struct AddTodoRow: View {
                 .accessibilityLabel(tr("Due"))
                 // The words it understood stay text if the owner says so: a misread day would delay a bot's start.
                 if !pv.read.isEmpty {
-                    Button { dropped = pv.read } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                    Button { row.dropped = pv.read } label: { Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel(TodoWords.keep(pv.read))
                 }
             }
             // Says that adding sends the bot to work, or starts it on a day (ADR 190): "Send to Ada", "Add · starts Ada on Fri".
-            Button(pv.addWords, action: go).lineLimit(1).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
+            Button(pv.addWords, action: go).lineLimit(1).disabled(row.typed.trimmingCharacters(in: .whitespaces).isEmpty || adding)
         }
-        .sheet(isPresented: $picking) { WhenSheet(due: $due, repeat_: $repeat_).presentationDetents([.medium]) }
+        .sheet(isPresented: $picking) { WhenSheet(due: Binding(get: { row.due }, set: { row.due = $0 }), repeat_: Binding(get: { row.repeat_ }, set: { row.repeat_ = $0 })).presentationDetents([.medium]) }
     }
 
     /// Opening When over typed words takes them over (ProjectTodo.takeOver): what was read becomes the pick and leaves the text.
     private func openWhen() {
-        let t = ProjectTodo.shared.takeOver(typed: typed, bots: forBots, due: due, repeat: repeat_, dropped: dropped, now: ISODay.string(.now))
-        typed = t.typed
-        due = t.due
-        repeat_ = t.repeat
+        let t = ProjectTodo.shared.takeOver(typed: row.typed, bots: forBots, due: row.due, repeat: row.repeat_, dropped: row.dropped, now: ISODay.string(.now))
+        row = ProjectDrafts.Adding(typed: t.typed, who: row.who, due: t.due, repeat_: t.repeat, dropped: row.dropped)
         picking = true
     }
 
     private func go() {
-        let text = typed
+        let r = row, bot = who?.id
         Task {
-            if await model.addTyped(text, who: who?.id, due: due, repeat: repeat_, dropped: dropped) { typed = ""; who = nil; due = nil; repeat_ = nil; dropped = "" }
+            if await model.addTyped(r.typed, who: bot, due: r.due, repeat: r.repeat_, dropped: r.dropped) { row = ProjectDrafts.Adding() }
         }
     }
 }
@@ -455,8 +456,6 @@ private struct PlanCardView: View {
     let plan: WeekPlan
     let rows: [ProjectPlan.Row]
     let model: ProjectModel
-    @State private var changing = false
-    @State private var typed = ""
     @State private var busy = false
 
     var body: some View {
@@ -474,15 +473,16 @@ private struct PlanCardView: View {
                 }
             }
             if !plan.approved {
-                if changing {
+                if ProjectDrafts.shared[model.id, ProjectDrafts.change] != nil {
+                    let typed = ProjectDrafts.shared.field(model.id, ProjectDrafts.change, most: 1000, opened: true)
                     HStack {
-                        TextField(tr("Change"), text: $typed, axis: .vertical).onChange(of: typed) { _, t in if t.count > 1000 { typed = String(t.prefix(1000)) } }
-                        Button(tr("Send")) { send() }.disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
+                        TextField(tr("Change"), text: typed, axis: .vertical)
+                        Button(tr("Send")) { send(typed.wrappedValue) }.disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
                     }
                 } else {
                     HStack {
                         Spacer()
-                        Button(tr("Change")) { changing = true }
+                        Button(tr("Change")) { ProjectDrafts.shared[model.id, ProjectDrafts.change] = "" }
                         Button(tr("Approve")) { busy = true; Task { await model.approvePlan(); busy = false } }.buttonStyle(.borderedProminent).disabled(busy)
                     }
                 }
@@ -492,10 +492,10 @@ private struct PlanCardView: View {
         .background(Color.secondary.opacity(0.1), in: .rect(cornerRadius: 12))
     }
 
-    private func send() {
+    private func send(_ text: String) {
         busy = true
-        let text = typed
-        Task { if await model.changePlan(text) { typed = ""; changing = false }; busy = false }
+        let project = model.id
+        Task { if await model.changePlan(text) { ProjectDrafts.shared[project, ProjectDrafts.change] = nil }; busy = false }
     }
 }
 
@@ -505,8 +505,9 @@ private struct DecisionsView: View {
     let decisions: [Decision]
     let ongoing: Bool
     let model: ProjectModel
-    @State private var typed = ""
     @State private var busy = false
+
+    private var typed: String { ProjectDrafts.shared[model.id, ProjectDrafts.decide] ?? "" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -524,7 +525,7 @@ private struct DecisionsView: View {
                 }
             }
             HStack {
-                TextField(tr("Add a decision"), text: $typed).onChange(of: typed) { _, t in if t.count > 600 { typed = String(t.prefix(600)) } }
+                TextField(tr("Add a decision"), text: ProjectDrafts.shared.field(model.id, ProjectDrafts.decide, most: 600))
                     .onSubmit(add).disabled(busy)
                 Button(tr("Add"), action: add).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || busy)
             }
@@ -533,7 +534,7 @@ private struct DecisionsView: View {
 
     private func add() {
         busy = true
-        let text = typed
-        Task { if await model.addDecision(text) { typed = "" }; busy = false }
+        let text = typed, project = model.id
+        Task { if await model.addDecision(text) { ProjectDrafts.shared[project, ProjectDrafts.decide] = nil }; busy = false }
     }
 }

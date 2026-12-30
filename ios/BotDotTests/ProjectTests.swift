@@ -35,7 +35,7 @@ final class ProjectTests: XCTestCase {
             XCTAssertNotNil(ImageRenderer(content: view).cgImage, "card \(card.id) draws")
         }
         XCTAssertNotNil(ImageRenderer(content: Goals(goals: c.objectives, project: c).frame(width: 320)).cgImage)
-        XCTAssertNotNil(ImageRenderer(content: QuestionsCard(card: c.cards[1], figure: nil, onClose: {}, onAnswer: { _ in true }).frame(width: 320)).cgImage)
+        XCTAssertNotNil(ImageRenderer(content: QuestionsCard(card: c.cards[1], other: .constant(""), figure: nil, onClose: {}, onAnswer: { _ in true }).frame(width: 320)).cgImage)
     }
 
     /// The server sends the tones ok, bad and muted (lib/project-cards.js TONES) and never "good": ok is green.
@@ -457,6 +457,47 @@ final class ProjectTests: XCTestCase {
             let view = TodoPanelView(panel: panel, adding: false, figure: nil, model: model, canvas: canvasOn, folder: nil, onResult: { _ in }).frame(width: 360)
             XCTAssertNotNil(ImageRenderer(content: view).cgImage, "the To-do draws, on the canvas \(canvasOn)")
         }
+    }
+
+    /// What is half-typed on a project's page stays that project's, and is back with it (#2638).
+    func testHalfTypedWordsStayWithTheirProject() {
+        let drafts = ProjectDrafts()
+        drafts[adding: "garden"] = ProjectDrafts.Adding(typed: "Water the roses", who: "ada", due: "2026-12-31")
+        drafts.field("garden", ProjectDrafts.decide, most: 10).wrappedValue = "No plastic pots"
+        XCTAssertEqual(drafts[adding: "taxes"].typed, "")
+        XCTAssertNil(drafts[adding: "taxes"].who)
+        XCTAssertNil(drafts[adding: "taxes"].due)
+        XCTAssertNil(drafts["taxes", ProjectDrafts.decide])
+        XCTAssertEqual(drafts[adding: "garden"].typed, "Water the roses")
+        XCTAssertEqual(drafts[adding: "garden"].who, "ada")
+        XCTAssertEqual(drafts["garden", ProjectDrafts.decide], "No plastic", "cut at its length")
+    }
+
+    /// A field opens with the words of its own to-do or card, and sent words leave it unless others were typed meanwhile.
+    func testTwoToDosAndTwoCardsHoldTheirOwnWords() {
+        let drafts = ProjectDrafts()
+        drafts["garden", ProjectDrafts.todo("t1")] = "Buy seeds"
+        XCTAssertNil(drafts["garden", ProjectDrafts.todo("t2")])
+        let first = drafts.field("garden", ProjectDrafts.card("k1"), start: "Rain", most: 200)
+        first.wrappedValue = "Rain this week"
+        XCTAssertEqual(drafts.field("garden", ProjectDrafts.card("k2"), start: "Sun", most: 200).wrappedValue, "Sun")
+        drafts.sent("garden", ProjectDrafts.card("k1"), "Rain")
+        XCTAssertEqual(first.wrappedValue, "Rain this week")
+        drafts.sent("garden", ProjectDrafts.card("k1"), "Rain this week")
+        XCTAssertEqual(first.wrappedValue, "Rain")
+    }
+
+    /// An ask left half-typed is found again in its own project, and a field closed on purpose stays closed.
+    func testAHalfTypedAskIsFoundInItsProjectOnly() {
+        let drafts = ProjectDrafts()
+        drafts["garden", ProjectDrafts.card("k2")] = "Sun this week"
+        XCTAssertEqual(drafts.ask("garden", cards: ["k1", "k2"]), "k2")
+        XCTAssertNil(drafts.ask("garden", cards: ["k1"]), "its card is gone")
+        XCTAssertNil(drafts.ask("taxes", cards: ["k1", "k2"]))
+        drafts["taxes", ProjectDrafts.card(nil)] = "Refunds"
+        XCTAssertEqual(drafts.ask("taxes", cards: []), ProjectCards.shared.NEW)
+        drafts.field("garden", ProjectDrafts.todo("t1"), most: 300, opened: true).wrappedValue = "late"
+        XCTAssertNil(drafts["garden", ProjectDrafts.todo("t1")])
     }
 
     /// Add a task reads a day or a rhythm at the end of the words (#1890): the row shows it in When with × to keep the words as text,

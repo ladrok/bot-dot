@@ -573,15 +573,17 @@ class ProjectDesk(
     fun restoreCard(project: String?, open: String?, refused: String?) =
         local.update { it.copy(open = open?.takeIf { project != null }, refused = refused, restoredFor = project) }
 
-    /** The ask field's Send: a new card, or the card's Change. Refused, the field opens again with the words. */
+    /** The ask field's Send: a new card, or the card's Change; whether botdot took it. Refused, the field opens again with the words, unless another project is shown by now (the phone keeps the words of each, #2638). */
     @Throws(Exception::class)
-    suspend fun ask(text: String) {
+    suspend fun ask(text: String): Boolean {
         val words = text.trim()
-        if (words.isEmpty()) return
-        val open = local.value.open ?: return
+        if (words.isEmpty()) return false
+        val open = local.value.open ?: return false
+        val of = cardsOf
         closeCard()
         val ok = call { if (open == ProjectCards.NEW) it.addCard(words) else it.changeCard(open, words) }
-        if (!ok) local.update { it.copy(open = open, refused = words) }
+        if (!ok && cardsOf == of) local.update { it.copy(open = open, refused = words) }
+        return ok
     }
 
     /** An answer to a card's question: a choice, or the words typed under them. */

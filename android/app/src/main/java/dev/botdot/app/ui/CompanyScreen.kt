@@ -211,6 +211,7 @@ internal fun CompanyScreen(app: BotDotApp, wide: Boolean, ways: CompanyWays = Co
         if (savedSources.isNotEmpty()) runCatching { dev.botdot.app.data.Api.JSON.decodeFromString(kotlinx.serialization.builtins.ListSerializer(SourceDraft.serializer()), savedSources) }.getOrNull()?.let { list -> u.sources.addAll(list.map { if (it.uploading) it.copy(failed = true) else it }) }
     } }
     LaunchedEffect(ui.sources.toList()) { savedSources = dev.botdot.app.data.Api.JSON.encodeToString(kotlinx.serialization.builtins.ListSerializer(SourceDraft.serializer()), ui.sources.toList()) }
+    KeepDrafts(app.projectDrafts)
     ui.spaces = spaces
     ui.railed = railed
     // The shared ProjectDesk (ADR 242), one per botdot reached, on a scope of its own that ends with it; a card's open

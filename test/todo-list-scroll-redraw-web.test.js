@@ -36,11 +36,11 @@ function page() {
     window: { BoardView: { busy: () => false, apply: () => { log.push('apply'); root.list.scrollTop = 0; } } }, globalThis: {},
     $: (sel) => (sel.startsWith('[data-cf-todo-list') && (!sel.includes('="') || sel.includes(`="${root.list?.dataset.cfTodoList}"`)) ? root.list : null),
     $$: (sel) => (sel === '[data-cf-filter]' ? root.filters : []),
-    Company: { onBoard: (_, k) => k === 'todo', pickHTML: () => '', gearHTML: () => '', tidyHTML: () => '', chiefHTML: () => '', railOn: () => false, redraw: () => { log.push('redraw'); ctx.home(root, { id: root.project, teams: [] }); } },
+    Company: { onBoard: (_, k) => k === 'todo', pickHTML: () => '', gearHTML: () => '', tidyHTML: () => '', chiefHTML: () => '', steps: {}, railOn: () => false, redraw: () => { log.push('redraw'); ctx.home(root, { id: root.project, teams: [] }); } },
     CompanyFloor: { floor: () => ({}) }, info: () => ({}), projectNeeds: () => [], needsHTML: () => '', teamsHTML: () => '', goalsHTML: () => '', floorHTML: () => '',
     todoPanelHTML: () => '', teamHTML: () => '', fieldHTML: () => '', lineHTML: () => '', checkinHTML: () => '',
   });
-  vm.runInContext(`let teamOpen = null, filter = 'all'; ${dispatchSrc}\n${homeSrc}\nfunction wire(root, c) { ${filterSrc} }\nthis.home = home; this.filterNow = () => filter;`, ctx);
+  vm.runInContext(`let teamOpen = null, filter = 'all', pick, dropped, changing, editing, menu, menuFor, sourceFor; const fresh = () => ({}); ${dispatchSrc}\n${homeSrc}\nfunction wire(root, c) { ${filterSrc} }\nthis.home = home; this.filterNow = () => filter;`, ctx);
   const draw = (id) => { root.project = id; ctx.home(root, { id, name: id, teams: [], day: 0 }); };
   return { root, log, draw, ctx };
 }

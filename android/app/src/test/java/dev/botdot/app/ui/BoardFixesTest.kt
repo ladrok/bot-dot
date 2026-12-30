@@ -49,7 +49,8 @@ class BoardFixesTest {
     @Test fun aRefusedAnswerUnlocksTheQuestionCardForAnotherTry() {
         val sent = mutableListOf<String>()
         var done: ((Boolean) -> Unit)? = null
-        rule.setContent { QuestionsCard(Modifier.fillMaxWidth(), asking, onAnswer = { text, d -> sent += text; done = d }, onClose = {}) }
+        rule.setContent { var typed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            QuestionsCard(Modifier.fillMaxWidth(), asking, typed, { typed = it }, onAnswer = { text, d -> sent += text; done = d }, onClose = {}) }
         rule.onNodeWithText("Week").performClick()
         rule.onNodeWithText("Month").performClick()
         assertEquals("locked while the answer is on its way", listOf("Week"), sent)

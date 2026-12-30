@@ -505,9 +505,9 @@ internal fun ByChief() {
 internal fun PlanCard(ui: CompanyUi, c: Company) {
     val p = LocalPaper.current
     val plan = dev.botdot.app.data.ProjectPlan.of(c) ?: return
-    var changing by rememberSaveable { mutableStateOf(false) }
-    var typed by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
+    val drafts = ui.app.projectDrafts
+    val typed = drafts[c.id, ProjectDrafts.CHANGE] // Change's field is open while it has a draft
+    var busy by remember(c.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(Radius.card).background(p.sunk).padding(Space.s12), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("This week"), color = p.text, fontSize = Type.s16, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -524,15 +524,15 @@ internal fun PlanCard(ui: CompanyUi, c: Company) {
             }
         }
         if (!plan.approved) {
-            if (changing) AskField(typed, { typed = it.take(1000) }, label = tr("Change"), button = tr("Send"), busy = busy, focus = true) {
+            if (typed != null) AskField(typed, { drafts[c.id, ProjectDrafts.CHANGE] = it.take(1000) }, label = tr("Change"), button = tr("Send"), busy = busy, focus = true) {
                 val text = typed.trim()
                 if (text.isEmpty()) return@AskField
                 val desk = ui.desk ?: return@AskField ui.tell(tr("Can't reach botdot."))
                 busy = true
-                ui.scope.launch { try { if (desk.changePlan(text)) { typed = ""; changing = false } } finally { busy = false } }
+                ui.app.scope.launch { try { if (desk.changePlan(text)) drafts[c.id, ProjectDrafts.CHANGE] = null } finally { busy = false } }
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                WordsButton(tr("Change")) { changing = true }
+                WordsButton(tr("Change")) { drafts[c.id, ProjectDrafts.CHANGE] = "" }
                 GoButton(tr("Approve"), busy = busy) { val desk = ui.desk ?: return@GoButton ui.tell(tr("Can't reach botdot.")); busy = true; ui.scope.launch { try { desk.approvePlan() } finally { busy = false } } }
             }
         }

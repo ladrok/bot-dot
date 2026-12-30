@@ -21,11 +21,12 @@ test('its jobs are listed with when they run, paused ones say so, and text is ne
   const t = jobs();
   await t.ctx.drawChiefJobs([
     { id: 'cj1', name: 'News <b>', task: 'Tell me what is new', when: 'Every weekday at 08:00', on: true },
-    { id: 'cj2', name: 'Weather', task: 'x'.repeat(200), when: 'Every day at 07:00', on: false },
+    { id: 'cj2', name: 'Weather', task: 'x'.repeat(200), when: 'Every day at 07:00', on: false, last: { status: 'missed', text: 'Did not run at 07:00: <asleep>.' } },
   ]);
   assert.match(t.box.innerHTML, /News &lt;b&gt;/);
   assert.match(t.box.innerHTML, /Every weekday at 08:00/);
   assert.match(t.box.innerHTML, /Every day at 07:00 · paused/);
+  assert.match(t.box.innerHTML, /Did not run at 07:00: &lt;asleep&gt;\./, 'a time it did not run at, in the server\'s words');
   assert.match(t.box.innerHTML, /x{160}…/, 'a long task is cut');
   assert.equal((t.box.innerHTML.match(/data-chief-job-on checked/g) || []).length, 1);
   assert.equal(t.calls.length, 0, 'the feed gave the list');

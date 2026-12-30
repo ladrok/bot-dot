@@ -15,6 +15,7 @@ data class ChiefJob(
     val on: Boolean = true,
     val `when`: String = "",
     val lastRunAt: String? = null,
+    val last: JobLast? = null,
 )
 
 @Serializable
@@ -28,8 +29,8 @@ object ChiefJobs {
 
     fun shows(features: Collection<String>?): Boolean = features?.contains(FEATURE) == true
 
-    /** When it runs, and "paused" when it is switched off. */
-    fun line(job: ChiefJob): String = job.`when` + if (job.on) "" else " · " + tr("paused")
+    /** When it runs, "paused" when it is switched off, and below it the server's line of a time it did not run at. */
+    fun line(job: ChiefJob): String = job.`when` + (if (job.on) "" else " · " + tr("paused")) + (job.last?.text?.let { "\n$it" } ?: "")
 
     /** The whole list a feed's `chief_jobs` carries, or null for another event or one this app can't read. */
     fun event(ev: FeedEvent): List<ChiefJob>? {

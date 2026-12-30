@@ -16,7 +16,7 @@ fs.mkdirSync(process.env.HOME);
 
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { waitFor } = require('./helpers');
+const { waitFor, startServer, restartServer, makeBot, readData, setQueue } = require('./helpers');
 const B = require('../lib/bots');
 const { withProblem } = require('../lib/problems');
 
@@ -123,4 +123,132 @@ test('a job switched off loses its next try', async () => {
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(B.listRuns({ botId: bot.id }).length, 1);
   done(bot);
+});
+
+// The runs of a bot that have started, and holding them: a try that takes longer than a minute (#2631).
+const hold = () => fs.writeFileSync(path.join(out, 'hold'), '');
+const letGo = () => fs.rmSync(path.join(out, 'hold'), { force: true });
+const count = (bot) => B.listRuns({ botId: bot.id }).length;
+const started = (bot, total) => waitFor(() => count(bot) === total, { what: `run ${total} of ${bot.name} to start` });
+const kept = () => JSON.parse(fs.readFileSync(path.join(B.DATA_DIR, 'queue.json'), 'utf8')).jobRetries || {};
+// The look at which a try is due: its minute, or the next one when the scheduler has looked at that already.
+const lookFor = (run) => B.tick(at(Math.max(Date.parse(run.retryAt), clock + 60_000)));
+// Five looks of the scheduler, a minute apart, from the clock's time on.
+async function lookOn(bot, total) {
+  for (let i = 0; i < 5; i++) B.tick(at(clock + 60_000));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(count(bot), total, 'no second start');
+  assert.deepEqual(B.queuedOf(bot.id), [], 'and nothing waits behind it');
+}
+
+test('a try that takes several minutes is started once, and its good end ends the tries', async () => {
+  busy();
+  const bot = botWith(`Slow ${++n}`);
+  B.tick(dueMinute(bot));
+  const first = (await runsOf(bot, 1))[0];
+  works(); hold();
+  try {
+    lookFor(first);
+    await started(bot, 2);
+    await lookOn(bot, 2);
+  } finally { letGo(); }
+  const second = (await runsOf(bot, 2))[0];
+  assert.equal(second.status, 'success');
+  assert.deepEqual(kept(), {});
+  B.tick(at(clock + 60_000));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(count(bot), 2, 'done once');
+  done(bot);
+});
+
+test('a long outage with slow tries: three tries, and the owner is told once', async () => {
+  busy();
+  const bot = botWith(`Outage ${++n}`);
+  B.tick(dueMinute(bot));
+  let runs = await runsOf(bot, 1);
+  for (let i = 0; i < 3; i++) {
+    hold();
+    try {
+      lookFor(runs[0]);
+      await started(bot, i + 2);
+      await lookOn(bot, i + 2);
+    } finally { letGo(); }
+    runs = await runsOf(bot, i + 2);
+    assert.equal(!!runs[0].retryAt, i < 2);
+  }
+  assert.deepEqual([runs[0].status, !!runs[0].quiet, runs[0].retried], ['error', false, 3]);
+  assert.equal(B.unreadOfBot(bot.id).unread, 1);
+  assert.deepEqual(kept(), {});
+  await lookOn(bot, 4);
+  done(bot);
+});
+
+test('"Run now" that works takes the waiting try away; one that fails leaves it', async () => {
+  busy();
+  const bot = botWith(`Manual ${++n}`);
+  const job = B.bots.get(bot.id).jobs[0];
+  B.tick(dueMinute(bot));
+  const first = (await runsOf(bot, 1))[0];
+  B.runJob(B.bots.get(bot.id), job, 'manual');
+  await runsOf(bot, 2);
+  assert.deepEqual(kept()[job.id], { tries: 1, at: first.retryAt });
+  works(); hold();
+  try {
+    // Still going as the try comes due: the try waits for its end.
+    B.runJob(B.bots.get(bot.id), job, 'manual');
+    await started(bot, 3);
+    lookFor(first);
+    await lookOn(bot, 3);
+  } finally { letGo(); }
+  await runsOf(bot, 3);
+  assert.deepEqual(kept(), {});
+  await lookOn(bot, 3);
+  done(bot);
+});
+
+test('a try that finds the queue full stays due, and starts once there is room', async () => {
+  busy();
+  const bot = botWith(`Full ${++n}`);
+  B.bots.update(bot.id, { jobs: [...B.bots.get(bot.id).jobs, ...Array.from({ length: 13 }, (_, i) => ({ name: `Other ${i}`, cron: '0 0 29 2 *', prompt: 'Else' }))] });
+  const [job, ...others] = B.bots.get(bot.id).jobs;
+  B.tick(dueMinute(bot));
+  const first = (await runsOf(bot, 1))[0];
+  works(); hold();
+  try {
+    // One goes (jobs go one at a time), ten wait: full.
+    for (const j of others.slice(0, 11)) B.runJob(B.bots.get(bot.id), j, 'manual');
+    assert.throws(() => B.runJob(B.bots.get(bot.id), others[11], 'manual'), { status: 429 });
+    lookFor(first);
+    assert.deepEqual(kept()[job.id], { tries: 1, at: first.retryAt });
+    assert.equal(B.jobLast(job.id), null, 'the line stays as it was');
+    assert.equal(B.takeJobAway(bot.id, `job:${others[10].id}`), true);
+    for (let i = 0; i < 3; i++) B.tick(at(clock + 60_000));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(B.DATA_DIR, 'queue.json'), 'utf8')).queues[bot.id].filter((x) => x.jobId === job.id).length, 1, 'it waits its turn once');
+  } finally { letGo(); }
+  const runs = await runsOf(bot, 12);
+  assert.equal(runs.filter((r) => r.jobId === job.id).length, 2);
+  assert.deepEqual(kept(), {});
+  done(bot);
+});
+
+test('a restart during a try: it carries on, is not started a second time, and its tries are still counted', async () => {
+  let srv = await startServer();
+  try {
+    const bot = await makeBot(srv, { name: 'Cut Off', emoji: '✂️' });
+    const add = await srv.asChief(`/bots/${bot.id}/jobs`, { method: 'POST', body: { kind: 'ai', name: 'Digest', cron: '0 0 29 2 *', prompt: 'Write it', assessment: 'Needs AI' } });
+    assert.equal(add.status, 201);
+    const entry = { tries: 2, at: new Date(Date.now() - 60_000).toISOString() };
+    const all = async () => (await srv.api(`/runs?botId=${bot.id}`)).data;
+    srv.hold();
+    srv = await restartServer(srv, (data) => setQueue(data, (q) => { q.jobRetries = { [add.data.id]: entry }; }));
+    await waitFor(async () => (await all()).length === 1, { what: 'the try to start' });
+    srv = await restartServer(srv); // lets the held run go, whose botdot is gone
+    srv.hold();
+    await waitFor(async () => (await all()).length === 2, { what: 'the try to carry on' });
+    assert.deepEqual(readData(srv.data, 'queue.json').jobRetries, { [add.data.id]: entry });
+    srv.unhold();
+    const runs = await waitFor(async () => { const r = await all(); return r.every((x) => x.status !== 'running') ? r : null; }, { what: 'it to end' });
+    assert.deepEqual(runs.map((r) => r.status).sort(), ['interrupted', 'success']);
+    assert.equal(readData(srv.data, 'queue.json').jobRetries, undefined);
+  } finally { srv.unhold(); await srv.stop(); }
 });

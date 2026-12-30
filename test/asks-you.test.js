@@ -246,7 +246,12 @@ test("a job's question is never quiet: it is in the chat with its answers, new, 
     assert.equal(jobs[asker.id].notify, 'report-only');
     // Both jobs come due as botdot starts; each run is held until its reply is set.
     srv.hold();
-    const due = (list) => (data) => setJobs(data, Object.fromEntries(list.map((b) => [jobs[b.id].id, { cron: '* * * * *' }])));
+    const due = (list) => (data) => {
+      setJobs(data, Object.fromEntries(list.map((b) => [jobs[b.id].id, { cron: '* * * * *' }])));
+      // The second start can fall in the minute of the first, whose jobs don't start again (#2634): here they do.
+      const scheduler = readData(data, 'scheduler.json');
+      if (scheduler) writeData(path.join(data, 'scheduler.json'), { ...scheduler, started: undefined });
+    };
     const had = new Set(); // the stand-in's runs this test has looked at, over its restarts
     const once = async (bot) => { // its scheduled run, started; the job runs no second time
       const rec = await srv.nextRun((x) => !had.has(x.n) && isRunOf(bot, `Check for ${bot.name}`)(x), `the job of ${bot.name}`);

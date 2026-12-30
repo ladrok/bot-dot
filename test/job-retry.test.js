@@ -9,6 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-retry-'));
 const out = path.join(dir, 'fake');
 fs.mkdirSync(out);
 Object.assign(process.env, {
+  BOT_DOT_RESTART_CARRY_ON: 'on',
   BOT_DOT_DATA: path.join(dir, 'data'), BOT_DOT_VAULT_KEY_FILE: path.join(dir, 'vault.key'), BOT_DOT_SEPARATE_USERS: '0', BOT_DOT_TRANSIENT_RETRY_MS: '1',
   CLAUDE_BIN: path.join(__dirname, 'fixtures', 'fake-claude.js'), FAKE_OUT: out, HOME: path.join(dir, 'home'), TZ: 'UTC',
 });
@@ -248,7 +249,8 @@ test('a restart during a try: it carries on, is not started a second time, and i
     assert.deepEqual(readData(srv.data, 'queue.json').jobRetries, { [add.data.id]: entry });
     srv.unhold();
     const runs = await waitFor(async () => { const r = await all(); return r.every((x) => x.status !== 'running') ? r : null; }, { what: 'it to end' });
-    assert.deepEqual(runs.map((r) => r.status).sort(), ['interrupted', 'success']);
+    assert.deepEqual(runs.map((r) => r.status), ['success', 'interrupted']);
+    assert.equal(runs[0].continues, runs[1].id);
     assert.equal(readData(srv.data, 'queue.json').jobRetries, undefined);
   } finally { srv.unhold(); await srv.stop(); }
 });

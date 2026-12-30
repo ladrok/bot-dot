@@ -1,6 +1,6 @@
 // install.sh on a stand-in machine (test/installer-helpers.js): what an account's snapshot is good for after a switch was
 // cut off while its new server was waited for (#2629).
-// Part 3 of 3 of the cut rollback tests: the parts run side by side (docs/decisions/2026-11-25-installer-tests-in-parts.md).
+// Part 3 of 4 of the cut rollback tests: the parts run side by side (docs/decisions/2026-11-25-installer-tests-in-parts.md).
 const { test } = require('node:test');
 if (require('./linux').linuxOnlyFile('install.sh uses GNU sed and stat')) return;
 const assert = require('node:assert/strict');

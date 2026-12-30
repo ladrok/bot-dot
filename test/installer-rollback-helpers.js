@@ -111,18 +111,18 @@ function upFor(m, said) {
   fs.rmSync(socket);
 }
 
-// Runs `start`, cut at its first step, then at its second, and so on until one isn't cut any more, each on the same
-// machine; after each, `then(n)`. Fails when there were fewer than `least` steps to cut.
-function atEveryStep(m, { from, least }, start, then) {
+// Runs `start`, cut at its step `first`, then `by` steps later, and so on until one isn't cut any more, each on the same
+// machine; after each, `then(n)`. Fails when it took fewer than `least` steps.
+function atEveryStep(m, { from, least, first = 1, by = 1 }, start, then) {
   m.keep();
-  for (let n = 1; ; n++) {
+  for (let n = first; ; n += by) {
     m.back();
     const cut = cutAt(m, n, { from });
     const done = start({ bins: cut.bins });
     uncut(m);
     if (cut.steps() < n) {
       assert.ok(done.status === 0, done.stderr);
-      assert.ok(n > least, `only ${n - 1} steps were cut`);
+      assert.ok(cut.steps() >= least, `it took only ${cut.steps()} steps`);
       return;
     }
     assert.notEqual(done.status, 0, `the run is ended at step ${n}`);
@@ -130,4 +130,22 @@ function atEveryStep(m, { from, least }, start, then) {
   }
 }
 
-module.exports = { NAMED, OLD, NEW, QUICK, stoppedWaiting, upFor, write, holds, machine, atEveryStep };
+// A switch whose new server doesn't answer, stopped at every second step from `first`, and then started again.
+function failedSwitch(t, first) {
+  const m = machine(t);
+  m.ask('UPDATE', NAMED);
+  atEveryStep(m, { from: 'case "$*" in *snapshot.new*) true ;; *) false ;; esac', least: 16, first, by: 2 },
+    (options) => m.requested([NEW], options),
+    (n) => {
+      assert.ok(holds(m.at('data'), 'before') || holds(m.at('snapshot', 'data'), 'before'), `step ${n}: the whole data is on the disk`);
+      m.ask('bob');
+      const done = m.requested([NEW]);
+      assert.equal(done.status, 0, done.stderr);
+      const said = `step ${n}:\n${done.said}\n${done.stderr}`;
+      assert.ok(holds(m.at('data'), 'before'), `every file is back, ${said}`);
+      assert.equal(m.version(), OLD, `its version is back, ${said}`);
+      assert.deepEqual(m.left(), [], `nothing of it is left, ${said}`);
+    });
+}
+
+module.exports = { NAMED, OLD, NEW, QUICK, stoppedWaiting, upFor, write, holds, machine, atEveryStep, failedSwitch };

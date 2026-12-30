@@ -3586,7 +3586,8 @@ settle() {
         valid_share "$@" || set -- $DEFAULT_SHARE
         disk "$n" "$3"
         share "$n" "$1" "$2"
-        rm -rf -- "${ACCOUNTS:?}/${n:?}/snapshot.old"
+        # What a stop in the middle of a snapshot's making or delete left.
+        rm -rf -- "${ACCOUNTS:?}/${n:?}/snapshot.new" "${ACCOUNTS:?}/${n:?}/snapshot.old"
         ok "The account $n is made already, and runs, with its share: $1 CPUs, $2 GB of RAM, $3 GB of disk"
       elif [ -f "$ACCOUNTS/$n/compose.yaml" ]; then
         say "Starting the account $n again, which the admin resumed or which stopped"

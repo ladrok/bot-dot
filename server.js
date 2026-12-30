@@ -7,6 +7,14 @@ const ACCOUNT = process.env.BOT_DOT_ACCOUNT || '';
 const FRONT_DOOR_SOCKET = process.env.BOT_DOT_FRONT_DOOR_SOCKET || '';
 // A restore staged before the last restart goes in place first, before anything opens the data.
 require('./lib/backup').applyPendingRestore(process.env.BOT_DOT_DATA || require('path').join(__dirname, 'data'));
+const { isFull } = require('./lib/disk-space');
+// A full disk never ends the server (#2630): what could not be saved in a callback is logged, and the rest goes on. Any other error
+// that nothing caught ends it, as Node does by itself, and so does one while it starts: half a server would answer nothing.
+let up = false;
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  if (!up || !isFull(e)) process.exit(1);
+});
 const http = require('http');
 const held = require('./lib/held');
 const fs = require('./lib/principal-fs');
@@ -1267,6 +1275,7 @@ async function respond(req, res) {
     await handle(req, res);
   } catch (e) {
     // A bad address, a body that's too big, a bug: answer this request, and keep serving the others.
+    if (isFull(e)) e = httpError(507, e.message); // send says it plainly
     if (!e.status) console.error(`[http] ${req.method} ${String(diagnosticPath).slice(0, 200)}: ${e.stack || e.message}`);
     if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong' });
     else res.destroy();
@@ -1479,6 +1488,7 @@ if (FRONT_DOOR_SOCKET) {
 } else console.log('No front door socket (BOT_DOT_FRONT_DOOR_SOCKET): nobody can use this botdot server as its owner.');
 
 server.listen(PORT, HOST, () => {
+  up = true;
   held.watch(); // a held event loop is logged with what held it (lib/held.js)
   if (!UPDATES_BY_ADMIN) updates.start();
   backups.start();

@@ -65,3 +65,17 @@ test('the weekly review whose time passed in the sleep runs once, and not when i
   B.look(at('10:30:10'));
   assert.equal(reviews, 2, 'switched off');
 });
+
+test('on a full disk every job missed in the sleep still says so, and none from before it (#2630)', (t) => {
+  const bot = B.bots.create({ name: 'Full', emoji: '💾', prompt: 'Do the task.', jobs: [{ ...AI, name: 'One', cron: '10 11 * * *' }, { ...AI, name: 'Two', cron: '15 11 * * *' }] });
+  const told = [];
+  B.onChiefJobsMissed((from) => told.push(from));
+  B.look(at('11:00:10'));
+  told.length = 0;
+  t.mock.method(fs, 'writeFileSync', () => { throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' }); });
+  B.look(at('11:01:10'));
+  B.look(at('11:02:10'));
+  B.look(at('11:30:10'));
+  assert.deepEqual(told, [at('11:02:00')], 'from the last look, which the disk does not have');
+  assert.deepEqual(jobsOf(bot).map((j) => B.jobLast(j.id, at('11:30:10'))?.status), ['missed', 'missed']);
+});

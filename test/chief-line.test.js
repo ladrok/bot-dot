@@ -150,11 +150,17 @@ test('the Chief\'s line changes at most once a second, the last change always go
   play(result('c'), use('Bash', { command: 'ls' }, 'd'));
   await sleep(150);
   await srv.api(`/chief/chats/${chat.id}/stop`, { method: 'POST' });
+  // Its second began no sooner than EVERY after `played`, so it was still held if the reply is stopped by then. A
+  // busy machine may stop it only after that second: then its words may have gone out before Stop.
   await waitFor(async () => !(await read()).busy);
+  const held = Date.now() - played < 2 * EVERY - 20;
   assert.equal(await activity(), undefined);
   await sleep(EVERY + 200);
   assert.equal(await activity(), undefined, 'nothing writes it back');
-  assert.deepEqual(live.texts(), ['Searching the web', 'Reading nytimes.com']);
+  const drawn = live.texts();
+  assert.deepEqual(drawn.slice(0, 2), ['Searching the web', 'Reading nytimes.com']);
+  if (held) assert.equal(drawn.length, 2, 'never sent');
+  else assert.ok(drawn.slice(2).every((x) => ['Thinking', 'Running a command'].includes(x)), JSON.stringify(drawn));
   assert.equal(live.events.at(-1).type, 'done');
 });
 

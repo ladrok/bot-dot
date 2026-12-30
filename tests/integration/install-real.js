@@ -1011,6 +1011,26 @@ const cases = [
       assert.equal(pinned(), two, 'it runs the version it ran');
       assert.equal(marker(), 'release-2', 'with its data as it was before the switch');
       answers(machine);
+
+      // #2629: root's step ended by force once the rollback began, and the folders as a stop between the two renames
+      // leaves them: no data folder, and the data in the snapshot. Under the installer's own lock, so that no run of
+      // root's step gets in between.
+      stage.step('the same switch, stopped in the middle of its rollback: the next start finishes it');
+      machine.exec('touch', `${REQUESTS}/SWITCH-${ADMIN}`);
+      machine.exec('timeout', '600', 'sh', '-c', `
+        until [ -f ${HOME}/snapshot/rollback ]; do sleep 0.05; done
+        pkill -9 -f 'bin/install[.]sh --requested'
+        exec 9> /run/botdot-accounts/install.lock && flock 9 || exit 1
+        [ -f ${HOME}/snapshot/rollback ] && [ -d ${HOME}/data.after ] || { echo 'the rollback ended before it was stopped' >&2; exit 1; }
+        [ -d ${HOME}/snapshot/data ] || mv ${HOME}/data ${HOME}/snapshot/data
+        rm -f ${STATUS}/account-${ADMIN}.json.new
+        touch ${REQUESTS}/${ADMIN}`);
+      const finished = await until('the rollback to be finished', () => { const a = read(`${STATUS}/account-${ADMIN}.json`); return a && a.state !== 'waiting' && a.state !== 'switching' && a; }, 15 * 60_000);
+      assert.equal(finished.state, 'rolledback', JSON.stringify(finished));
+      assert.equal(pinned(), two, 'it runs the version it ran');
+      assert.equal(marker(), 'release-2', 'with its data as it was before the switch');
+      assert.equal(machine.exec('sh', '-c', `ls -A ${HOME} | grep -E '^(snapshot|data[.])' || true`), '', 'and nothing of the rollback is left');
+      answers(machine);
     },
   },
 ];

@@ -473,6 +473,33 @@ trim_disk() {
   mkdir -p "$RUN/load" && touch "$RUN/load/$1.trimmed"
 }
 
+# own_snapshot NAME: the account's snapshot folder, when it has one this step made: root's own folder (the account's
+# user, who owns its home, can rename one but can't make one root's), with the compose.yaml and .env in it. Its data is
+# in it too until a rollback moved it back.
+own_snapshot() {
+  so_s="$ACCOUNTS/$1/snapshot"
+  [ -d "$so_s" ] && [ ! -L "$so_s" ] && [ "$(stat -c %u "$so_s")" = "$(stat -c %u "$ACCOUNTS")" ] || return 1
+  [ -f "$so_s/compose.yaml" ] && [ ! -L "$so_s/compose.yaml" ] && [ -f "$so_s/.env" ] && [ ! -L "$so_s/.env" ] || return 1
+  printf '%s' "$so_s"
+}
+# snapshot_of NAME: the same, with its data in it.
+snapshot_of() {
+  so_own="$(own_snapshot "$1")" && [ -d "$so_own/data" ] && [ ! -L "$so_own/data" ] || return 1
+  printf '%s' "$so_own"
+}
+# up_now NAME: the account's botdot server answers now.
+up_now() { curl -fsS -o /dev/null --max-time 5 -H "X-Botdot-Account: $1" --unix-socket "$SOCKETS/$1/botdot.sock" http://botdot/api/version </dev/null 2>/dev/null; }
+# half_switched NAME: the account's snapshot is whole, and its botdot server wasn't seen to answer since it was made: a switch
+# was cut off, and its data may be half changed by the new version. The file half-switched says so, from the snapshot's
+# making. Without it the data is the owner's newest, and nothing takes the account back by itself.
+half_switched() { hs_s="$(snapshot_of "$1")" && [ -f "$hs_s/half-switched" ]; }
+# seen_up NAME: when the account's server answers now, the data it runs on is its newest from here on, so what would
+# replace it goes: the half-switched file and, of a rollback cut off after its data was moved, what it ran before that.
+seen_up() {
+  su_s="$(own_snapshot "$1")" && { [ -f "$su_s/half-switched" ] || [ -d "$su_s/ran" ]; } && up_now "$1" || return 0
+  if [ ! -f "$su_s/rollback" ]; then rm -f -- "${su_s:?}/half-switched"
+  elif [ ! -d "$su_s/data" ]; then rm -rf -- "${su_s:?}/ran"; fi
+}
 # write_load: the machine's load, and each account's use of its share, measured from outside the accounts, for the
 # admin page: LOAD/machine.json and LOAD/account-<account>.json (lib/front-door/load.js reads them). CPU is how many CPUs the
 # account used since the last time (from its unit's CPU time), RAM what its unit holds less its file cache, computers whether its one
@@ -525,9 +552,12 @@ write_load() {
     fi
     computers=''
     [ ! -S "$RUN/$n/docker.sock" ] || computers="$(env DOCKER_HOST="unix://$RUN/$n/docker.sock" docker ps -q --filter label=botdot.computer=account --filter status=running </dev/null 2>/dev/null | wc -l | tr -d ' ' || true)"
+    # A switch or rollback cut off left its snapshot, and the account came up by itself.
+    seen_up "$n"
     size='' used='' full=false
     if mountpoint -q "$ACCOUNTS/$n" 2>/dev/null; then
-      [ -n "$(find "$RUN/load/$n.trimmed" -mmin -1440 2>/dev/null)" ] || trim_disk "$n"
+      # With what a stop in the middle of a snapshot's delete left.
+      [ -n "$(find "$RUN/load/$n.trimmed" -mmin -1440 2>/dev/null)" ] || { rm -rf -- "${ACCOUNTS:?}/${n:?}/snapshot.old"; trim_disk "$n"; }
       # shellcheck disable=SC2046
       set -- $(df -Pk "$ACCOUNTS/$n" 2>/dev/null | awk 'NR == 2 { printf "%.0f %.0f %.0f", $2 * 1024, $3 * 1024, $4 * 1024 }' || true)
       size="${1:-}" used="${2:-}"
@@ -3072,13 +3102,27 @@ compose_up() {
 # account of much data would live on a nearly full one. So a rollback request finds one only after a switch that
 # didn't finish. None is made when the account's disk wouldn't keep a fifth free after it: the account then switches
 # without one.
-# snapshot_of NAME: the account's snapshot folder, when it has one this step made: root's own folder (the account's
-# user, who owns its home, can rename one but can't make one root's), with the data, compose.yaml and .env in it.
-snapshot_of() {
-  so_s="$ACCOUNTS/$1/snapshot"
-  [ -d "$so_s" ] && [ ! -L "$so_s" ] && [ "$(stat -c %u "$so_s")" = "$(stat -c %u "$ACCOUNTS")" ] || return 1
-  [ -d "$so_s/data" ] && [ ! -L "$so_s/data" ] && [ -f "$so_s/compose.yaml" ] && [ ! -L "$so_s/compose.yaml" ] && [ -f "$so_s/.env" ] && [ ! -L "$so_s/.env" ] || return 1
-  printf '%s' "$so_s"
+#
+# A rollback puts the data back by renaming, never by copying, so that whatever stops it (#2629) leaves every file on
+# the disk: the account's data is set aside as `data.after`, the snapshot's becomes its data, then the snapshot's
+# compose.yaml and .env are copied over its own. From before the first rename until the rolled back server answers, the
+# snapshot folder holds a mark, `rollback`: the next start, switch or rollback request of an account with that mark
+# finishes the rollback first. So does the mark of a switch cut off (half_switched), and an account with no data folder.
+# Nothing else does: files a finished switch leaves behind too must never start one, as it drops newer chats.
+# (own_snapshot and snapshot_of, which find an account's, are above write_load.)
+# rollback_cut NAME: a rollback of the account NAME began and didn't end.
+rollback_cut() { rc_s="$(own_snapshot "$1")" && [ -f "$rc_s/rollback" ]; }
+# drop_snapshot NAME: its snapshot goes. Renamed first, so that a stop while it is deleted leaves no half of one that
+# looks whole.
+drop_snapshot() {
+  ds_home="${ACCOUNTS:?}/${1:?}"
+  rm -rf -- "${ds_home:?}/snapshot.old"
+  [ ! -e "$ds_home/snapshot" ] && [ ! -L "$ds_home/snapshot" ] || mv -T -- "$ds_home/snapshot" "$ds_home/snapshot.old"
+  rm -rf -- "${ds_home:?}/snapshot.old"
+}
+# older_back NAME: a snapshot set aside for a new one (snapshot.before, account) is the account's snapshot again, once the new one went.
+older_back() {
+  [ ! -d "${ACCOUNTS:?}/${1:?}/snapshot.before" ] || [ -e "$ACCOUNTS/$1/snapshot" ] || mv -T -- "$ACCOUNTS/$1/snapshot.before" "$ACCOUNTS/$1/snapshot"
 }
 # take_snapshot NAME: the account NAME's snapshot, made now ($A is its Docker). What fails leaves it running the version
 # it runs, and stops its switch. With rsync it is copied twice: once while its botdot server runs, which takes as long
@@ -3087,7 +3131,8 @@ snapshot_of() {
 # the server is stopped for one whole copy.
 take_snapshot() {
   ts_home="$ACCOUNTS/$1"
-  rm -rf -- "$ts_home/snapshot" "$ts_home/snapshot.new"
+  drop_snapshot "$1"
+  rm -rf -- "${ts_home:?}/snapshot.new"
   # Room for it, with a fifth of its disk left after it: else it switches without one, and can't be rolled back.
   ts_data="$(du -sk "$ts_home/data" 2>/dev/null | awk '{ print $1 }' || true)"
   ts_disk="$(df -Pk "$ts_home" 2>/dev/null | awk 'NR == 2 { print $2, $4 }' || true)"
@@ -3111,19 +3156,95 @@ take_snapshot() {
     rm -rf -- "$ts_home/snapshot.new"
     mkdir -m 700 "$ts_home/snapshot.new" && cp -a "$ts_home/data" "$ts_home/snapshot.new/data"
   fi
-  if [ "$?" = 0 ] && cp -p "$ts_home/compose.yaml" "$ts_home/.env" "$ts_home/snapshot.new/" && date -u +%Y-%m-%dT%H:%M:%SZ > "$ts_home/snapshot.new/at"; then
-    mv "$ts_home/snapshot.new" "$ts_home/snapshot"
+  if [ "$?" = 0 ] && cp -p "$ts_home/compose.yaml" "$ts_home/.env" "$ts_home/snapshot.new/" && date -u +%Y-%m-%dT%H:%M:%SZ > "$ts_home/snapshot.new/at" \
+    && { ! grep -qs '^half_switched()' "$BIN/install.sh" || touch "$ts_home/snapshot.new/half-switched"; } && on_disk "$ts_home/snapshot.new"; then
+    # (half-switched: only where the machine's own copy of this script, whose load run takes it away, knows it.)
+    mv -T -- "$ts_home/snapshot.new" "$ts_home/snapshot"
   else
     rm -rf -- "$ts_home/snapshot.new"
     compose_up "$ts_home" || true
     die "Couldn't keep a snapshot of its data (is its disk full?), so it wasn't switched."
   fi
 }
-# restore_data NAME SNAPSHOT: the account NAME's data folder is the snapshot's again; its botdot server is stopped first.
-restore_data() {
-  $A compose --project-directory "$ACCOUNTS/$1" stop bot-dot </dev/null >/dev/null 2>&1 || true
-  rm -rf -- "$ACCOUNTS/$1/data"
-  cp -a "$2/data" "$ACCOUNTS/$1/data"
+# on_disk PATH: what was written on PATH's file system is on the disk, not only in memory, so that a power cut keeps it.
+on_disk() { sync -f "$1" 2>/dev/null || sync; }
+# image_there IMAGE: the image IMAGE, which an account ran before, is in its Docker ($A): downloaded again when the
+# cleanup after a switch removed it, pinned by the digest that was checked when it was installed.
+image_there() {
+  [ -n "$1" ] && ! $A image inspect "$1" </dev/null >/dev/null 2>&1 || return 0
+  [ -n "$(registry_of "$1")" ] && pull "$1" "$A"
+}
+# files_from FOLDER HOME: the compose.yaml and .env in FOLDER (root's own) become those of the account in HOME, each
+# whole at once.
+files_from() {
+  for ff in compose.yaml .env; do cp -p -- "$1/$ff" "$1/$ff.put" || return 1; done
+  on_disk "$1" || return 1
+  for ff in compose.yaml .env; do mv -fT -- "$1/$ff.put" "$2/$ff" || return 1; done
+}
+# put_back NAME SNAPSHOT: the account NAME's data, compose.yaml and .env are the snapshot's again, and the data it had is
+# set aside as data.after; its botdot server is stopped first. Run again after a stop at any point, it goes on from there.
+put_back() {
+  pb_home="${ACCOUNTS:?}/${1:?}"
+  $A compose --project-directory "$pb_home" stop bot-dot </dev/null >/dev/null 2>&1 || true
+  if [ ! -f "$2/rollback" ]; then
+    # Set aside by a rollback before this one, and in the way. With no data beside it, it is what the account has.
+    [ ! -e "$pb_home/data" ] || rm -rf -- "${pb_home:?}/data.after" || return 1
+    touch "$2/rollback" && on_disk "$2" || return 1
+  fi
+  if [ -d "$2/data" ]; then
+    if [ -e "$pb_home/data" ] || [ -L "$pb_home/data" ]; then
+      # Set aside already: this one is a new folder something made in its place (Docker, for a container it started).
+      if [ -e "$pb_home/data.after" ] || [ -L "$pb_home/data.after" ]; then rm -rf -- "${pb_home:?}/data" || return 1
+      else mv -T -- "$pb_home/data" "$pb_home/data.after" || return 1; fi
+    fi
+    mv -T -- "$2/data" "$pb_home/data" || return 1
+  fi
+  files_from "$2" "$pb_home" && on_disk "$pb_home"
+}
+# rolled_back NAME: the server on the account's snapshot answers, so what was set aside goes, then the snapshot and its mark.
+rolled_back() {
+  rm -rf -- "${ACCOUNTS:?}/${1:?}/data.after"
+  drop_snapshot "$1"
+  older_back "$1"
+  trim_disk "$1"
+}
+# finish_rollback NAME: the account NAME back to its snapshot, whose rollback or switch was cut off: 0 once its botdot
+# server answers there. One that doesn't, of a rollback that was asked for, gets what it ran just before back, as in
+# rollback_one, and FR_KEPT is 1. 1 when no server answers: nothing is deleted then.
+finish_rollback() {
+  FR_KEPT=''
+  fr_s="$(own_snapshot "$1")" || return 1
+  say "Taking the account $1 back to its snapshot, as its switch or rollback was cut off"
+  # Left by a rollback asked for that ended before its mark: it says nothing of this one.
+  [ -f "$fr_s/rollback" ] || rm -rf -- "${fr_s:?}/ran"
+  image_there "$(get_env "$fr_s/.env" BOT_DOT_IMAGE)" || warn "Couldn't download the version the account $1 ran before$(because)."
+  if put_back "$1" "$fr_s"; then
+    compose_up "$ACCOUNTS/$1" || true
+    if answers "$SOCKETS/$1" "$ACCOUNTS/$1"; then
+      rolled_back "$1"
+      ok "The account $1 is back on its snapshot, and runs the version it ran before"
+      return 0
+    fi
+  else warn "Couldn't put back the snapshot of the account $1 (is its disk full?)."; fi
+  [ -d "$fr_s/ran" ] || return 1
+  warn "The account $1's botdot server didn't start from its snapshot, so it goes back to what it ran."
+  FR_KEPT=1
+  undo_rollback "$1" "$fr_s" || return 1
+  compose_up "$ACCOUNTS/$1" || true
+  answers "$SOCKETS/$1" "$ACCOUNTS/$1" && seen_up "$1"
+}
+# undo_rollback NAME SNAPSHOT: the account NAME has what it ran before its rollback again, and the snapshot its data. The
+# mark goes last: a stop before that leaves a rollback cut off, which the next start finishes.
+undo_rollback() {
+  ur_home="$ACCOUNTS/$1"
+  [ -f "$2/ran/compose.yaml" ] && [ -f "$2/ran/.env" ] || return 1
+  $A compose --project-directory "$ur_home" stop bot-dot </dev/null >/dev/null 2>&1 || true
+  if [ -d "$ur_home/data.after" ]; then
+    [ -d "$2/data" ] || mv -T -- "$ur_home/data" "$2/data" || return 1
+    mv -T -- "$ur_home/data.after" "$ur_home/data" || return 1
+  fi
+  files_from "$2/ran" "$ur_home" && on_disk "$ur_home" || return 1
+  rm -f -- "${2:?}/rollback"
 }
 
 # egress_guard: on a managed machine (ADR 154, #984), what the accounts' computers can't reach. A computer's traffic
@@ -3227,6 +3348,10 @@ account() {
   folder="$SOCKETS/$name"
   run="$RUN/$name"
   A="env DOCKER_HOST=unix://$run/docker.sock docker"
+  # Seen before anything here restarts its Docker.
+  was_up=''
+  ! up_now "$name" || was_up=1
+  seen_up "$name"
 
   # Its disk, mounted as its home before anything is in it.
   disk "$name" "$3"
@@ -3304,6 +3429,34 @@ JSON
     setfacl -m "u:$EMBED_USER:wx,m::wx" "$embed_folder" </dev/null || die "Couldn't let the shared embedding server into $embed_folder."
   fi
 
+  # What a stop in the middle of a copy or a delete left.
+  rm -rf -- "${home:?}/snapshot.new" "${home:?}/snapshot.old"
+  older_back "$name"
+  # A rollback cut off ends first (#2629). So does a switch cut off, unless this starts the very version it was to: no
+  # other one runs on data that one may have half changed. And an account whose data is only in its snapshot gets it
+  # back: a new, empty data folder would pass for the account's.
+  asked='' # the rollback was a request's, whose status file it ends
+  ! rollback_cut "$name" || [ ! -d "$home/snapshot/ran" ] || asked=1
+  seen_up "$name"
+  if rollback_cut "$name" || { [ ! -e "$home/data" ] && snapshot_of "$name" >/dev/null; } \
+    || { half_switched "$name" && { [ "$(get_env "$home/.env" BOT_DOT_IMAGE)" != "$IMAGE" ] || [ "$(get_env "$home/snapshot/.env" BOT_DOT_IMAGE)" = "$IMAGE" ]; }; }; then
+    if finish_rollback "$name"; then
+      was_up=1
+      # Only started (settle), it stays on that version; an update or an install goes on to the new one.
+      if [ -n "${STARTING:-}" ]; then
+        if [ -z "$asked" ] && [ ! -f "$DOOR/status/account-$name.json" ]; then :
+        elif [ -n "$FR_KEPT" ]; then account_said "$name" kept '"error":"Its botdot server did not start from its snapshot, so it runs the version it ran."'
+        else account_said "$name" rolledback; fi
+        return 0
+      fi
+    elif [ -n "${STARTING:-}" ] || { rollback_cut "$name" && { [ ! -d "$home/data" ] || [ -d "$home/snapshot/data" ] || [ -d "$home/snapshot/ran" ]; }; }; then
+      ACCOUNT_RESULT=failed
+      die "Its botdot server didn't start from its snapshot. Its data is kept. See what went wrong with: sudo DOCKER_HOST=unix://$run/docker.sock docker compose --project-directory $home logs"
+    # The new version may start where the old one doesn't. The account's data is the snapshot's, whole: what was set aside
+    # for it goes now, to leave its room to the snapshot of this switch.
+    elif rollback_cut "$name"; then rm -rf -- "${home:?}/data.after"; fi
+  fi
+
   hand_images "$name"
 
   # Its botdot server, from the compose file and the settings of this run.
@@ -3313,8 +3466,15 @@ JSON
   rm -f "$home/compose.yaml.before" "$home/.env.before"
   snapped=''
   if [ -f "$home/compose.yaml" ] && [ -f "$aenv" ]; then
+    # The version a cut off switch was to, again: its snapshot stays the one to go back to.
+    if half_switched "$name"; then snapped=1
     # A switch to another signed version keeps a snapshot of its data first (#979).
-    if [ -n "$REGISTRY" ] && [ -d "$home/data" ] && [ "$(get_env "$aenv" BOT_DOT_IMAGE)" != "$IMAGE" ]; then ! take_snapshot "$name" || snapped=1; fi
+    elif [ -n "$REGISTRY" ] && [ -d "$home/data" ] && [ "$(get_env "$aenv" BOT_DOT_IMAGE)" != "$IMAGE" ]; then
+      # A server that doesn't answer may have lost data that only the snapshot already there has: that one is set aside.
+      if [ -n "$was_up" ] || up_now "$name"; then rm -rf -- "${home:?}/snapshot.before"
+      elif snapshot_of "$name" >/dev/null && [ ! -e "$home/snapshot.before" ]; then mv -T -- "$home/snapshot" "$home/snapshot.before"; fi
+      ! take_snapshot "$name" || snapped=1
+    fi
     cp -p "$home/compose.yaml" "$home/compose.yaml.before"
     cp -p "$aenv" "$home/.env.before"
   fi
@@ -3357,16 +3517,28 @@ JSON
     $A compose --project-directory "$home" logs --no-color --tail 40 </dev/null 2>&1 | sed 's/^/    /' || true
     warn "The account $name's new botdot server didn't start, so it goes back to the version it ran."
     # Its data as the snapshot kept it, in case the new version changed it already.
-    if [ -n "$snapped" ] && snap="$(snapshot_of "$name")"; then restore_data "$name" "$snap"; say "  Its data is the snapshot's again."; fi
-    mv "$home/compose.yaml.before" "$home/compose.yaml"
-    mv "$home/.env.before" "$aenv"
+    if [ -n "$snapped" ] && snap="$(snapshot_of "$name")"; then
+      image_there "$(get_env "$snap/.env" BOT_DOT_IMAGE)" || warn "Couldn't download the version the account $name ran before$(because)."
+      rm -rf -- "${snap:?}/ran"
+      put_back "$name" "$snap" || { ACCOUNT_RESULT=failed; die "Couldn't put its snapshot back (is its disk full?). It is kept, and the next start tries again."; }
+      say "  Its data is the snapshot's again."
+      rm -f "${home:?}/compose.yaml.before" "${home:?}/.env.before"
+    else
+      snapped=''
+      mv "$home/compose.yaml.before" "$home/compose.yaml"
+      mv "$home/.env.before" "$aenv"
+    fi
     compose_up "$home" || true
     answers "$folder" "$home" || { ACCOUNT_RESULT=failed; die "Its botdot server didn't start, neither the new version nor the one it ran. See what went wrong with: sudo DOCKER_HOST=unix://$run/docker.sock docker compose --project-directory $home logs"; }
+    [ -z "$snapped" ] || rolled_back "$name"
     die "Its new botdot server didn't start, so it runs the version it ran before."
   fi
   rm -f "$home/compose.yaml.before" "$home/.env.before"
-  # Its snapshot was for a new server that doesn't start: it answers, so the copy of its data goes.
-  rm -rf -- "$home/snapshot"
+  # Its snapshot was for a new server that doesn't start: it answers, so the copy of its data goes. One from before
+  # this run, of an account that didn't answer then, stays for a rollback request until a run that finds the server answering: only its owner
+  # can tell whether anything is missing.
+  if [ -n "$snapped$was_up" ] || rollback_cut "$name"; then drop_snapshot "$name"; fi
+  older_back "$name"
   trim_disk "$name"
   ok "The account $name is running"
   # One that waited, or was switching, runs the version the front door pins now (ADR 053).
@@ -3409,14 +3581,18 @@ settle() {
       # Its Docker answers when it runs: suspending stops it. One that runs gets its share now. One whose Docker runs
       # but whose botdot server doesn't answer (the front door asks when it finds it down) is started again below.
       if [ -f "$ACCOUNTS/$n/compose.yaml" ] && env DOCKER_HOST="unix://$RUN/$n/docker.sock" docker info </dev/null >/dev/null 2>&1 \
-        && curl -fsS -o /dev/null --max-time 5 -H "X-Botdot-Account: $n" --unix-socket "$SOCKETS/$n/botdot.sock" http://botdot/api/version </dev/null 2>/dev/null; then
+        && ! rollback_cut "$n" && up_now "$n"; then
         # shellcheck disable=SC2086 # three numbers
         valid_share "$@" || set -- $DEFAULT_SHARE
         disk "$n" "$3"
         share "$n" "$1" "$2"
+        # What a stop in the middle of a snapshot's making or delete left.
+        rm -rf -- "${ACCOUNTS:?}/${n:?}/snapshot.new" "${ACCOUNTS:?}/${n:?}/snapshot.old"
         ok "The account $n is made already, and runs, with its share: $1 CPUs, $2 GB of RAM, $3 GB of disk"
       elif [ -f "$ACCOUNTS/$n/compose.yaml" ]; then
         say "Starting the account $n again, which the admin resumed or which stopped"
+        # For account: it only starts what is there, so one it has to take back to its snapshot stays on that version.
+        STARTING=1
         account "$n" "$@"
       else
         say "Making the account $n, which a sign-up link made at the front door"
@@ -3499,7 +3675,8 @@ update_all() {
 
 # switch_one NAME: the account NAME alone switched to the version the front door pins (ADR 053), as its owner or the
 # admin asked with "Update now", or the front door when its deadline passed: the version the admin's update downloaded
-# into its Docker already, with ADR 044's way back. One that runs it already, or doesn't run, is left as it is. How it
+# into its Docker already, with ADR 044's way back. One that runs it already, or doesn't run, is left as it is, but for one
+# whose last switch or rollback was cut off, which this finishes. How it
 # went is in status/account-NAME.json, and why it wasn't in this step's log.
 switch_one() {
   so_state="$(door_state "$1")"
@@ -3510,7 +3687,8 @@ switch_one() {
     account_said "$1" kept '"error":"Its botdot server was not running, so it was not switched. Ask the admin."'
     return 0
   fi
-  if [ "$(get_env "$ACCOUNTS/$1/.env" BOT_DOT_IMAGE)" = "$IMAGE" ]; then
+  seen_up "$1"
+  if [ "$(get_env "$ACCOUNTS/$1/.env" BOT_DOT_IMAGE)" = "$IMAGE" ] && ! rollback_cut "$1" && ! half_switched "$1"; then
     account_said "$1" updated
     ok "The account $1 runs the newest version already"
     return 0
@@ -4022,46 +4200,41 @@ rollback_one() {
     warn "The account $1's Docker isn't running, so it wasn't rolled back."
     return 0
   fi
-  if ! ro_snap="$(snapshot_of "$1")"; then
+  seen_up "$1"
+  older_back "$1"
+  # One cut off is finished: what the account ran just before is in its snapshot folder already.
+  ro_cut=''
+  if rollback_cut "$1"; then ro_cut=1 ro_snap="$(own_snapshot "$1")"
+  elif ! ro_snap="$(snapshot_of "$1")"; then
     account_said "$1" kept '"error":"It has no snapshot to go back to."'
     warn "The account $1 has no snapshot to go back to."
     return 0
   fi
   ro_image="$(get_env "$ro_snap/.env" BOT_DOT_IMAGE)"
-  # The version it ran then, which the cleanup after its switch removed from its Docker: downloaded again, pinned by the
-  # digest that was checked when it was installed.
-  if [ -n "$ro_image" ] && ! $A image inspect "$ro_image" </dev/null >/dev/null 2>&1; then
-    if [ -z "$(registry_of "$ro_image")" ] || ! pull "$ro_image" "$A"; then
-      account_said "$1" kept "\"error\":\"$(printf "Couldn't download the version it ran before%s" "$(because)" | plain_line 300)\""
-      warn "The account $1 wasn't rolled back: couldn't download $ro_image$(because)."
-      return 0
-    fi
+  if ! image_there "$ro_image"; then
+    account_said "$1" kept "\"error\":\"$(printf "Couldn't download the version it ran before%s" "$(because)" | plain_line 300)\""
+    warn "The account $1 wasn't rolled back: couldn't download $ro_image$(because)."
+    return 0
   fi
   say "Rolling the account $1 back to its snapshot"
-  cp -p "$ro_home/compose.yaml" "$ro_home/compose.yaml.before"
-  cp -p "$ro_home/.env" "$ro_home/.env.before"
-  $A compose --project-directory "$ro_home" stop bot-dot </dev/null >/dev/null 2>&1 || true
-  rm -rf -- "$ro_home/data.after"
-  mv "$ro_home/data" "$ro_home/data.after"
-  if cp -a "$ro_snap/data" "$ro_home/data" && cp -p "$ro_snap/compose.yaml" "$ro_home/compose.yaml" && cp -p "$ro_snap/.env" "$ro_home/.env" \
-    && compose_up "$ro_home" && answers "$SOCKETS/$1" "$ro_home"; then
-    rm -rf -- "$ro_home/data.after" "$ro_snap"
-    trim_disk "$1"
-    rm -f "$ro_home/compose.yaml.before" "$ro_home/.env.before"
+  ro_ran="${ro_snap:?}/ran"
+  if [ -z "$ro_cut" ]; then
+    rm -rf -- "${ro_ran:?}" && mkdir -m 700 "$ro_ran" && cp -p -- "$ro_home/compose.yaml" "$ro_home/.env" "$ro_ran/" \
+      || { account_said "$1" kept '"error":"Its disk is full, so it was not rolled back."'; warn "The account $1 wasn't rolled back (is its disk full?)."; return 0; }
+  fi
+  if put_back "$1" "$ro_snap" && compose_up "$ro_home" && answers "$SOCKETS/$1" "$ro_home"; then
     ro_version="$(revision_of "$ro_image" "$A")"
+    # Said first: a stop while the snapshot goes leaves nothing to say it from.
     account_said "$1" rolledback "${ro_version:+\"version\":\"$ro_version\"}"
+    rolled_back "$1"
     ok "The account $1 is rolled back to its snapshot${ro_version:+, on version $ro_version}"
     return 0
   fi
   $A compose --project-directory "$ro_home" logs --no-color --tail 40 </dev/null 2>&1 | sed 's/^/    /' || true
   warn "The account $1's botdot server didn't start from its snapshot, so it goes back to what it ran."
-  $A compose --project-directory "$ro_home" stop bot-dot </dev/null >/dev/null 2>&1 || true
-  rm -rf -- "$ro_home/data"
-  mv "$ro_home/data.after" "$ro_home/data"
-  mv "$ro_home/compose.yaml.before" "$ro_home/compose.yaml"
-  mv "$ro_home/.env.before" "$ro_home/.env"
-  compose_up "$ro_home" || true
-  if answers "$SOCKETS/$1" "$ro_home"; then account_said "$1" kept '"error":"Its botdot server did not start from its snapshot, so it runs the version it ran."'
+  if undo_rollback "$1" "$ro_snap" && { compose_up "$ro_home" || true; answers "$SOCKETS/$1" "$ro_home"; }; then
+    seen_up "$1"
+    account_said "$1" kept '"error":"Its botdot server did not start from its snapshot, so it runs the version it ran."'
   else account_said "$1" failed '"error":"Its botdot server did not start, neither from its snapshot nor on the version it ran."'; fi
 }
 
@@ -4428,7 +4601,8 @@ import_request() {
 # Its first line `on` suspends it, as the admin page does, unless it is so already, and backs the machine up off-site
 # at once, so that the backup the other machine imports holds everything it wrote; `off` lets go of that hold only,
 # never a suspension the admin or the console made. status/hold-<account>.json: state (holding, held, released, refused
-# or failed), at, account, lastSuccess (that backup's, once held) and error.
+# or failed), at, account, lastSuccess (that backup's, once held) and error. One whose last switch or rollback was cut
+# off is refused until its next start finished that.
 HOLD=HOLD-
 hold_request() {
   IM_NAME="${1##*/"$HOLD"}"
@@ -4457,6 +4631,12 @@ hold_request() {
   fi
   if [ "$hr_on" = on ] && [ -z "$(offsite_repo)" ]; then
     hr_said refused '"error":"This machine has no off-site repository to back the account up to."'
+    return 0
+  fi
+  # Its data isn't whole until its next start: the backup would hold it as it is, and the account go from here with that.
+  seen_up "$IM_NAME"
+  if [ "$hr_on" = on ] && { rollback_cut "$IM_NAME" || half_switched "$IM_NAME"; }; then
+    hr_said refused "\"error\":\"The last update or rollback of the account $IM_NAME was cut off. Start the account first, which finishes it.\""
     return 0
   fi
   door_account "$hr_kind"

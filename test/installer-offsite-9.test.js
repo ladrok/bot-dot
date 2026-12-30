@@ -114,6 +114,20 @@ test('HOLD- is refused for the first account, without an off-site repository, an
   assert.deepEqual([said.state, said.error], ['failed', 'Another off-site backup was running, so none was made since the account was held: ask again.']);
 });
 
+test('HOLD-bob on is refused while an update of bob that was cut off is unfinished (#2629)', (t) => {
+  const m = machine(t);
+  const snapshot = path.join(m.home, 'snapshot');
+  fs.mkdirSync(path.join(snapshot, 'data'), { recursive: true });
+  for (const f of ['compose.yaml', '.env']) fs.copyFileSync(path.join(m.home, f), path.join(snapshot, f));
+  fs.writeFileSync(path.join(snapshot, 'half-switched'), '');
+  // Its server doesn't answer.
+  fs.rmSync(path.join(fs.readFileSync(path.join(m.home, '.env'), 'utf8').match(/^BOT_DOT_FRONT_DOOR_FOLDER=(.*)$/m)[1], 'botdot.sock'));
+  const done = ask(m, 'HOLD-bob', 'on\n', { given: { BOT_DOT_OFFSITE_REPO: m.store }, dockerFirst: holdDoor(m) });
+  assert.equal(status(done, 'hold-bob.json').state, 'refused');
+  assert.match(status(done, 'hold-bob.json').error, /was cut off/);
+  assert.ok(!done.docker.some((c) => c.call.includes('hold-account')), 'nothing held');
+});
+
 test("DELETE- of the machine's first account is refused before the front door is asked", (t) => {
   const m = machine(t);
   const done = ask(m, 'DELETE-ann', '', { dockerFirst: moveDoor(m) });

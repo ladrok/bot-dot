@@ -22,8 +22,8 @@ final class HeldLinesTests: XCTestCase {
         func leave(_ typed: String) {}
         func takeUnsent() -> String { draft }
         func drop(_ file: Attachment) {}
-        func attach(_ url: URL, name: String) async {}
-        func attachFailed(_ name: String) {}
+        func picking() -> FilePick { fatalError("nothing is picked here") }
+        func waitsForFiles() -> Bool { false }
         func stopFromBox() {}
     }
 

@@ -266,10 +266,8 @@ class GroupChat(
     private var asked = 0
     private var taken = 0
     private val heldDrafts = ReplyDraft.Group()
-    private var files: List<Attachment> = emptyList()
     // The messages whose folded replies the owner opened, while the chat is on screen.
     private var openFolds: Set<String> = emptySet()
-    private var uploading = false
     private var notice: String? = null
     private var panelError: String? = null
     private var noticeCount = 0
@@ -281,6 +279,9 @@ class GroupChat(
     private val taking = HashSet<String>()
     /** What its message box is told about a send: under way, failed and why, the message to take back. */
     val outbox = Outbox.of(groupKey(groupId))
+    private var files: List<Attachment>
+        get() = outbox.picked.files
+        set(v) { outbox.picked.files = v }
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val jobs = mutableListOf<Job>()
     private val streams = mutableMapOf<String, Job>()
@@ -321,6 +322,7 @@ class GroupChat(
         jobs += scope.launch { store.chiefName.collect { publish() } }
         // A send that outlived the chat it began in ends here too: its bubble goes, and what failed is back in the box.
         jobs += scope.launch { outbox.ended.collect { publish() } }
+        jobs += scope.launch { outbox.picked.changes.collect { publish() } } // a file picked before the chat was left is up
         // Its features can come after the chat: a botdot with drafts, whose turns at work are followed from then on.
         jobs += scope.launch { store.version.value.map { ReplyDraft.shows(it?.features) }.distinctUntilChanged().collect { follow() } }
         jobs += scope.launch { events.collect { on(it) } }
@@ -572,25 +574,11 @@ class GroupChat(
     /** The owner edited the message: the line goes. */
     fun edited() { outbox.edited(); publish() }
 
-    /** A picked file: uploaded to the group for the next message (each member with a turn gets a copy). */
-    @Throws(Exception::class)
-    suspend fun attach(file: OutgoingFile) {
-        uploading = true
-        publish()
-        try {
-            files = files + api.upload(file, groupKey(groupId))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            say("${file.name}: ${e.message ?: tr("Couldn't upload")}")
-        } finally {
-            uploading = false
-            publish()
-        }
-    }
+    /** A file picked in Photos or Files, from now on: for the next message of this chat ([FilePick]); each member with a turn gets a copy. */
+    fun picking(): FilePick = FilePick(scope, outbox.picked, ::say, ::publish) { api.upload(it, groupKey(groupId)) }
 
-    /** A picked file the phone couldn't read or copy ([name]): said as an upload that failed is. */
-    fun attachFailed(name: String) = say("$name: ${tr("Couldn't read that file.")}")
+    /** As [ChiefDesk.waitsForFiles]. */
+    fun waitsForFiles(): Boolean = outbox.picked.uploading.also { if (it) say(STILL_UPLOADING) }
 
     /** A picked file the owner took off the message before sending. */
     fun drop(file: Attachment) { files = files - file; publish() }
@@ -858,7 +846,7 @@ class GroupChat(
             note = outbox.note,
             back = outbox.back,
             files = files,
-            uploading = uploading,
+            uploading = outbox.picked.uploading,
             loaded = loaded,
             showsEmpty = loaded && rows.isEmpty() && outbox.sent == null,
             empty = if (members.isEmpty()) tr("Its bots are all gone. Add one, or delete the group.") else tr("{names}. What you write here, all of them read.", "names" to namesList(members.map { it.name })),

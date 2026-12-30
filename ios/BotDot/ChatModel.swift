@@ -85,7 +85,8 @@ final class ChatModel: MessageBox {
     var back: FailedSend? { state?.back }
     func edited() { chat.edited() }
     func drop(_ file: Attachment) { chat.drop(file: file) }
-    func attachFailed(_ name: String) { chat.attachFailed(name: name) }
+    func picking() -> FilePick { chat.picking() }
+    func waitsForFiles() -> Bool { chat.waitsForFiles() }
     func leave(_ typed: String) { chat.leave(typed: typed) }
     func takeUnsent() -> String { chat.takeUnsent() }
     func stopFromBox() { chat.stopRun(runId: nil) }
@@ -131,10 +132,5 @@ final class ChatModel: MessageBox {
     func takeFailed(typed: String) -> String? {
         guard let failed = chat.takeFailed() else { return nil }
         return OutboxKt.withFailed(failed: failed, typedSince: typed)
-    }
-
-    /// A file picked in Photos or Files, at [url] in the app's own storage: uploaded for the next message.
-    func attach(_ url: URL, name: String) async {
-        try? await chat.attach(file: Files_iosKt.outgoingFile(path: url.path, name: name))
     }
 }

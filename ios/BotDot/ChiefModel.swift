@@ -99,9 +99,15 @@ final class ChiefModel: MessageBox {
     var back: FailedSend? { state?.back }
     func edited() { desk.edited() }
     func drop(_ file: Attachment) { desk.drop(file: file) }
-    func attachFailed(_ name: String) { desk.attachFailed(name: name) }
+    func picking() -> FilePick { desk.picking() }
+    func waitsForFiles() -> Bool { desk.waitsForFiles() }
     /// The conversation's draft the box shows (ChiefState.draftKey): each conversation keeps its own words, files and failed message.
-    var draftKey: String { state?.draftKey ?? desk.state.value.draftKey }
+    /// Read from the desk: [state] stands still while another screen covers the chat, and a conversation can be opened there
+    /// (the settings' earlier chats), whose words would then be taken for the one before (#2636).
+    var draftKey: String {
+        _ = state // the box hears of another draft as the chat's state changes
+        return desk.state.value.draftKey
+    }
     func leave(_ typed: String) { desk.leave(typed: typed) }
     func leave(_ typed: String, draftKey: String) { desk.leave(typed: typed, draftKey: draftKey) }
     func takeUnsent() -> String { desk.takeUnsent() }
@@ -124,9 +130,5 @@ final class ChiefModel: MessageBox {
     func takeFailed(typed: String) -> String? {
         guard let failed = desk.takeFailed() else { return nil }
         return OutboxKt.withFailed(failed: failed, typedSince: typed)
-    }
-
-    func attach(_ url: URL, name: String) async {
-        try? await desk.attach(file: Files_iosKt.outgoingFile(path: url.path, name: name))
     }
 }

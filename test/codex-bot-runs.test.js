@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip, trackStandIn } = require('./helpers');
+const { startServer, makeBot, waitFor, heldRun, self, streamOf, fakeConnectedApp, fakeMcpRemote, fakeDocker, zip, trackStandIn, writeData } = require('./helpers');
 const { turnOn, call } = require('./call-helpers');
 
 const CODEX = path.join(__dirname, 'fixtures', 'fake-codex.js');
@@ -265,7 +265,7 @@ test('a project Board card uses the Chief’s Codex connection and gets only its
   await srv.api('/settings', { method: 'PUT', body: { chiefModel: 'codex:gpt-5.4-mini' } });
   await srv.api('/company', { method: 'POST', body: { start: 'fernhill.app' } });
   const co = (await srv.api('/company')).data.company;
-  fs.writeFileSync(path.join(srv.data, 'company.json'), JSON.stringify({ ...co, phase: 'running', startedAt: new Date().toISOString() }));
+  writeData(path.join(srv.data, 'company.json'), { ...co, phase: 'running', startedAt: new Date().toISOString() });
   const added = await srv.api('/company/cards', { method: 'POST', body: { ask: 'Read the count from the project folder' } });
   assert.equal(added.status, 201, JSON.stringify(added.data));
   const id = added.data.cards.at(-1).id;

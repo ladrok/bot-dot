@@ -4,31 +4,47 @@
 #   IOS_VERSION=1.0 IOS_BUILD=7 scripts/ios-archive.sh --unsigned
 #   IOS_VERSION=1.0 IOS_BUILD=7 APPLE_TEAM_ID=… ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=AuthKey.p8 \
 #     IOS_KEYCHAIN=~/dist.keychain-db scripts/ios-archive.sh --upload | --export
+#   … scripts/ios-archive.sh <mode> --prebuilt-framework
 #
 # It builds the shared data layer's Release framework (make ios and the iOS CI job link the Debug one, which links in
-# seconds where Release takes minutes), makes the Xcode project from ios/project.yml with that framework, and archives
-# the Release configuration for a device, then checks that the app and each extension in the archive say IOS_VERSION and
-# IOS_BUILD. --unsigned stops there: no Apple account, the check that the Release build links (ios.yml). --upload signs
-# by hand for the App Store and uploads the build to App Store Connect, where TestFlight's internal testers get it
-# (ios-release.yml); --export does the same but keeps the .ipa in ios/build/release/export and uploads nothing. Signing
-# by hand: the Apple Distribution identity of APPLE_TEAM_ID in the keychain IOS_KEYCHAIN (which must be in the search
-# list), and for each app and extension target an App Store profile with that certificate, found or made with the App
-# Store Connect API key (scripts/ios-profiles.js) and installed where Xcode looks (IOS_PROFILES_DIR). Automatic signing
-# would want development profiles, which need a registered device.
+# seconds where Release takes minutes), or with --prebuilt-framework takes the one already in
+# android/shared/build/XCFrameworks/release and fails if it is not there: ios.yml's framework job builds it for the jobs
+# that archive (#2666), which then need no JDK, Android SDK or Gradle. With that framework it makes the Xcode project
+# from ios/project.yml and archives the Release configuration for a device, then checks that the app and each extension
+# in the archive say IOS_VERSION and IOS_BUILD. --unsigned stops there: no Apple account, the check that the Release
+# build links (ios.yml). --upload signs by hand for the App Store and uploads the build to App Store Connect, where
+# TestFlight's internal testers get it (ios-release.yml); --export does the same but keeps the .ipa in
+# ios/build/release/export and uploads nothing. Signing by hand: the Apple Distribution identity of APPLE_TEAM_ID in
+# the keychain IOS_KEYCHAIN (which must be in the search list), and for each app and extension target an App Store
+# profile with that certificate, found or made with the App Store Connect API key (scripts/ios-profiles.js) and
+# installed where Xcode looks (IOS_PROFILES_DIR). Automatic signing would want development profiles, which need a
+# registered device.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-}"
 case "$MODE" in
   --unsigned|--upload|--export) ;;
-  *) echo "usage: $0 --unsigned | --upload | --export" >&2; exit 2 ;;
+  *) MODE="" ;;
 esac
+PREBUILT="${2:-}"
+if [ -z "$MODE" ] || [ $# -gt 2 ] || { [ $# = 2 ] && [ "$PREBUILT" != --prebuilt-framework ]; }; then
+  echo "usage: $0 --unsigned | --upload | --export [--prebuilt-framework]" >&2
+  exit 2
+fi
 
 VERSION="${IOS_VERSION:-}"
 BUILD="${IOS_BUILD:-}"
 # The App Store takes a version of one to three numbers and a build number that only grows.
 echo "$VERSION" | grep -qE '^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){0,2}$' || { echo "Not a version: '$VERSION' (IOS_VERSION, like 1.0 or 1.0.1)" >&2; exit 2; }
 echo "$BUILD" | grep -qE '^[1-9][0-9]*$' || { echo "Not a build number: '$BUILD' (IOS_BUILD)" >&2; exit 2; }
+
+FRAMEWORK="$ROOT/android/shared/build/XCFrameworks/release/BotdotShared.xcframework"
+if [ -n "$PREBUILT" ]; then
+  for FILE in Info.plist ios-arm64/BotdotShared.framework/BotdotShared; do
+    [ -f "$FRAMEWORK/$FILE" ] || { echo "No built Release framework: $FRAMEWORK/$FILE is missing (--prebuilt-framework)" >&2; exit 2; }
+  done
+fi
 
 CERT_SHA1=""
 if [ "$MODE" != --unsigned ]; then
@@ -49,7 +65,9 @@ if [ "$MODE" != --unsigned ]; then
 fi
 
 # The Release framework, as the archive links it.
-(cd "$ROOT/android" && "${IOS_ARCHIVE_GRADLEW:-./gradlew}" :shared:assembleBotdotSharedReleaseXCFramework --console=plain)
+if [ -z "$PREBUILT" ]; then
+  (cd "$ROOT/android" && "${IOS_ARCHIVE_GRADLEW:-./gradlew}" :shared:assembleBotdotSharedReleaseXCFramework --console=plain)
+fi
 
 # The project from project.yml with the Release framework for the app, the share extension and the widget, a device build that
 # may be signed (project.yml turns signing off for a device, as make ios builds no device app), and the production

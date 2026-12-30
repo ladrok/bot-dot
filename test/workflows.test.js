@@ -359,7 +359,7 @@ test('a main push supersedes the same iOS job, leaving other builds and TestFlig
   const ios = workflow('ios.yml');
   assert.equal(ios.concurrency, undefined, 'a simulator-only push must not cancel an archive');
   const groups = new Set();
-  for (const job of [ios.jobs.app, ios.jobs['release-build']]) {
+  for (const job of [ios.jobs.app, ios.jobs.framework, ios.jobs['release-build']]) {
     const { group, 'cancel-in-progress': cancel } = job.concurrency;
     assert.equal(cancel, true);
     const key = (event_name, run_id) => group.replace(/\$\{\{(.*?)\}\}/g, (_, expr) => {
@@ -373,7 +373,7 @@ test('a main push supersedes the same iOS job, leaving other builds and TestFlig
     groups.add(key('workflow_dispatch', '3'));
     groups.add(key('workflow_dispatch', '4'));
   }
-  assert.equal(groups.size, 6, 'each job has its own main group and two independent manual runs');
+  assert.equal(groups.size, 9, 'each job has its own main group and two independent manual runs');
 });
 
 // A Mac runs only the desktop app's Tauri builds and their signing (ADR 137) and the iOS app with the Android app's
@@ -386,13 +386,15 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
   // The iOS app (ADR 242): the shared data layer tested in the simulator, then the app from ios/ by make ios. Unsigned.
   const ios = workflow('ios.yml').jobs.app;
   const runs = ios.steps.filter((st) => st.run).map((st) => st.run).join('\n');
-  assert.match(runs, /\.\/gradlew :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test/);
+  assert.match(runs, /\.\/gradlew :shared:compileKotlinIosArm64 /);
+  assert.match(runs, /\.\/gradlew :shared:iosSimulatorArm64Test /);
   assert.match(runs, /^make ios$/m);
-  // Speed (2026-11-15): the simulator boots before Gradle, one Gradle run links the Debug framework make ios uses,
-  // and only a run on main writes the Kotlin/Native cache.
+  // Speed (2026-11-15, #2666): one Gradle run links the Debug framework make ios uses and the shared tests, the
+  // simulator boots only after it, and only a run on main writes the Kotlin/Native cache.
   const names = ios.steps.map((st) => st.name || st.uses);
-  assert.ok(names.indexOf('Boot the simulator') < names.indexOf('Shared data layer in the simulator'));
-  assert.match(runs, /:shared:assembleBotdotSharedDebugXCFramework/);
+  const order = ['XcodeGen', 'Link the shared data layer', 'Boot the simulator', 'Shared data layer in the simulator', 'Build and test the app'];
+  assert.deepEqual(names.filter((name) => order.includes(name)), order);
+  assert.match(ios.steps.find((st) => st.name === 'Link the shared data layer').run, / :shared:linkDebugTestIosSimulatorArm64 :shared:assembleBotdotSharedDebugXCFramework /);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'Makefile'), 'utf8'), /:shared:assembleBotdotSharedDebugXCFramework/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'ios', 'project.yml'), 'utf8'), /XCFrameworks\/debug\/BotdotShared\.xcframework/);
   assert.match(ios.steps.find((st) => st.name === 'Save Kotlin/Native').if, /^github\.event_name == 'push' &&/);
@@ -410,7 +412,7 @@ test("the Android release builds on GitHub's machines, and no workflow builds or
 // App Store Connect takes only builds made with the iOS 27 SDK from April 2027 (#2376): every iOS job on a Mac runs on
 // GitHub's image with Xcode 27 and selects its newest Xcode 27+ before anything runs simctl or xcodebuild.
 test('the iOS jobs build with the newest Xcode 27 or later, and fail without one', () => {
-  const jobs = [['ios.yml', 'app'], ['ios.yml', 'release-build'], ['ios-release.yml', 'release']];
+  const jobs = [['ios.yml', 'app'], ['ios.yml', 'framework'], ['ios.yml', 'release-build'], ['ios-release.yml', 'release']];
   for (const [file, id] of jobs) {
     const job = workflow(file).jobs[id];
     assert.equal(job['runs-on'], 'xcode-27', `${file} ${id}`);
@@ -474,7 +476,7 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
     if (id !== 'release') assert.doesNotMatch(JSON.stringify(job), /secrets\./, id);
   }
   const archive = release.steps.find((st) => st.id === 'archive');
-  assert.match(archive.run, /^\s*scripts\/ios-archive\.sh --upload$/m);
+  assert.match(archive.run, /^\s*scripts\/ios-archive\.sh --upload --prebuilt-framework$/m);
   // Signed by hand (the team has no devices for automatic signing's development profiles): the Apple Distribution
   // certificate in a keychain of the run with a random password, made before the archive and deleted after it.
   const names = release.steps.map((st) => st.name || st.uses);
@@ -491,7 +493,7 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   assert.ok(names.indexOf('Forget the distribution certificate') > names.indexOf('Archive and upload'));
   assert.equal(forget.if, "always() && env.IOS_KEYCHAIN != ''");
   assert.match(forget.run, /security delete-keychain "\$IOS_KEYCHAIN"/);
-  assert.match(archive.run, /\[ -z "\$APP_STORE_CONNECT_KEY" \][\s\S]*scripts\/ios-archive\.sh --unsigned[\s\S]*exit 0/, 'without the key nothing is uploaded');
+  assert.match(archive.run, /\[ -z "\$APP_STORE_CONNECT_KEY" \][\s\S]*scripts\/ios-archive\.sh --unsigned --prebuilt-framework\n[\s\S]*exit 0/, 'without the key nothing is uploaded');
   assert.equal(archive.env.IOS_BUILD, '${{ github.run_number }}', 'a build number that only grows');
   assert.equal(release.steps.find((st) => st.name === 'Tag the commit').if, "steps.archive.outputs.uploaded == 'true'");
   // ios.yml: callable, and its unsigned Release archive holds no secret.
@@ -499,8 +501,68 @@ test('the iOS app is released to TestFlight only by hand, after its tests, with 
   assert.deepEqual(ios.on.workflow_call.inputs.archive, { type: 'string', default: 'yes' });
   const build = ios.jobs['release-build'];
   assert.equal(build.if, "needs.changes.outputs.archive == 'true'");
-  assert.match(build.steps.map((st) => st.run || '').join('\n'), /scripts\/ios-archive\.sh --unsigned/);
+  assert.match(build.steps.map((st) => st.run || '').join('\n'), /scripts\/ios-archive\.sh --unsigned --prebuilt-framework$/m);
   assert.match(ios.jobs.changes.steps.find((st) => st.id === 'which').run, /if \[ "\$ARCHIVE" = no \]; then A=false/);
+});
+
+// #2666: the slow Release framework is built beside the tests by a job without secrets, and both jobs that archive take
+// it from the same run, so a run of ios.yml on a branch tests the way a release goes.
+test('the Release framework is built once beside the tests and handed to the job that archives', () => {
+  const ios = workflow('ios.yml').jobs;
+  const { framework } = ios;
+  assert.deepEqual([].concat(framework.needs), ['changes'], 'beside the tests, not after them');
+  assert.equal(framework.if, "needs.changes.outputs.framework == 'true'");
+  assert.match(framework.steps.map((st) => st.run || '').join('\n'), /\.\/gradlew :shared:assembleBotdotSharedReleaseXCFramework /);
+  const folder = 'android/shared/build/XCFrameworks/release/BotdotShared.xcframework';
+  const upload = framework.steps.find((st) => /^actions\/upload-artifact@/.test(st.uses || '')).with;
+  assert.equal(upload.path, folder);
+  assert.equal(upload['if-no-files-found'], 'error');
+  assert.deepEqual([].concat(ios['release-build'].needs).sort(), ['changes', 'framework']);
+  for (const job of [ios['release-build'], workflow('ios-release.yml').jobs.release]) {
+    const at = job.steps.findIndex((st) => /^actions\/download-artifact@/.test(st.uses || ''));
+    assert.deepEqual(job.steps[at].with, { name: upload.name, path: folder }, 'from this run, where the archive links it');
+    assert.ok(at < job.steps.findIndex((st) => /ios-archive\.sh/.test(st.run || '')));
+    assert.doesNotMatch(JSON.stringify(job.steps), /jdk21|gradle|konan/i, 'no toolchain the archive does not use');
+  }
+  // The Release framework leaves out the simulator; the Debug one, which make ios links, keeps both.
+  const gradle = fs.readFileSync(path.join(__dirname, '..', 'android', 'shared', 'build.gradle.kts'), 'utf8');
+  assert.match(gradle, /if \(target == device \|\| buildType == NativeBuildType\.DEBUG\) xcf\.add\(this\)/);
+});
+
+// The step itself, in a small repository: which builds want an archive, and which only its framework.
+test('ios.yml builds the Release framework for its own archive or its caller\'s, not for a simulator-only push', () => {
+  const { execFileSync } = require('child_process');
+  const os = require('os');
+  const { outputs, steps } = workflow('ios.yml').jobs.changes;
+  assert.deepEqual(outputs, { archive: '${{ steps.which.outputs.archive }}', framework: '${{ steps.which.outputs.framework }}' });
+  const script = steps.find((st) => st.id === 'which').run;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-changes-'));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir });
+  const out = `${dir}.out`;
+  const which = (EVENT, ARCHIVE) => {
+    fs.writeFileSync(out, '');
+    execFileSync('bash', ['-eo', 'pipefail', '-c', script], { cwd: dir, env: { ...process.env, EVENT, ARCHIVE, GITHUB_OUTPUT: out } });
+    return fs.readFileSync(out, 'utf8').trim().split('\n');
+  };
+  const change = (file) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), 'x');
+    git('add', '.');
+    git('commit', '-qm', file);
+  };
+  try {
+    git('init', '-q');
+    change('README.md');
+    change('ios/BotDot/App.swift');
+    assert.deepEqual(which('push', ''), ['archive=false', 'framework=false'], 'a simulator-only push');
+    assert.deepEqual(which('workflow_dispatch', ''), ['archive=true', 'framework=true'], 'by hand');
+    assert.deepEqual(which('workflow_dispatch', 'no'), ['archive=false', 'framework=true'], 'called by ios-release.yml');
+    change('scripts/ios-archive.sh');
+    assert.deepEqual(which('push', ''), ['archive=true', 'framework=true'], 'a push that changes the archive');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(out, { force: true });
+  }
 });
 
 test('ios-archive.sh archives the Release build with the Release framework, and signs by hand only with --upload or --export', () => {
@@ -573,6 +635,24 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.
   assert.doesNotMatch(r.stderr, /BotDot\.app is|BotDotNotify|BotDotShare/, 'only the one that differs');
   assert.doesNotMatch(r.stdout, /archive is built/);
 
+  // A framework built before (#2666): none is an error before anything runs, and with one Gradle does not run.
+  const framework = path.join(dir, 'android', 'shared', 'build', 'XCFrameworks', 'release', 'BotdotShared.xcframework');
+  const missing = (file) => {
+    r = run(['--unsigned', '--prebuilt-framework']);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /No built Release framework: /);
+    assert.ok(r.stderr.includes(path.join('BotdotShared.xcframework', file)), r.stderr);
+    assert.equal(fs.existsSync(log), false, 'nothing ran');
+  };
+  missing('Info.plist');
+  fs.mkdirSync(path.join(framework, 'ios-arm64', 'BotdotShared.framework'), { recursive: true });
+  fs.writeFileSync(path.join(framework, 'Info.plist'), '');
+  missing('ios-arm64/BotdotShared.framework/BotdotShared');
+  fs.writeFileSync(path.join(framework, 'ios-arm64', 'BotdotShared.framework', 'BotdotShared'), '');
+  r = run(['--unsigned', '--prebuilt-framework']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(lines().map((l) => l.split(' ').slice(0, 2).join(' ')), ['xcodegen generate', 'xcodebuild archive']);
+
   const profilesDir = path.join(dir, 'profiles');
   const signing = { APPLE_TEAM_ID: 'TEAM123', ASC_KEY_ID: 'KEY123', ASC_ISSUER_ID: 'issuer', ASC_KEY_PATH: path.join(dir, 'AuthKey.p8'), IOS_KEYCHAIN: path.join(dir, 'dist.keychain-db'), IOS_PROFILES_DIR: profilesDir };
   for (const [mode, destination] of [['--upload', 'upload'], ['--export', 'export']]) {
@@ -620,6 +700,7 @@ console.log('BotDot app.botdot uuid-app'); console.log('BotDotNotify app.botdot.
     [['--unsigned'], { IOS_VERSION: 'v1' }, /Not a version/],
     [['--unsigned'], { IOS_BUILD: '0' }, /Not a build number/],
     [[], {}, /usage/],
+    [['--unsigned', '--prebuilt'], {}, /usage/],
   ]) {
     r = run(args, extra);
     assert.equal(r.status, 2, String(why));

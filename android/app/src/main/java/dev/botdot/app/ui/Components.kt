@@ -10,6 +10,7 @@ import dev.botdot.app.data.messageKey
 import dev.botdot.app.data.boxStops
 import dev.botdot.app.data.SentMessage
 import dev.botdot.app.data.STEERING
+import dev.botdot.app.data.STILL_UPLOADING
 import dev.botdot.app.data.Outbox
 import dev.botdot.app.data.upload
 import dev.botdot.app.data.describe
@@ -1088,7 +1089,7 @@ fun Composer(
                     Box(
                         Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
                             if (busy) return@clickable onStop()
-                            if (files?.uploading == true) return@clickable onError(tr("Wait a moment: the files are still uploading."))
+                            if (files?.uploading == true) return@clickable onError(STILL_UPLOADING)
                             if (!canSend) return@clickable
                             // The box empties at once, for the next message; a message that did not go comes back (above).
                             val t = Quote.message(text.text.trim(), refs)

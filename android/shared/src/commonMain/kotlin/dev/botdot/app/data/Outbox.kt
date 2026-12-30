@@ -336,6 +336,9 @@ class Outbox {
         get() = draftRefs.value
         set(value) { draftRefs.value = value }
 
+    /** The files picked for its next message (the iPhone's box). */
+    val picked = BoxFiles()
+
     /** A send is under way. */
     private val sendingState = observed<Boolean>(false)
     var sending: Boolean

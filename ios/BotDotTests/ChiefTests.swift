@@ -49,6 +49,21 @@ final class ChiefTests: XCTestCase {
         XCTAssertEqual(ChiefModel(home: HomeStore(api: unreachableApi()), chatId: "c1").takeUnsent(), "", "another botdot's Home")
     }
 
+    /// An earlier chat opened in the settings, which cover the chat (#2636): the box must hear of it before the chat's
+    /// state moves again, or it takes the words of one conversation for the other's.
+    func testAConversationOpenedWhileTheChatIsCoveredIsTheBoxsDraftAtOnce() async throws {
+        let home = HomeStore(api: unreachableApi())
+        let chief = ChiefModel(home: home, chatId: "c1")
+        let first = chief.draftKey
+        chief.start()
+        for _ in 0..<250 where chief.state == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(chief.state)
+        chief.stop() // covered
+        chief.open("c2")
+        XCTAssertNotEqual(chief.draftKey, first)
+        XCTAssertEqual(chief.state?.draftKey, first, "the state still stands")
+    }
+
     /// The Chief's cards (#2341): a mail card the server keeps in each of its states, a prepared card as data, the
     /// "Remember these" card open and saved, a steered message and the quick answers: each draws, in light and dark.
     func testTheChiefsCardsDraw() throws {

@@ -26,9 +26,10 @@ protocol MessageBox: AnyObject, Observable {
     /// What was typed and not sent when the chat was last left, once.
     func takeUnsent() -> String
     func drop(_ file: Attachment)
-    func attach(_ url: URL, name: String) async
-    /// A picked file that couldn't be read or copied: the chat says so.
-    func attachFailed(_ name: String)
+    /// A file was picked, for the draft the box shows now: the box is uploading until it is attached or has failed.
+    func picking() -> FilePick
+    /// Send tapped while a picked file is still coming: true, and the chat says so; the words stay in the box.
+    func waitsForFiles() -> Bool
     func stopFromBox()
     /// The "@" of this box (MentionBox): nil where the chat offers no mentions.
     var mentions: MentionBox? { get }
@@ -66,6 +67,14 @@ extension MessageBox {
     var quoted: (ref: Quote.Ref, count: Int)? { nil }
     var filled: (text: String, count: Int)? { nil }
     func takeFilled() -> String? { nil }
+}
+
+extension FilePick {
+    /// The phone has the file: it goes up.
+    @MainActor
+    func attach(_ url: URL, name: String) async {
+        try? await attach(file: Files_iosKt.outgoingFile(path: url.path, name: name))
+    }
 }
 
 /// The message box's cursor as the shared layer counts it (UTF-16, as Kotlin's strings), and back.
@@ -157,7 +166,8 @@ struct Composer<Box: MessageBox>: View {
     /// Where the cursor is: the "@" suggestions are for the word before it.
     @State private var selection: TextSelection?
     @State private var restored: String?
-    /// The draft the box shows (MessageBox.draftKey), from when it took its words: what is typed is left with it.
+    /// The draft the box shows (MessageBox.draftKey), from when it took its words: what is typed is left with it. Nil
+    /// while the box is off screen: its words are with their draft then, not here.
     @State private var shownKey: String?
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
@@ -233,7 +243,7 @@ struct Composer<Box: MessageBox>: View {
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .disabled(!canSend)
+                .disabled(!canSend && !box.uploading) // while a file is still coming, a tap says so (waitsForFiles)
                 .accessibilityLabel(tr("Send"))
             }
         }
@@ -293,12 +303,22 @@ struct Composer<Box: MessageBox>: View {
         // A picker presented from the menu's button: one placed in a Menu doesn't open reliably.
         .photosPicker(isPresented: $picking, selection: $photos, matching: .any(of: [.images, .videos]))
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { for url in urls { Task { await importFile(url) } } }
+            if case .success(let urls) = result {
+                for url in urls {
+                    let pick = box.picking()
+                    Task { await importFile(url, pick) }
+                }
+            }
         }
-        .task { shownKey = box.draftKey; take(); unsent(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
+        .task { shownKey = box.draftKey; unsent(); take(); fill(); if box.pointedLabel != nil && !box.pointsAtWork { focused = true } }
         // The pencil on a board's tile opened this chat: the box takes the focus.
         .onChange(of: box.pointedLabel) { _, label in if label != nil && !box.pointsAtWork { focused = true } }
-        .onDisappear { box.leave(Quote.shared.message(text: typed, refs: refs.map(\.ref)), draftKey: shownKey ?? box.draftKey) }
+        // Left, or covered by a file or the settings: the words are with their draft, and come back with .task.
+        .onDisappear {
+            guard let key = shownKey else { return }
+            shownKey = nil
+            putAway(with: key)
+        }
         // Another of the Chief's conversations: what is typed is kept with the one it was typed in (#2449).
         .onChange(of: box.draftKey) { _, now in switchDraft(to: now) }
         // The phone lets no app in the background listen, and a voice with nobody listening would be a mistake.
@@ -455,6 +475,7 @@ struct Composer<Box: MessageBox>: View {
     private var message: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func send() {
+        guard !box.waitsForFiles() else { return }
         let text = Quote.shared.message(text: message, refs: refs.map(\.ref))
         refs = []
         if !typed.isEmpty { restored = "" } // emptied by Send, not edited: a retry keeps the failed message's key
@@ -465,14 +486,21 @@ struct Composer<Box: MessageBox>: View {
 
     /// The box shows another draft: what is typed is left with the one before, and the new one's failed and unsent words come in.
     private func switchDraft(to now: String) {
-        guard let before = shownKey, before != now else { return } // not shown yet: its first .task takes the draft
-        box.leave(Quote.shared.message(text: typed, refs: refs.map(\.ref)), draftKey: before)
+        guard let before = shownKey, before != now else { return } // not on screen: its .task takes the draft
+        putAway(with: before)
         shownKey = now
-        refs = []
-        restored = ""
-        typed = ""
-        take()
         unsent()
+        take()
+    }
+
+    /// Moves what is typed to the draft [key]: out of the box, so that it is in one place and comes back once (#2636).
+    private func putAway(with key: String) {
+        // Words left there meanwhile, by a box of the same chat that went off screen after this one came on, stay in front.
+        let waiting = key == box.draftKey ? box.takeUnsent() : ""
+        box.leave(OutboxKt.withFailed(failed: waiting, typedSince: Quote.shared.message(text: typed, refs: refs.map(\.ref))), draftKey: key)
+        refs = []
+        if !typed.isEmpty { restored = "" } // emptied here, not edited
+        typed = ""
     }
 
     /// What was typed and not sent when the chat was last left comes back once, in front of what is in the box.
@@ -492,8 +520,8 @@ struct Composer<Box: MessageBox>: View {
 
     /// A failed message waits: into the box, in front of what was typed since.
     private func take() {
-        // Until the box has switched to the draft open now, its failed message is that draft's, not the one typed in.
-        guard (shownKey ?? box.draftKey) == box.draftKey else { return }
+        // Off screen, .task takes it. Until the box has switched to the draft open now, it is that draft's, not the one typed in.
+        guard shownKey == box.draftKey else { return }
         if let back = box.takeFailed(typed: "") { restore(back) }
     }
 
@@ -501,26 +529,27 @@ struct Composer<Box: MessageBox>: View {
         guard !items.isEmpty else { return }
         photos = []
         for item in items {
+            let pick = box.picking() // from now on, also while the phone still fetches it from iCloud
             Task {
                 let name = PickedFile.name(of: item.supportedContentTypes.first)
                 // A photo or video that can't be read or kept says so: the owner would send thinking it went along.
-                guard let picked = try? await item.loadTransferable(type: PickedFile.self) else { return box.attachFailed(name) }
+                guard let picked = try? await item.loadTransferable(type: PickedFile.self) else { return pick.failed(name: name) }
                 defer { try? FileManager.default.removeItem(at: picked.folder) } // uploaded or not, the copy goes
-                await box.attach(picked.url, name: name)
+                await pick.attach(picked.url, name: name)
             }
         }
     }
 
-    private func importFile(_ url: URL) async {
+    private func importFile(_ url: URL, _ pick: FilePick) async {
         let name = url.lastPathComponent
-        guard url.startAccessingSecurityScopedResource() else { return box.attachFailed(name) }
+        guard url.startAccessingSecurityScopedResource() else { return pick.failed(name: name) }
         defer { url.stopAccessingSecurityScopedResource() }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) } // uploaded or not, the copy goes
         let copy = folder.appendingPathComponent(name)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return box.attachFailed(name) }
-        await box.attach(copy, name: name)
+        guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return pick.failed(name: name) }
+        await pick.attach(copy, name: name)
     }
 }
 

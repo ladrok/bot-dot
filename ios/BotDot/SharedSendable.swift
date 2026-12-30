@@ -76,6 +76,8 @@ extension GroupChatState: @retroactive @unchecked Sendable {}
 extension ReplyPictures: @retroactive @unchecked Sendable {}
 /// An immutable value from the shared layer.
 extension Attachment: @retroactive @unchecked Sendable {}
+/// Called from the main actor (Composer).
+extension FilePick: @retroactive @unchecked Sendable {}
 /// Read on the main actor; load only refreshes the store.
 extension MentionBox: @retroactive @unchecked Sendable {}
 /// Called from the main actor (JobsModel).

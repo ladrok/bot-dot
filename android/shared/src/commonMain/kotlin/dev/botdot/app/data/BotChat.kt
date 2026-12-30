@@ -239,10 +239,8 @@ class BotChat(
     private var noOlder = kept?.noOlder ?: false
     private var loadingOlder = false
     private var drafts: Map<String, String> = emptyMap()
-    private var files: List<Attachment> = emptyList()
     /** The run the next message replies to (#627), and its first line. */
     private var replying: ReplyingTo? = null
-    private var uploading = false
     private var notice: String? = null
     private var noticeCount = 0
     // What the owner chose with the small × here, by run: it wins over a list the server has not changed yet.
@@ -258,6 +256,9 @@ class BotChat(
     val lined: SharedFlow<VoiceLine> = _lined
     /** What its message box is told about a send: under way, failed and why, the message to take back. */
     val outbox = Outbox.of("bot:$botId")
+    private var files: List<Attachment>
+        get() = outbox.picked.files
+        set(v) { outbox.picked.files = v }
     private val kicks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val jobs = mutableListOf<Job>()
     private var stopped = false
@@ -327,6 +328,7 @@ class BotChat(
             }
         }
         jobs += scope.launch { kicks.debounce(250).collect { refresh() } }
+        jobs += scope.launch { outbox.picked.changes.collect { publish() } } // a file picked before the chat was left is up
         // What each run draws depends on what botdot can do, what the Chief is called and the app's language: each may come after the chat.
         jobs += scope.launch { kotlinx.coroutines.flow.combine(store.version.value, store.chiefName, I18n.changes) { _, _, _ -> }.collect { publish() } }
         // A run's step line follows its line, its count of steps and whether it waits for an OK.
@@ -610,28 +612,14 @@ class BotChat(
     /** The owner edited the message: the line goes. */
     fun edited() { outbox.edited(); publish() }
 
-    /** A picked file (Photos, Files): uploaded for the next message; what failed says so. */
-    @Throws(Exception::class)
-    suspend fun attach(file: OutgoingFile) {
-        uploading = true
-        publish()
-        try {
-            pick(api.upload(file, "bot:$botId"))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            say("${file.name}: ${e.message ?: tr("Couldn't upload")}")
-        } finally {
-            uploading = false
-            publish()
-        }
-    }
+    /** A file picked in Photos or Files, from now on: for the next message of this chat ([FilePick]). */
+    fun picking(): FilePick = FilePick(scope, outbox.picked, ::say, ::publish) { api.upload(it, "bot:$botId") }
+
+    /** As [ChiefDesk.waitsForFiles]. */
+    fun waitsForFiles(): Boolean = outbox.picked.uploading.also { if (it) say(STILL_UPLOADING) }
 
     /** A file uploaded for the next message. */
     internal fun pick(file: Attachment) { files = files + file; publish() }
-
-    /** A picked file the phone couldn't read or copy ([name]): said as an upload that failed is ("name: why"). */
-    fun attachFailed(name: String) = say("$name: ${tr("Couldn't read that file.")}")
 
     /** A picked file the owner took off the message before sending. */
     fun drop(file: Attachment) { files = files - file; publish() }
@@ -832,7 +820,7 @@ class BotChat(
             note = outbox.note,
             back = outbox.back,
             files = files,
-            uploading = uploading,
+            uploading = outbox.picked.uploading,
             notice = notice,
             noticeCount = noticeCount,
             replying = replying?.let { tr("Reply to: {text}", "text" to it.text) },

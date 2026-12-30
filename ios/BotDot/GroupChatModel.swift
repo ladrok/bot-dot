@@ -55,8 +55,8 @@ final class GroupChatModel: MessageBox {
     func leave(_ typed: String) { chat.leave(typed: typed) }
     func takeUnsent() -> String { chat.takeUnsent() }
     func drop(_ file: Attachment) { chat.drop(file: file) }
-    func attach(_ url: URL, name: String) async { try? await chat.attach(file: Files_iosKt.outgoingFile(path: url.path, name: name)) }
-    func attachFailed(_ name: String) { chat.attachFailed(name: name) }
+    func picking() -> FilePick { chat.picking() }
+    func waitsForFiles() -> Bool { chat.waitsForFiles() }
     func stopFromBox() { chat.stopAll() }
 
     // The chat.

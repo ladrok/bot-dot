@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import dev.botdot.app.markdown.draftSource
@@ -245,15 +246,12 @@ data class ChiefState(
 )
 
 /**
- * What the Chief's message box keeps for one conversation beside its words and its outbox ([ChiefDrafts]): the files
- * picked for its next message. [key] names it for the box ([ChiefState.draftKey]). Android's adds the cursor and the files
- * it uploads itself.
+ * What the Chief's message box keeps for one conversation beside its outbox, which has its words and files
+ * ([ChiefDrafts]). [key] names it for the box ([ChiefState.draftKey]). Android's adds the cursor and the files it uploads
+ * itself.
  */
 open class ChiefPicked {
     val key = messageKey()
-    internal var files: List<Attachment> = emptyList()
-    // Files on their way up for this conversation's next message.
-    internal var uploads = 0
 }
 
 /**
@@ -330,8 +328,8 @@ class ChiefDesk(
     private val activity: String? get() = did.lastOrNull()
     private var draft = ""
     private var files: List<Attachment>
-        get() = chatDraft.input.files
-        set(v) { chatDraft.input.files = v }
+        get() = outbox.picked.files
+        set(v) { outbox.picked.files = v }
     private var notice: String? = null
     private var noticeCount = 0
     private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -396,7 +394,7 @@ class ChiefDesk(
         jobs += scope.launch { store.chief.value.collect { publish() } } // its conversations, as the list draws them
         jobs += scope.launch { store.version.value.collect { publish() } } // its features: which cards it draws, read after the chat
         // A send that outlived the chat it began in ends here too: its bubble goes, and what failed is back in the box.
-        jobs += scope.launch { state.map { it.draftKey }.distinctUntilChanged().collectLatest { outbox.ended.collect { publish() } } }
+        jobs += scope.launch { state.map { it.draftKey }.distinctUntilChanged().collectLatest { merge(outbox.ended, outbox.picked.changes).collect { publish() } } }
         jobs += scope.launch { store.needs.value.collect { publish() } } // the cards that wait: a new version's note opens its card while it does
         // The bots, for the chips' live screen and a mail card's bot: drawn again when the list comes or changes, and
         // read once when nothing has read it yet.
@@ -835,30 +833,23 @@ class ChiefDesk(
     /** The owner edited the message: the line goes. */
     fun edited() { outbox.edited(); publish() }
 
-    /** A picked file (Photos, Files): uploaded for the next message; what failed says so. */
-    @Throws(Exception::class)
-    suspend fun attach(file: OutgoingFile) {
-        val into = chatDraft // the conversation it was picked in, also when another opens while it uploads
-        into.input.uploads++
-        publish()
-        try {
-            // To the account it was picked in: a sign-in again meanwhile never uploads it to the next one.
-            into.input.files += (drafts.connected() ?: throw ApiException(NOT_CONNECTED)).upload(file, "chief")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            say("${file.name}: ${e.message ?: tr("Couldn't upload")}")
-        } finally {
-            into.input.uploads--
-            publish()
-        }
+    /**
+     * A file picked in Photos or Files, from now on: for the next message of the conversation open now, also when another
+     * opens before it is up ([FilePick]).
+     */
+    fun picking(): FilePick = FilePick(scope, outbox.picked, ::say, ::publish) {
+        // To the account it was picked in: a sign-in again meanwhile never uploads it to the next one.
+        (drafts.connected() ?: throw ApiException(NOT_CONNECTED)).upload(it, "chief")
     }
+
+    /**
+     * Send tapped while a picked file is still coming: true, and the chat says so ([STILL_UPLOADING]); the words stay in
+     * the box. The message would leave without the file, which then went with the next one (#2636).
+     */
+    fun waitsForFiles(): Boolean = outbox.picked.uploading.also { if (it) say(STILL_UPLOADING) }
 
     /** A file uploaded for the next message. */
     internal fun pick(file: Attachment) { files = files + file; publish() }
-
-    /** A picked file the phone couldn't read or copy ([name]): said as an upload that failed is ([BotChat.attachFailed]). */
-    fun attachFailed(name: String) = say("$name: ${tr("Couldn't read that file.")}")
 
     /** A picked file the owner took off the message before sending. */
     fun drop(file: Attachment) { files = files - file; publish() }
@@ -1074,7 +1065,7 @@ class ChiefDesk(
             note = outbox.note,
             back = outbox.back,
             files = files,
-            uploading = chatDraft.input.uploads > 0,
+            uploading = outbox.picked.uploading,
             draftKey = chatDraft.input.key,
             notice = notice,
             noticeCount = noticeCount,

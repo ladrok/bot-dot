@@ -26,13 +26,14 @@ class BotChatTest {
     // Nothing answers: every send fails at once, before botdot could have taken it (no real socket: on the iOS
     // simulator one to a port where nothing listens could hang, #2385). The chat's own reads run in the test's
     // background, cancelled when it ends.
-    private fun TestScope.offline(): BotChat {
+    // Each test its own bot: a chat's Outbox, its picked files included, is kept for as long as the app runs.
+    private fun TestScope.offline(botId: String): BotChat {
         val api = unreachableApi()
-        return BotChat(backgroundScope, api, Store(backgroundScope, MutableStateFlow(api)), emptyFlow(), "b1")
+        return BotChat(backgroundScope, api, Store(backgroundScope, MutableStateFlow(api)), emptyFlow(), botId)
     }
 
     @Test fun aFailedSendGivesItsFileBackOnce() = runTest {
-        val chat = offline()
+        val chat = offline("back")
         val file = Attachment("photo.jpeg", "f1")
         chat.pick(file)
         assertFalse(chat.send("Look at this"))
@@ -42,7 +43,7 @@ class BotChatTest {
     }
 
     @Test fun aFilePickedAfterASendStaysForTheNextMessage() = runTest {
-        val chat = offline()
+        val chat = offline("later")
         val sent = Attachment("photo.jpeg", "f1")
         val later = Attachment("notes.pdf", "f2")
         chat.pick(sent)
@@ -54,9 +55,10 @@ class BotChatTest {
     }
 
     @Test fun aFileThePhoneCouldNotReadIsSaid() = runTest {
-        val chat = offline()
-        chat.attachFailed("photo.heic")
+        val chat = offline("unread")
+        chat.picking().failed("photo.heic")
         assertEquals("photo.heic: Couldn't read that file.", chat.state.value.notice)
         assertEquals(emptyList(), chat.state.value.files)
+        assertFalse(chat.waitsForFiles(), "it holds no message back")
     }
 }

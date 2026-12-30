@@ -58,21 +58,25 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       - name: XcodeGen
         run: brew install xcodegen && xcodegen --version
-      - name: Pick the simulator
+      # The device slice and the simulator's compiled, both linked into the Debug framework make ios uses, and the shared
+      # tests linked, in one Gradle run.
+      - name: Link the shared data layer
+        working-directory: android
+        run: ./gradlew :shared:compileKotlinIosArm64 :shared:linkDebugTestIosSimulatorArm64 :shared:assembleBotdotSharedDebugXCFramework --console=plain
+      # Only now, in the background: for its first minutes a booting simulator holds up whatever runs beside it on this
+      # three-core Mac, which slowed every setup step, and here it is the shared tests' Gradle run that waits. Booted
+      # after those tests, it held up make ios for longer (#2666). make ios and the screenshot use the same one.
+      - name: Boot the simulator
         run: |
           sim="$(bash scripts/ios-simulator.sh)"
           [ -n "$sim" ] || { echo "No iPhone simulator on iOS 26 or later" >&2; exit 1; }
           echo "IOS_SIMULATOR=$sim" >> "$GITHUB_ENV"
+          nohup xcrun simctl boot "$sim" >"$RUNNER_TEMP/simctl-boot.log" 2>&1 &
       # The shared fixtures' tests in the simulator (the iOS side of every rule, against the files the web page and
-      # Android are tested with), the device slice compiled, and both slices linked into the framework make ios uses,
-      # in one Gradle run. Kotlin runs these tests standalone (simctl spawn), which needs no booted simulator.
+      # Android are tested with), as linked above.
       - name: Shared data layer in the simulator
         working-directory: android
-        run: ./gradlew :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test :shared:assembleBotdotSharedDebugXCFramework --console=plain
-      # Only now, in the background: for its first minutes a booting simulator slows whatever runs beside it on this
-      # three-core Mac many times over (#2666). make ios and the screenshot use it.
-      - name: Boot the simulator
-        run: nohup xcrun simctl boot "$IOS_SIMULATOR" >"$RUNNER_TEMP/simctl-boot.log" 2>&1 &
+        run: ./gradlew :shared:iosSimulatorArm64Test --console=plain
       - name: Save Kotlin/Native
         if: github.event_name == 'push' && steps.konan.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0

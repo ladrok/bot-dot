@@ -10,8 +10,9 @@ const http = require('node:http');
 const util = require('node:util');
 const childProcess = require('node:child_process');
 const screensLib = require('../lib/computer-screens');
+const { cutMiddle } = require('../lib/cut-output');
 const { rpcClient } = require('./memory-helpers');
-const { REAPED, IN_OWN_FOLDER } = require('./helpers');
+const { REAPED, IN_OWN_FOLDER, startServer, makeBot, heldRun, fakeDocker } = require('./helpers');
 
 // computers.js takes execFile when it loads, so it loads once, with a stand-in that records each call.
 let calls = [];
@@ -184,6 +185,74 @@ test('run_shell says what to do instead when sudo fails because the sandbox igno
   stderr = 'sudo: a password is required';
   const other = await mcp.request('tools/call', { name: 'run_shell', arguments: { command: 'sudo true' } });
   assert.equal(other.content[0].text, 'stderr:\nsudo: a password is required\nexit code: 1');
+});
+
+// #2639: the end of a long output, its errors and how it ended are told, whatever was cut.
+test('a long output is cut in its middle: its errors, its exit code and how it ended are always told', async (t) => {
+  let answer;
+  const stub = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(req.url === '/session/computer/shell' ? { ok: true, ...answer } : { ok: true }));
+    });
+  });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  t.after(() => stub.close());
+  const mcp = rpcClient(t, 'computer-mcp.js', { VAULT_URL: `http://127.0.0.1:${stub.address().port}`, VAULT_TOKEN: 'fixture', COMPUTER_CONTAINER: 'botdot.account.computer' });
+  await mcp.request('initialize', {});
+  const told = async (a) => { answer = a; return (await mcp.request('tools/call', { name: 'run_shell', arguments: { command: 'make' } })).content[0].text; };
+  // As the server hands it over: each part already cut once.
+  const long = (n, end) => cutMiddle(`first line\n${'x'.repeat(n - 12 - end.length)}\n${end}`, 20000);
+  const leftOut = (text) => [...text.matchAll(/…\((\d+) characters left out\)…/g)].map((m) => Number(m[1]));
+
+  let text = await told({ stdout: long(25000, 'last line'), stderr: 'Error: no such file', exitCode: 1 });
+  assert.ok(text.length <= 20000, `${text.length}`);
+  assert.ok(text.startsWith('stdout:\nfirst line\n'));
+  assert.ok(text.endsWith('last line\nstderr:\nError: no such file\nexit code: 1'), text.slice(-120));
+  assert.equal(leftOut(text).length, 1, 'cut twice, said once');
+  const kept = text.slice('stdout:\n'.length, text.indexOf('\nstderr:')).replace(/\n…\(\d+ characters left out\)…\n/, '').length;
+  assert.equal(leftOut(text)[0], 25000 - kept, 'what both cuts left out');
+
+  // Two parts that each fit, but not together.
+  text = await told({ stdout: long(15000, 'last line'), stderr: long(10000, 'the real error'), exitCode: 2 });
+  assert.ok(text.length <= 20000);
+  assert.match(text, /last line\nstderr:\nfirst line\n/);
+  assert.ok(text.endsWith('the real error\nexit code: 2'));
+  assert.match(text, /^stdout:\nfirst line\n/);
+
+  // Both too long, and it ran out of time.
+  text = await told({ stdout: long(90000, 'last line'), stderr: long(90000, 'the real error'), exitCode: 137, timedOut: true });
+  assert.ok(text.length <= 20000);
+  assert.match(text, /last line\nstderr:\nfirst line\n/);
+  assert.match(text, /the real error\nexit code: 137\nStopped: it ran out of time after 120 seconds, with all it started\.$/);
+  assert.equal(leftOut(text).length, 2);
+
+  // A line like botdot's in the output itself is the output's: nothing is taken for cut there.
+  const own = `abc\n…(5 characters left out)…\n${'x'.repeat(25000)}`;
+  const cut = cutMiddle(own, 20000);
+  assert.ok(cut.length <= 20000 && cut.length > 19990, `${cut.length}`);
+  assert.ok(cut.startsWith('abc\n…(5 characters left out)…\nxxx') && cut.endsWith('x'.repeat(9000)));
+
+  assert.equal(await told({ stdout: 'short', stderr: '', exitCode: 0 }), 'stdout:\nshort\nexit code: 0');
+});
+
+test("the server cuts a long output in its middle too, before the tool's answer is made of it", async (t) => {
+  const docker = fakeDocker();
+  docker.answer('inspect.json', '"running"|"bot-dot/desktop:latest"|"sha256:a"');
+  docker.answer('labels.txt', '2|2'); // the account's computer is current
+  docker.answer('exec.txt', `first line\n${'x'.repeat(25000)}\nlast line`);
+  const srv = await startServer({ env: { PATH: `${docker.bin}${path.delimiter}${process.env.PATH}` } });
+  t.after(async () => { await srv.stop(); docker.remove(); });
+  const bot = await makeBot(srv, { name: 'Builder', computer: 'linux', computerAlwaysOn: true });
+  const held = await heldRun(srv, bot);
+  const r = await srv.api('/vault/session/computer/shell', { method: 'POST', headers: { 'X-Vault-Token': held.token }, body: { command: 'make' } });
+  assert.equal(r.data.ok, true, JSON.stringify(r.data).slice(0, 300));
+  assert.ok(r.data.stdout.length <= 20000);
+  assert.match(r.data.stdout, /^first line\nx+\n…\(\d+ characters left out\)…\nx+\nlast line$/);
+  srv.release(held.rec);
+  await srv.finished(held.run.id);
+  srv.unhold();
 });
 
 test('start_program answers in words: a program without a window leaves no picture with the run', async (t) => {

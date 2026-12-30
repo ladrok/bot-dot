@@ -1873,6 +1873,7 @@
     "other": "Entsperrt. {n} gespeicherte Logins nach Bitwarden verschoben."
   },
   "Unlocked": "Entsperrt",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden hat nicht jeden gespeicherten Login angenommen. Der Rest bleibt in botdot und wird beim nächsten Entsperren verschoben.",
   "Wrong master password": "Falsches Master-Passwort",
   "{name} needs a saved login.": "{name} braucht einen gespeicherten Login.",
   "{name} wants to pay": "{name} möchte zahlen",

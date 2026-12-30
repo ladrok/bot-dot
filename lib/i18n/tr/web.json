@@ -1873,6 +1873,7 @@
     "other": "Kilit açıldı. {n} kayıtlı giriş Bitwarden'a taşındı."
   },
   "Unlocked": "Kilit açıldı",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden kayıtlı girişlerin hepsini almadı. Kalanlar botdot'ta durur ve kilit bir sonraki açılışında taşınır.",
   "Wrong master password": "Ana şifre yanlış",
   "{name} needs a saved login.": "{name} kayıtlı bir girişe ihtiyaç duyuyor.",
   "{name} wants to pay": "{name} ödeme yapmak istiyor",

@@ -1922,6 +1922,7 @@
     "other": "Déverrouillé. {n} identifiants enregistrés déplacés dans Bitwarden."
   },
   "Unlocked": "Déverrouillé",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden n'a pas accepté tous les identifiants enregistrés. Les autres restent dans botdot et seront déplacés au prochain déverrouillage.",
   "Wrong master password": "Mot de passe principal incorrect",
   "{name} needs a saved login.": "{name} a besoin d'un identifiant enregistré.",
   "{name} wants to pay": "{name} veut payer",

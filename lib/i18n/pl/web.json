@@ -1473,6 +1473,7 @@
     "many": "Odblokowano. Przeniesiono {n} zapisanych loginów do Bitwardena."
   },
   "Unlocked": "Odblokowano",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden nie przyjął wszystkich zapisanych loginów. Reszta zostaje w botdot i przeniesie się przy następnym odblokowaniu.",
   "Wrong master password": "Złe hasło główne",
   "{name} needs a saved login.": "{name} potrzebuje zapisanego loginu.",
   "{name} wants to pay": "{name} chce zapłacić",

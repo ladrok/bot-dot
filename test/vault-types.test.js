@@ -582,6 +582,60 @@ test('the move of the built-in vault into Bitwarden carries each type, kept besi
   assert.equal(access()[proxmox.id].type, 'login');
 });
 
+// #2628: the move never takes two entries for one, nor one of the owner's own items for an entry.
+test('connecting Bitwarden moves every saved login as an item of its own, once, and changes none that is there', async (t) => {
+  const bw = await startServer({ env: { BW_BIN: FAKE_BW } });
+  t.after(() => bw.stop());
+  const b = await makeBot(bw);
+  const saved = [
+    { name: 'Read token', site: 'api.example.com', password: 'read-secret', type: 'api-token', allowedBots: [b.id] },
+    { name: 'Write token', site: 'api.example.com', password: 'write-secret', type: 'api-token', category: 'Work', allowedHosts: ['write.example.com'] },
+    { name: 'Shop', site: 'shop.example.com', username: 'bart', password: 'shop-secret' },
+    { name: 'Shop key', site: 'shop.example.com', username: 'bart', password: 'key-secret', type: 'api-token' },
+    { name: 'Portal', site: 'portal.example.com', username: 'bart', password: 'older-secret' },
+  ];
+  for (const body of saved) assert.equal((await bw.api('/vault', { method: 'POST', body })).status, 201);
+  assert.equal((await bw.api('/vault/bitwarden/setup', { method: 'POST', body: { server: 'us', clientId: CLIENT_ID, clientSecret: 'fixture-client-secret' } })).status, 200);
+  const items = path.join(bw.data, 'bitwarden-cli', 'items.json');
+  const own = { id: 'i-portal', type: 1, folderId: 'folder-1', name: 'My portal', login: { uris: [{ uri: 'https://portal.example.com' }], username: 'bart', password: 'newer-secret' } };
+  fs.writeFileSync(items, JSON.stringify([own]));
+
+  // Two unlocks at once: the web page's and a phone's.
+  const unlock = () => bw.api('/vault/bitwarden/unlock', { method: 'POST', body: { password: 'fixture-master' } });
+  const both = await Promise.all([unlock(), unlock()]);
+  assert.deepEqual(both.map((r) => r.status), [200, 200], JSON.stringify(both.map((r) => r.data)));
+  assert.ok(both.some((r) => r.data.moved === 5) && both.every((r) => [0, 5].includes(r.data.moved)), JSON.stringify(both.map((r) => r.data.moved)));
+  assert.deepEqual(readJson(path.join(bw.data, 'vault.json')).entries, [], 'the built-in vault is empty');
+
+  const kept = readJson(items);
+  assert.deepEqual(kept.find((i) => i.id === 'i-portal'), own, "the owner's own item is as it was");
+  assert.deepEqual(kept.filter((i) => i.id !== 'i-portal').map((i) => [i.name, i.login.username || '', i.login.password]), saved.map((e) => [e.name, e.username || '', e.password]));
+  const shown = (await bw.api('/vault')).data;
+  assert.deepEqual(saved.map((e) => shown.find((x) => x.name === e.name && x.id !== 'i-portal')?.type), ['api-token', 'api-token', 'login', 'api-token', 'login']);
+  const write = shown.find((x) => x.name === 'Write token');
+  assert.deepEqual([write.category, write.allowedHosts, write.allowedBots], ['Work', ['write.example.com'], []]);
+  assert.deepEqual(shown.find((x) => x.name === 'Read token').allowedBots, [b.id]);
+});
+
+test('a saved login Bitwarden does not take stays in botdot, is not counted, and moves at the next unlock', async (t) => {
+  const bw = await startServer({ env: { BW_BIN: FAKE_BW } });
+  t.after(() => bw.stop());
+  for (const name of ['One', 'Two', 'Three']) assert.equal((await bw.api('/vault', { method: 'POST', body: { name, site: `${name.toLowerCase()}.example.com`, password: 'p' } })).status, 201);
+  await bw.api('/vault/bitwarden/setup', { method: 'POST', body: { server: 'us', clientId: CLIENT_ID, clientSecret: 'fixture-client-secret' } });
+  const refuse = path.join(bw.data, 'bitwarden-cli', 'refuse');
+  fs.writeFileSync(refuse, 'Two');
+  const unlock = async () => (await bw.api('/vault/bitwarden/unlock', { method: 'POST', body: { password: 'fixture-master' } })).data;
+  let r = await unlock();
+  assert.deepEqual([r.moved, r.stayed], [2, 1]);
+  assert.deepEqual(readJson(path.join(bw.data, 'vault.json')).entries.map((e) => e.name), ['Two']);
+  assert.equal((await bw.api('/vault/bitwarden')).data.oldLogins, 1);
+  fs.rmSync(refuse);
+  r = await unlock();
+  assert.deepEqual([r.moved, r.stayed], [1, 0]);
+  assert.deepEqual(readJson(path.join(bw.data, 'vault.json')).entries, []);
+  assert.deepEqual((await bw.api('/vault')).data.map((e) => e.name).sort(), ['One', 'Three', 'Two']);
+});
+
 // ---------- a secret of several lines (#155) ----------
 
 test('a private key of several lines is kept byte for byte, its line breaks and its last one too, in both stores', async (t) => {

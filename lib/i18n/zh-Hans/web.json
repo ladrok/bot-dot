@@ -1824,6 +1824,7 @@
     "other": "已解锁。已将 {n} 个已保存的登录信息移入 Bitwarden。"
   },
   "Unlocked": "已解锁",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden 没有接收所有已保存的登录信息。其余的会留在 botdot，并在下次解锁时移过去。",
   "Wrong master password": "主密码错误",
   "{name} needs a saved login.": "{name} 需要一个已保存的登录信息。",
   "{name} wants to pay": "{name} 想付款",

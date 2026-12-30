@@ -6,6 +6,7 @@
 // calls.jsonl beside them (its arguments, never its input), so a test can tell whether an item was edited.
 // Everything else answers nothing and succeeds. A file `slow` beside them holding a command's first two words
 // (`create item`) makes that command answer only once the file is gone, as a Bitwarden that is slow to reply.
+// A file `refuse` beside them holding an item's name makes `create item` of that name fail, as a server that did not take it.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -31,6 +32,9 @@ else if (args[0] === 'list' && args[1] === 'folders') out(JSON.stringify([{ id: 
 else if (args[0] === 'list' && args[1] === 'items') out(JSON.stringify(items()));
 else if (args[0] === 'create' && args[1] === 'item') {
   const item = { ...given(), id: crypto.randomUUID(), revisionDate: new Date().toISOString() };
+  let refused = null;
+  try { refused = fs.readFileSync(path.join(dir, 'refuse'), 'utf8').trim(); } catch { /* it takes every one */ }
+  if (item.name === refused) { process.stderr.write('Request failed.'); process.exit(1); }
   keep([...items(), item]);
   out(JSON.stringify(item));
 } else if (args[0] === 'edit' && args[1] === 'item') {

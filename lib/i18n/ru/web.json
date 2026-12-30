@@ -1922,6 +1922,7 @@
     "many": "Разблокировано. В Bitwarden перенесено {n} сохранённых логинов."
   },
   "Unlocked": "Разблокировано",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden принял не все сохранённые логины. Остальные остаются в botdot и перенесутся при следующей разблокировке.",
   "Wrong master password": "Неверный мастер-пароль",
   "{name} needs a saved login.": "{name}: нужен сохранённый логин.",
   "{name} wants to pay": "{name} хочет заплатить",

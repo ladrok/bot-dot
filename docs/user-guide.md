@@ -277,7 +277,7 @@ Under **Your MCP servers**, add a public HTTPS address and key for a remote tool
 
 Open **Settings → Passwords** to connect Bitwarden. Select your server and enter the client ID and secret from your Bitwarden API key. Unlock when prompted after a restart. **Lock** when the bots finish.
 
-The first unlock moves existing botdot logins into the **bot-dot** folder in Bitwarden. Only items in that folder are available. Choose which bots may use each item. Items that require a master password again are excluded.
+The first unlock moves existing botdot logins into the **bot-dot** folder in Bitwarden, each as its own item. One that Bitwarden doesn't take stays in botdot and moves at the next unlock. Only items in that folder are available. Choose which bots may use each item. Items that require a master password again are excluded.
 
 - Logins can include two-step codes. Identities fill forms.
 - Review the website, amount and last four digits before approving a payment. Approval covers that run on that site for 15 minutes.

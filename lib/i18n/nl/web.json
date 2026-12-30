@@ -1873,6 +1873,7 @@
     "other": "Ontgrendeld. {n} opgeslagen logins naar Bitwarden verplaatst."
   },
   "Unlocked": "Ontgrendeld",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "Bitwarden nam niet elke opgeslagen login aan. De rest blijft in botdot en gaat mee bij de volgende ontgrendeling.",
   "Wrong master password": "Verkeerd hoofdwachtwoord",
   "{name} needs a saved login.": "{name} heeft een opgeslagen login nodig.",
   "{name} wants to pay": "{name} wil betalen",

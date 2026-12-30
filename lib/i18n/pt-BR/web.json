@@ -1922,6 +1922,7 @@
     "other": "Desbloqueado. {n} logins salvos foram movidos para o Bitwarden."
   },
   "Unlocked": "Desbloqueado",
+  "Bitwarden didn't take every saved login. The rest stay in botdot and move at the next unlock.": "O Bitwarden não aceitou todos os logins salvos. O restante fica no botdot e é movido no próximo desbloqueio.",
   "Wrong master password": "Senha mestra incorreta",
   "{name} needs a saved login.": "{name} precisa de um login salvo.",
   "{name} wants to pay": "{name} quer pagar",

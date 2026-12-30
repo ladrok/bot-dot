@@ -16,7 +16,7 @@ fs.mkdirSync(process.env.HOME);
 
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { waitFor, startServer, restartServer, makeBot, readData, setQueue } = require('./helpers');
+const { waitFor, startServer, restartServer, makeBot, readData, setQueue, seedRuns } = require('./helpers');
 const B = require('../lib/bots');
 const { withProblem } = require('../lib/problems');
 
@@ -250,5 +250,134 @@ test('a restart during a try: it carries on, is not started a second time, and i
     const runs = await waitFor(async () => { const r = await all(); return r.every((x) => x.status !== 'running') ? r : null; }, { what: 'it to end' });
     assert.deepEqual(runs.map((r) => r.status).sort(), ['interrupted', 'success']);
     assert.equal(readData(srv.data, 'queue.json').jobRetries, undefined);
+  } finally { srv.unhold(); await srv.stop(); }
+});
+
+// A script job whose AI looks at what it printed (#2632). The script counts its starts in its bot's workspace.
+const SCRIPT = { kind: 'script', prompt: 'Say what it found', aiWhen: 'output' };
+const FINDS_ONCE = 'echo x >> "$BOT_WORKSPACE/starts"; [ -f "$JOB_STATE_DIR/seen" ] || { touch "$JOB_STATE_DIR/seen"; echo "Three new flats"; }';
+const startsOf = (bot) => fs.readFileSync(path.join(B.WORKSPACES_DIR, bot.id, 'starts'), 'utf8').trim().split('\n').length;
+const looksOf = (bot) => B.listRuns({ botId: bot.id }).filter((r) => r.parentRunId);
+function scriptBot(name, fields) {
+  const bot = botWith(name);
+  B.bots.update(bot.id, { jobs: B.bots.get(bot.id).jobs.map((j) => ({ ...j, ...SCRIPT, ...fields })) });
+  return bot;
+}
+const prompts = () => fs.readdirSync(out).filter((f) => f.startsWith('run-')).map((f) => fs.readFileSync(path.join(out, f), 'utf8'));
+
+test('the look at what a script found fails: the look runs again with the same output, and the script does not', async () => {
+  busy();
+  const bot = scriptBot(`Finds ${++n}`, { script: FINDS_ONCE });
+  B.tick(dueMinute(bot));
+  const [look, script] = await runsOf(bot, 2);
+  assert.deepEqual([look.status, look.quiet, !!look.retryAt, look.parentRunId, script.quiet], ['error', true, true, script.id, true]);
+  for (let i = 0; i < 3; i++) B.tick(at(clock + 60_000));
+  assert.equal(startsOf(bot), 1);
+  works(); hold();
+  try { lookFor(look); await started(bot, 3); await lookOn(bot, 3); } finally { letGo(); }
+  const again = (await runsOf(bot, 3))[0];
+  assert.deepEqual([again.status, again.parentRunId, again.trigger], ['success', script.id, 'schedule']);
+  assert.equal(prompts().filter((p) => /Three new flats/.test(JSON.parse(p).stdin)).length >= 2, true, 'with what the script printed');
+  assert.deepEqual(kept(), {});
+  await lookOn(bot, 3);
+  assert.equal(startsOf(bot), 1, 'the script was started once');
+  done(bot);
+});
+
+test('the look fails for good: its failure is told once, and what the script found shows', async () => {
+  busy();
+  const bot = scriptBot(`Given up ${++n}`, { script: FINDS_ONCE });
+  B.tick(dueMinute(bot));
+  let runs = await runsOf(bot, 2);
+  for (let i = 0; i < 3; i++) { lookFor(runs[0]); runs = await runsOf(bot, i + 3); }
+  const script = runs.at(-1);
+  assert.deepEqual([runs[0].status, !!runs[0].quiet, runs[0].retried], ['error', false, 3]);
+  assert.deepEqual([script.kind, !!script.quiet, script.result.trim()], ['script', false, 'Three new flats']);
+  assert.deepEqual([startsOf(bot), looksOf(bot).length, kept()], [1, 4, {}]);
+  await lookOn(bot, 5);
+  done(bot);
+});
+
+test('two finds of one job have tries of their own; a job switched off gives them up and shows the finds', async () => {
+  busy();
+  const bot = scriptBot(`Two ${++n}`, { script: 'echo found' });
+  const job = B.bots.get(bot.id).jobs[0];
+  B.tick(dueMinute(bot));
+  await runsOf(bot, 2);
+  B.tick(at(due.get(bot.id).getTime() + 3600_000));
+  // An hour on by the scheduler's clock the first look is due as well, and is tried beside the second find.
+  await waitFor(() => Object.keys(kept()).length === 2 && !B.isBotRunning(bot.id) && !B.queuedOf(bot.id).length, { what: 'both looks to have a try' });
+  assert.ok(Object.values(kept()).every((r) => r.jobId === job.id && r.botId === bot.id));
+  done(bot);
+  B.tick(at(clock + 60_000));
+  assert.deepEqual(kept(), {});
+  assert.deepEqual(B.listRuns({ botId: bot.id }).filter((r) => r.kind === 'script').map((r) => !!withProblem(r).quiet), [false, false]);
+});
+
+test('a try of the look that fails for another reason, in a row the owner heard of: what the script found shows, as new', async () => {
+  const bot = scriptBot(`Row ${++n}`, { script: 'echo found' });
+  const job = B.bots.get(bot.id).jobs[0];
+  broken();
+  B.tick(dueMinute(bot));
+  await runsOf(bot, 2);
+  assert.equal(B.jobLast(job.id).failures, 1);
+  B.runJob(B.bots.get(bot.id), job, 'manual');
+  await runsOf(bot, 4);
+  busy();
+  B.tick(at(due.get(bot.id).getTime() + 3600_000));
+  const [look, script] = await runsOf(bot, 6);
+  assert.deepEqual([!!look.retryAt, script.quiet], [true, true]);
+  const { unread } = B.unreadOfBot(bot.id);
+  broken();
+  lookFor(look);
+  const runs = await runsOf(bot, 7);
+  assert.deepEqual([runs[0].quiet, !!runs.find((r) => r.id === script.id).quiet, kept()], [true, false, {}]);
+  assert.equal(B.unreadOfBot(bot.id).unread, unread + 1);
+  done(bot);
+});
+
+test('a job made a one-time one while its look waits for a try: the look is given up and the find shows', async () => {
+  busy();
+  const bot = scriptBot(`Once ${++n}`, { script: 'echo found' });
+  B.tick(dueMinute(bot));
+  const [look, script] = await runsOf(bot, 2);
+  B.bots.update(bot.id, { jobs: B.bots.get(bot.id).jobs.map(({ cron, ...j }) => ({ ...j, at: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 16) })) });
+  works();
+  lookFor(look);
+  await lookOn(bot, 2);
+  assert.deepEqual([kept(), !!B.listRuns({ botId: bot.id }).map(withProblem).find((r) => r.id === script.id).quiet], [{}, false]);
+  done(bot);
+});
+
+test('aiWhen "failed": the look at a failed script is tried again, and the script is not', async () => {
+  busy();
+  const bot = scriptBot(`Health ${++n}`, { aiWhen: 'failed', script: 'echo x >> "$BOT_WORKSPACE/starts"; echo down; exit 1' });
+  B.tick(dueMinute(bot));
+  const [look] = await runsOf(bot, 2);
+  const unread = B.unreadOfBot(bot.id).unread;
+  works();
+  lookFor(look);
+  const runs = await runsOf(bot, 3);
+  assert.deepEqual([runs[0].status, runs[0].parentRunId], ['success', look.parentRunId]);
+  await lookOn(bot, 3);
+  assert.deepEqual([startsOf(bot), kept()], [1, {}]);
+  assert.ok(B.unreadOfBot(bot.id).unread <= unread + 1);
+  done(bot);
+});
+
+test('a restart: a look that waits for its try runs then, and the entry an older botdot left on a script job is cleared', async () => {
+  let srv = await startServer();
+  try {
+    const bot = await makeBot(srv, { name: 'Restarted', emoji: '🔁' });
+    const add = (name) => srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { ...SCRIPT, name, cron: '0 0 29 2 *', script: 'echo x >> "$BOT_WORKSPACE/starts"; echo found' } }).then((r) => { assert.equal(r.status, 201, JSON.stringify(r.data)); return r.data; });
+    const [waits, old] = [await add('Waits'), await add('Old')];
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const [scriptRun] = seedRuns(srv, bot, [{ kind: 'script', jobId: waits.id, jobName: 'Waits', trigger: 'schedule', result: 'Three new flats', exitCode: 0, handedOver: true }]);
+    srv = await restartServer(srv, (data) => setQueue(data, (q) => { q.jobRetries = { [scriptRun]: { botId: bot.id, jobId: waits.id, tries: 1, at: past }, [old.id]: { tries: 1, at: past } }; }));
+    const runs = await waitFor(async () => { const r = (await srv.api(`/runs?botId=${bot.id}`)).data; return r.length === 2 && r.every((x) => x.status !== 'running') ? r : null; }, { what: 'the look to run' });
+    assert.deepEqual([runs[0].parentRunId, runs[0].status], [scriptRun, 'success']);
+    assert.match(srv.runs().at(-1).stdin, /Three new flats/);
+    assert.equal(readData(srv.data, 'queue.json').jobRetries, undefined);
+    assert.equal(fs.existsSync(path.join(srv.data, 'workspaces', bot.id, 'starts')), false, 'no script was started');
   } finally { srv.unhold(); await srv.stop(); }
 });

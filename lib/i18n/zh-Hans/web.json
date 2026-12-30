@@ -357,6 +357,7 @@
   "{list} and {last}": "{list} 和 {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "要删除 {name} 吗？\n\n这也会清除{what}，且无法撤销。\n\n它的运行记录会保留。",
   "Delete": "删除",
+  "Deleting {i} of {n}": "正在删除第 {i}/{n} 个",
   "Deleting…": "正在删除…",
   "Bot and its old computer deleted": "已删除机器人及其旧电脑",
   "Bot deleted, but its old computer couldn't be erased.": "机器人已删除，但它的旧电脑没能清除。",

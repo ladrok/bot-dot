@@ -357,6 +357,7 @@
   "{list} and {last}": "{list} dan {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "Hapus {name}?\n\nIni juga menghapus {what}. Tindakan ini tidak bisa dibatalkan.\n\nRiwayat prosesnya tetap disimpan.",
   "Delete": "Hapus",
+  "Deleting {i} of {n}": "Menghapus {i} dari {n}",
   "Deleting…": "Menghapus…",
   "Bot and its old computer deleted": "Bot dan komputer lamanya dihapus",
   "Bot deleted, but its old computer couldn't be erased.": "Bot dihapus, tapi komputer lamanya gagal dihapus.",

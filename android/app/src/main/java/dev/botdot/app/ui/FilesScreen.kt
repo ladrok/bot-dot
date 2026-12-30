@@ -1,6 +1,5 @@
 package dev.botdot.app.ui
 
-import dev.botdot.app.data.uploadToWorkspace
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,7 +103,10 @@ import dev.botdot.app.data.Api
 import dev.botdot.app.data.Bot
 import dev.botdot.app.data.BotFiles
 import dev.botdot.app.data.DocumentView
+import dev.botdot.app.data.FilesDelete
 import dev.botdot.app.data.FilesExplorer
+import dev.botdot.app.data.FilesSpot
+import dev.botdot.app.data.FilesWork
 import dev.botdot.app.data.PickedFolder
 import dev.botdot.app.data.Project
 import dev.botdot.app.data.Projects
@@ -113,6 +115,7 @@ import dev.botdot.app.data.UploadedFiles
 import dev.botdot.app.data.WorkspaceEntry
 import dev.botdot.app.data.WorkspaceFiles
 import dev.botdot.app.data.WorkspaceListing
+import dev.botdot.app.data.outgoing
 import dev.botdot.app.data.tr
 import dev.botdot.app.data.trn
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +133,7 @@ private sealed interface FxSheet {
 }
 
 /** A dialog: a name (a new folder or project, a rename), a project's bots, or a yes to a delete. */
-private data class FxAsk(val kind: String, val entries: List<WorkspaceEntry> = emptyList(), val words: String = "", val project: String = "")
+private data class FxAsk(val kind: String, val entries: List<WorkspaceEntry> = emptyList(), val words: String = "", val project: String = "", val delete: FilesDelete? = null)
 
 /** Move to… or Copy to…: what goes, from which place, and the folder picked so far. */
 private data class FxCarry(val move: Boolean, val from: String, val entries: List<WorkspaceEntry>)
@@ -188,19 +191,31 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
     var answer by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
     var carry by remember { mutableStateOf<FxCarry?>(null) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    // How far the uploads and deletes under way in these files are, whichever screen started them (FilesWork).
+    val going by FilesWork.going.collectAsState()
+    val busy = FilesWork.words(going, api, ownerId)
+    var keptReads by remember { mutableIntStateOf(0) }
 
     val root = FilesExplorer.rootOf(place)
     val pinned = kept.filter { it.pinned }.map { it.file }.toSet()
     fun go(to: String, at: String) { place = to; path = at; query = ""; found = null }
-    // [what] is a short phrase for "Couldn't {what}"; an action whose failure reads better as a whole sentence gives it as [failed].
-    fun act(what: String, failed: String? = null, block: suspend (Api) -> Unit) {
+    // [what] is a short phrase for "Couldn't {what}".
+    fun act(what: String, block: suspend (Api) -> Unit) {
         val a = api ?: return tell(tr("Not connected to botdot"))
-        scope.launch { runCatching { block(a) }.onError { tell(it.message ?: failed ?: tr("Couldn't {what}", "what" to what)) }; tries++ }
+        scope.launch { runCatching { block(a) }.onError { tell(it.message ?: tr("Couldn't {what}", "what" to what)) }; tries++ }
     }
 
+    fun spot() = FilesSpot(place, path)
+    // An upload or a delete goes on when the page is left, so what it came to is said over whatever is open by then.
+    fun work(block: suspend (Api) -> String) {
+        val a = api ?: return tell(tr("Not connected to botdot"))
+        app.scope.launch { block(a).takeIf { it.isNotEmpty() }?.let { android.widget.Toast.makeText(app, it, android.widget.Toast.LENGTH_LONG).show() } }
+    }
+    // At its end the folder is read again only while it is still the one shown.
+    LaunchedEffect(api, ownerId) { FilesWork.follow(api ?: return@LaunchedEffect, ownerId) { all -> if (all.any { it.at == spot() }) tries++ else keptReads++ } }
+
     // What is kept in mind: the pins of files on botdot, and a place of its own.
-    if (folder == null) LaunchedEffect(api, tries) { val a = api ?: return@LaunchedEffect; runCatching { a.botFiles(ownerId) }.onSuccess { kept = it.files } }
+    if (folder == null) LaunchedEffect(api, tries, keptReads) { val a = api ?: return@LaunchedEffect; runCatching { a.botFiles(ownerId) }.onSuccess { kept = it.files } }
     LaunchedEffect(api, place, path, tries) {
         val a = api ?: return@LaunchedEffect
         if (place == FilesExplorer.KEPT) { listing = null; failed = null; return@LaunchedEffect }
@@ -233,32 +248,18 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        if (uris.size > WorkspaceFiles.MAX_FILES) tell(tr("Upload at most {n} files at a time.", "n" to WorkspaceFiles.MAX_FILES))
-        val into = path
-        val r = root
-        act("", failed = tr("Couldn't upload")) { a ->
-            for (uri in uris.take(WorkspaceFiles.MAX_FILES)) {
-                runCatching { a.uploadToWorkspace(context.contentResolver, uri, ownerId, into, r) }.onError { tell(it.message ?: tr("Couldn't upload")) }
-            }
-        }
+        val at = spot()
+        work { a -> FilesWork.upload(a, ownerId, at, uris.size) { withContext(Dispatchers.IO) { a.outgoing(app.contentResolver, uris[it]) } } }
     }
     // A whole folder (#576): its top made first under a free name, then its files one by one, their folders made as they come.
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree == null) return@rememberLauncherForActivityResult
-        val into = path
-        val r = root
-        act(tr("upload the folder")) { a ->
-            val folder = withContext(Dispatchers.IO) { PickedFolder.read(context.contentResolver, tree) }
-            if (folder.tooMany) return@act tell(FilesExplorer.folderTooManyWords(folder.name))
-            val top = a.makeWorkspaceFolder(ownerId, into, folder.name, r, free = true)
-            var missed = 0
-            try {
-                folder.files.forEachIndexed { i, f ->
-                    busy = FilesExplorer.folderProgressWords(folder.name, i + 1, folder.files.size)
-                    runCatching { a.uploadToWorkspace(context.contentResolver, f.uri, ownerId, WorkspaceFiles.folderDir(top, f.dir), r, made = true) }.onError { missed++ }
-                }
-            } finally { busy = null }
-            tell(FilesExplorer.folderDoneWords(folder.name, missed, folder.files.size))
+        val at = spot()
+        work { a ->
+            val folder = withContext(Dispatchers.IO) { runCatching { PickedFolder.read(app.contentResolver, tree) } }
+                .getOrElse { return@work it.message ?: tr("Couldn't {what}", "what" to tr("upload the folder")) }
+            if (folder.tooMany) FilesExplorer.folderTooManyWords(folder.name)
+            else FilesWork.uploadFolder(a, ownerId, at, folder.name, folder.files.map { it.dir }) { i -> withContext(Dispatchers.IO) { a.outgoing(app.contentResolver, folder.files[i].uri) } }
         }
     }
 
@@ -284,11 +285,10 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
     }
     fun delete(list: List<WorkspaceEntry>) {
         if (list.isEmpty()) return
-        if (list.size > 1) { ask = FxAsk("delete", list, FilesExplorer.deleteManyWords(list.size)); return }
-        val r = root
+        val at = spot()
         scope.launch {
-            runCatching { (api ?: error(tr("Not connected to botdot"))).workspaceCount(ownerId, r, list[0].path) }
-                .onSuccess { ask = FxAsk("delete", list, WorkspaceFiles.deleteWords(list[0].name, it)) }
+            runCatching { FilesWork.askDelete(api ?: error(tr("Not connected to botdot")), ownerId, at, list) }
+                .onSuccess { ask = FxAsk("delete", list, it.words, delete = it) }
                 .onError { tell(it.message ?: tr("Couldn't delete")) }
         }
     }
@@ -344,6 +344,7 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
                         }
                     }
                 }
+                if (busy != null) Text(busy, color = p.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Space.s16, vertical = Space.s8).testTag("files-busy"))
             }
         },
         bottomBar = {
@@ -357,7 +358,7 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
             }
         },
         floatingActionButton = {
-            if (writesHere && !selecting && busy == null) FloatingActionButton(onClick = { sheet = FxSheet.Add }, containerColor = p.ink, contentColor = p.inkText, shape = Radius.card) {
+            if (writesHere && !selecting) FloatingActionButton(onClick = { sheet = FxSheet.Add }, containerColor = p.ink, contentColor = p.inkText, shape = Radius.card) {
                 Icon(Icons.Filled.Add, contentDescription = tr("Add"))
             }
         },
@@ -392,7 +393,6 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
                     }
                 }
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                    busy?.let { b -> item { Text(b, color = p.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Space.s16, vertical = Space.s8)) } }
                     itemsIndexed(shown, key = { i, x -> shownAt[i] + "\u0000" + x.path }) { i, entry ->
                         val detail = if (hits != null) listOf(FilesExplorer.placeName(shownAt[i]), WorkspaceFiles.parentOf(entry.path)).filter { it.isNotEmpty() }.joinToString(" / ") else FilesExplorer.detail(entry)
                         val c = can(entry)
@@ -511,14 +511,9 @@ fun FilesScreen(app: BotDotApp, ownerId: String, startRoot: String = "", startPa
                         "delete-project" -> act(tr("delete it")) { it.deleteProject(a.project); projects = it.projects(); if (place == WorkspaceFiles.projectRoot(a.project)) go(WorkspaceFiles.COMPUTER, ""); tell(tr("Deleted {name}", "name" to a.project)) }
                         "rename" -> if (!WorkspaceFiles.nameOk(answer)) tell(tr("A name can't have / in it. To put it in another folder, use Move to…."))
                             else en?.let { x -> WorkspaceFiles.renamed(x.path, answer).takeIf { it != x.path }?.let { to -> act(tr("rename it")) { it.moveInWorkspace(ownerId, x.path, to, r) } } }
-                        else -> {
-                            val list = a.entries
-                            selected = emptySet()
-                            act(tr("delete it")) { api2 ->
-                                var missed = 0
-                                for (x in list) runCatching { api2.deleteFromWorkspace(ownerId, r, x.path) }.onError { missed++; tell("${x.name}: ${it.message}") }
-                                if (missed == 0) tell(if (list.size == 1) tr("Deleted {name}", "name" to list[0].name) else trn(list.size, "Deleted {n} item", "Deleted {n} items"))
-                            }
+                        else -> a.delete?.let { d ->
+                            if (spot() == d.at) selected = emptySet()
+                            work { FilesWork.delete(it, ownerId, d) }
                         }
                     }
                 }) { Text(when (a.kind) { "folder", "project" -> tr("Make"); "members" -> tr("Save"); "rename" -> tr("Rename"); else -> tr("Delete") }, color = if (danger) p.err else p.text) }

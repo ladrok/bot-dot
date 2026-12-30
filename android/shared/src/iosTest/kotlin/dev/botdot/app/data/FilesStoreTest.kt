@@ -1,5 +1,7 @@
 package dev.botdot.app.data
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -18,7 +20,7 @@ import kotlin.test.assertTrue
 class FilesStoreTest {
     private val listing = """{"entries":[{"name":"a.txt","path":"a.txt","type":"file","size":3},{"name":"docs","path":"docs","type":"folder","items":2},{"name":"b.png","path":"b.png","type":"file","size":10}],"readOnly":false}"""
 
-    private fun server(also: (Took) -> Pair<Int, String>? = { null }) = FakeServer { t ->
+    private fun server(also: suspend (Took) -> Pair<Int, String>? = { null }) = FakeServer { t ->
         also(t) ?: when {
             t.path == "/api/version" -> 200 to """{"features":["files-explorer","projects"]}"""
             t.path == "/api/bots" -> 200 to """[{"id":"b1","name":"Ada","computer":"linux"},{"id":"b2","name":"Bo","computer":"linux"}]"""
@@ -59,11 +61,51 @@ class FilesStoreTest {
         read(store)
         store.toggle("a.txt"); store.toggle("docs")
         val two = store.now.chosen
-        assertEquals(FilesExplorer.deleteManyWords(2), store.deleteWords(two))
-        assertEquals(WorkspaceFiles.deleteWords("a.txt", WorkspaceCount(files = 1)), store.deleteWords(two.filter { it.path == "a.txt" }))
-        assertEquals("Deleted 2 items", store.delete(two))
+        val ask = store.askDelete(two)
+        assertEquals(FilesExplorer.deleteManyWords(2) + "\n\nOn botdot", ask.words)
+        assertEquals(WorkspaceFiles.deleteWords("a.txt", WorkspaceCount(files = 1)) + "\n\nOn botdot", store.askDelete(two.filter { it.path == "a.txt" }).words)
+        assertEquals("Deleted 2 items", store.delete(ask))
         assertEquals(listOf("path=docs", "path=a.txt"), server.posts().filter { it.method == "DELETE" }.map { it.query.substringAfter("&") }, "folders first, as shown")
         assertFalse(store.now.selecting, "the selection is let go")
+    }
+
+    /** #2625: each request of a delete names the place it was asked in, and the place opened meanwhile is left alone. */
+    @Test fun aDeleteGoesOnInItsPlaceThoughAnotherIsOpened() = runTest {
+        val started = CompletableDeferred<Unit>(); val go = CompletableDeferred<Unit>()
+        val server = server { t -> if (t.method == "DELETE" && started.complete(Unit)) go.await(); null }
+        val store = FilesStore(server.api, "b1", "Ada", "computer", "")
+        read(store)
+        store.toggle("a.txt"); store.toggle("docs")
+        val ask = store.askDelete(store.now.chosen)
+        val done = async { store.delete(ask) }
+        started.await()
+        store.go(WorkspaceFiles.SERVER)
+        read(store)
+        store.toggle("b.png")
+        go.complete(Unit)
+        assertEquals("Deleted 2 items", done.await())
+        assertEquals(listOf("root=computer&path=docs", "root=computer&path=a.txt"), server.posts().filter { it.method == "DELETE" }.map { it.query })
+        assertEquals(setOf("b.png"), store.now.selected, "its selection stays")
+        store.close()
+    }
+
+    /** #2625: files picked for one folder go there, though another place is opened before the first is up. */
+    @Test fun anUploadGoesOnInItsPlaceThoughAnotherIsOpened() = runTest {
+        val started = CompletableDeferred<Unit>(); val go = CompletableDeferred<Unit>()
+        val server = server { t -> if (t.path.endsWith("/upload") && started.complete(Unit)) go.await(); null }
+        val store = FilesStore(server.api, "b1", "Ada", "computer", "docs")
+        read(store)
+        val file = Path(platform.Foundation.NSTemporaryDirectory(), "files-store-spot.txt")
+        SystemFileSystem.sink(file).buffered().use { it.writeString("a") }
+        val at = store.spot
+        val done = async { store.upload(at, listOf("$file", "$file"), listOf("a.txt", "b.txt"), emptyList()) }
+        started.await()
+        store.go(WorkspaceFiles.SERVER)
+        go.complete(Unit)
+        assertEquals("", done.await())
+        assertEquals(List(2) { "root=computer&path=docs" }, server.posts().filter { it.path.endsWith("/upload") }.map { it.query })
+        SystemFileSystem.delete(file)
+        store.close()
     }
 
     @Test fun movingSeveralCarriesEachPicked() = runTest {
@@ -82,14 +124,12 @@ class FilesStoreTest {
         SystemFileSystem.createDirectories(dir)
         val a = Path(dir, "a.jpg").also { p -> SystemFileSystem.sink(p).buffered().use { it.writeString("a") } }
         val b = Path(dir, "b.jpg").also { p -> SystemFileSystem.sink(p).buffered().use { it.writeString("b") } }
-        val said = mutableListOf<String>()
-        val done = store.uploadFolder("Photos", listOf(a.toString(), b.toString()), listOf("a.jpg", "b.jpg"), listOf("", "2026"), progress = { said += it })
+        val done = store.uploadFolder(store.spot, "Photos", listOf(a.toString(), b.toString()), listOf("a.jpg", "b.jpg"), listOf("", "2026"))
         assertEquals("Uploaded Photos", done)
-        assertEquals(listOf("Uploading Photos: 1 of 2", "Uploading Photos: 2 of 2"), said)
         val posts = server.posts()
         assertTrue("\"free\":true" in posts.first { it.path.endsWith("/folder") }.body, "a taken name becomes another")
         assertEquals(listOf("path=Photos (2)&folders=1", "path=Photos (2)/2026&folders=1"), posts.filter { it.path.endsWith("/upload") }.map { Api.dec(it.query.substringAfter("&")) })
-        assertEquals(FilesExplorer.folderTooManyWords("Big"), store.uploadFolder("Big", List(1001) { "x" }, List(1001) { "x" }, List(1001) { "" }, progress = {}))
+        assertEquals(FilesExplorer.folderTooManyWords("Big"), store.uploadFolder(store.spot, "Big", List(1001) { "x" }, List(1001) { "x" }, List(1001) { "" }))
         SystemFileSystem.delete(a); SystemFileSystem.delete(b); SystemFileSystem.delete(dir)
     }
 

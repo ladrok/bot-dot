@@ -22,11 +22,10 @@ final class FilesModel {
     private(set) var state: FilesState?
     var notice: String?
     private(set) var busy = false
-    /// How far a whole folder's upload is ("Uploading Photos: 3 of 40"); nil when none goes.
-    private(set) var progress: String?
 
     let files: FilesStore
     private var watching: Kotlinx_coroutines_coreJob?
+    private var following: Kotlinx_coroutines_coreJob?
     /// Where files saved for Share go, gone with the folder's screen.
     private let shared = FileManager.default.temporaryDirectory.appendingPathComponent("files").appendingPathComponent(UUID().uuidString)
 
@@ -40,12 +39,18 @@ final class FilesModel {
         watching = files.watch { [weak self] state in
             MainActor.assumeIsolated { self?.state = state }
         }
+        // What an upload or a delete came to, whichever screen of these files started it.
+        following = files.follow { [weak self] said in
+            MainActor.assumeIsolated { self?.notice = said }
+        }
         files.start()
     }
 
     func stop() {
         watching?.cancel(cause: nil)
         watching = nil
+        following?.cancel(cause: nil)
+        following = nil
     }
 
     deinit {
@@ -66,10 +71,11 @@ final class FilesModel {
         }
     }
 
-    /// Uploads [picked] (where each copy is, its name); [unread]: the names of those the phone couldn't read, said too.
-    func upload(_ picked: [(URL, String)], unread: [String] = []) async {
+    /// Uploads [picked] (where each copy is, its name) into [spot], the folder shown when they were
+    /// picked; [unread]: the names of those the phone couldn't read, said too.
+    func upload(_ picked: [(URL, String)], unread: [String] = [], to spot: FilesSpot) async {
         guard !picked.isEmpty || !unread.isEmpty else { return }
-        await run { try await $0.upload(paths: picked.map { $0.0.path }, names: picked.map { $0.1 }, unread: unread) }
+        await run { _ = try await $0.upload(at: spot, paths: picked.map { $0.0.path }, names: picked.map { $0.1 }, unread: unread); return nil }
         for (url, _) in picked { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     }
 
@@ -82,28 +88,18 @@ final class FilesModel {
     func makeFolder(_ name: String) async { await run { try await $0.makeFolder(name: name); return nil } }
     func rename(_ e: WorkspaceEntry, to name: String) async { await run { try await $0.rename(e: e, name: name); return nil } }
     func keep(_ e: WorkspaceEntry, _ on: Bool) async { await run { try await $0.keep(e: e, on: on) } }
-    func delete(_ entries: [WorkspaceEntry]) async { await run { try await $0.delete(entries: entries) } }
+    func delete(_ ask: FilesDelete) async { await run { _ = try await $0.delete(ask: ask); return nil } }
     func startComputer() async { await run { try await $0.startComputer(); return nil } }
 
     /// The question before a delete of [entries], or nil when it couldn't be counted (said).
-    func deleteWords(_ entries: [WorkspaceEntry]) async -> String? {
-        do { return try await files.deleteWords(entries: entries) } catch { notice = error.localizedDescription; return nil }
+    func askDelete(_ entries: [WorkspaceEntry]) async -> FilesDelete? {
+        do { return try await files.askDelete(entries: entries) } catch { notice = error.localizedDescription; return nil }
     }
 
-    /// A whole folder picked on the phone (#576), uploaded with its folders; how far it is shown while it goes.
-    func uploadFolder(_ name: String, paths: [String], names: [String], dirs: [String]) async {
-        going = true
-        await run { files in
-            try await files.uploadFolder(name: name, paths: paths, names: names, dirs: dirs) { @Sendable [weak self] said in
-                Task { @MainActor in if self?.going == true { self?.progress = said } }
-            }
-        }
-        going = false
-        progress = nil
+    /// A whole folder picked on the phone (#576), uploaded with its folders.
+    func uploadFolder(_ name: String, paths: [String], names: [String], dirs: [String], to spot: FilesSpot) async {
+        await run { _ = try await $0.uploadFolder(at: spot, name: name, paths: paths, names: names, dirs: dirs); return nil }
     }
-
-    /// A folder's upload goes: its progress is shown until it ends, never after.
-    private var going = false
 
     /// New project: made with this bot in it and shown; its bots, for the Bots… that follows, or nil (said).
     func newProject(_ name: String) async -> Project? {

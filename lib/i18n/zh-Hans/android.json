@@ -171,6 +171,7 @@
   "Here": "当前位置",
   "Project": "项目",
   "Sorted so": "当前排序",
+  "Deleting {i} of {n}": "正在删除第 {i}/{n} 个",
   "Delete?": "要删除吗？",
   "make it": "创建",
   "change its bots": "修改机器人",

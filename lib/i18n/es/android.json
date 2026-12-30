@@ -236,6 +236,7 @@
   "Revoke": "Revocar",
   "Rules you lifted": "Reglas que levantaste",
   "Duplicate {name}": "Duplicar a {name}",
+  "Deleting {i} of {n}": "Eliminando {i} de {n}",
   "Deleting…": "Eliminando…",
   "Delete {name}": "Eliminar {name}",
   "Duplicate {name}?": "¿Duplicar {name}?",

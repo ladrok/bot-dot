@@ -163,6 +163,7 @@
   "Here": "Burada",
   "Project": "Proje",
   "Sorted so": "Bu sıralama seçili",
+  "Deleting {i} of {n}": "Siliniyor {i}/{n}",
   "Delete?": "Silinsin mi?",
   "make it": "Oluşturulamadı",
   "change its bots": "Botları değiştirilemedi",

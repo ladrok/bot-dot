@@ -191,6 +191,7 @@
   "{list} and {last}": "{list} en {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "{name} verwijderen?\n\nDit wist ook {what}. Dit kan niet ongedaan worden gemaakt.\n\nDe geschiedenis van zijn uitvoeringen blijft bewaard.",
   "Delete": "Verwijderen",
+  "Deleting {i} of {n}": "Verwijderen {i} van {n}",
   "Deleting…": "Verwijderen…",
   "Bot and its old computer deleted": "Bot en zijn oude computer verwijderd",
   "Bot deleted, but its old computer couldn't be erased.": "Bot verwijderd, maar zijn oude computer kon niet worden gewist.",

@@ -381,6 +381,7 @@
   "{list} and {last}": "{list} и {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "Удалить {name}?\n\nТакже будут удалены: {what}. Это нельзя отменить.\n\nИстория запусков сохранится.",
   "Delete": "Удалить",
+  "Deleting {i} of {n}": "Удаление {i} из {n}",
   "Deleting…": "Удаление…",
   "Bot and its old computer deleted": "Бот и его старый компьютер удалены",
   "Bot deleted, but its old computer couldn't be erased.": "Бот удалён, но его старый компьютер стереть не удалось.",

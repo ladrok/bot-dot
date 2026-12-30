@@ -23,7 +23,7 @@ const LIST = {
   ],
 };
 
-function page({ storage, answers = {}, features = ['files-explorer', 'document-viewer', 'projects'], confirmed = true, prompted = null, bots = [], computers = {} } = {}) {
+function page({ storage, answers = {}, features = ['files-explorer', 'document-viewer', 'projects'], confirmed = true, prompted = null, bots = [], computers = {}, fetch, document } = {}) {
   const calls = []; const toasts = []; const asked = [];
   const ctx = vm.createContext({
     api: async (url, opts = {}) => {
@@ -36,7 +36,7 @@ function page({ storage, answers = {}, features = ['files-explorer', 'document-v
     esc, toast: (t, bad) => toasts.push([t, !!bad]), askFirst: async (t) => { asked.push(t); return confirmed; }, askName: async (t) => { asked.push(t); return prompted; },
     fmtSize: (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`),
     state: { features, bots, computers }, Date, encodeURIComponent, setTimeout, clearTimeout, localStorage: storage || { getItem: () => null, setItem() {} },
-    matchMedia: () => ({ matches: false }), ...words,
+    matchMedia: () => ({ matches: false }), fetch, ...(document ? { document } : {}), ...words,
   });
   vm.runInContext(`${read('files.js')}\nthis.Files = Files;`, ctx);
   return { F: ctx.Files, calls, toasts, asked };
@@ -104,9 +104,107 @@ test('web: a delete asks first and names what goes; declined, nothing is deleted
   const c = F.now();
   c.sel = new Set(['notes']);
   await F.act({ dataset: { fx: 'delete' }, closest: () => null });
-  assert.deepEqual(asked, ['Delete the folder notes? It holds 12 files and 2 folders, which go with it. This can\'t be undone.']);
+  assert.deepEqual(asked, ['Delete the folder notes? It holds 12 files and 2 folders, which go with it. This can\'t be undone.\n\nOn botdot'], 'and the place it is in');
   assert.ok(!calls.some(([, o]) => o.method === 'DELETE'));
 });
+
+// A gate: what waits on it goes on once it is opened.
+const gate = () => { let open; const held = new Promise((r) => { open = r; }); return { held, open }; };
+
+test('web: a delete goes to the place it was started in, says how far it is, and leaves the place opened meanwhile alone (#2625)', async () => {
+  const first = gate(); let held = false;
+  const { F, calls, asked, toasts } = page({ answers: { '/bots/b1/workspace?root=computer': (url, opts) => (opts.method === 'DELETE' && !held ? ((held = true), first.held) : LIST) } });
+  await F.open(bot, { place: { root: 'computer' }, path: 'docs/2026' });
+  await settle();
+  const c = F.now();
+  c.sel = new Set(['prices.csv', 'acme.png']);
+  const going = F.act({ dataset: { fx: 'delete' }, closest: () => null });
+  await settle();
+  assert.match(asked[0], /\n\nComputer \/ docs \/ 2026$/, 'the question names the place');
+  assert.match(F.html(c), /class="faint fx-busy" role="status">Deleting 1 of 2</);
+  assert.equal(c.sel.size, 0, 'what goes is no longer picked');
+  await F.act({ dataset: { fx: 'place', root: 'server' }, closest: () => null });
+  c.sel = new Set(['prices.csv']);
+  const listed = calls.length;
+  first.open({});
+  await going;
+  const after = calls.slice(listed);
+  assert.deepEqual(calls.filter(([, o]) => o.method === 'DELETE').map(([u]) => u), ['acme.png', 'prices.csv'].map((n) => `/bots/b1/workspace?root=computer&path=${n}`));
+  assert.ok(after.every(([, o]) => o.method === 'DELETE'), 'the place open now is not read again');
+  assert.deepEqual([...c.sel], ['prices.csv'], 'and keeps its selection');
+  assert.doesNotMatch(F.html(c), /Deleting/);
+  assert.deepEqual(toasts, [['Deleted 2 items', false]]);
+});
+
+test('web: a single delete goes to the place it was asked in, though another opened while it was counted (#2625)', async () => {
+  const count = gate();
+  const { F, calls, asked } = page({ answers: { '/bots/b1/workspace/count': () => count.held } });
+  await F.open(bot, { place: { root: 'computer' }, path: '' });
+  await settle();
+  F.now().sel = new Set(['prices.csv']);
+  const going = F.act({ dataset: { fx: 'delete' }, closest: () => null });
+  await F.act({ dataset: { fx: 'place', root: 'server' }, closest: () => null });
+  count.open({ type: 'file', files: 1, folders: 0 });
+  await going;
+  assert.match(asked[0], /\n\nComputer$/);
+  assert.deepEqual(calls.filter(([, o]) => o.method === 'DELETE').map(([u]) => u), ['/bots/b1/workspace?root=computer&path=prices.csv']);
+});
+
+// The page's box, as far as Files' own listeners need it: a change of its file inputs is an upload.
+function boxed(opts) {
+  const on = {}; const none = { add() {}, remove() {}, toggle() {}, contains: () => false };
+  const el = { classList: none, dataset: {}, innerHTML: '', querySelector: () => null, addEventListener: (t, f) => { on[t] = f; }, contains: () => false };
+  const p = page({ ...opts, document: { getElementById: (id) => (id === 'files' ? el : null), body: { classList: none }, addEventListener() {}, activeElement: null } });
+  return { ...p, picked: (which, files) => on.change({ target: { files, value: 'x', matches: (s) => s === `[data-fx-${which}]` } }) };
+}
+test('web: Files closed and opened again still says how far a delete is, and reads its folder when it ends (#2625)', async () => {
+  const first = gate();
+  const { F, calls } = boxed({ answers: { '/bots/b1/workspace?root=server': (url, opts) => (opts.method === 'DELETE' ? first.held : LIST) } });
+  await F.open(bot);
+  await settle();
+  F.now().sel = new Set(['prices.csv', 'acme.png']);
+  const going = F.act({ dataset: { fx: 'delete' }, closest: () => null });
+  await settle();
+  F.close();
+  await F.open({ id: 'b2', name: 'Other', computer: 'linux' });
+  assert.doesNotMatch(F.html(F.now()), /Deleting/, "not in another bot's");
+  await F.open(bot);
+  assert.match(F.html(F.now()), /Deleting 1 of 2/);
+  const reads = () => calls.filter(([u, o]) => u === '/bots/b1/workspace?root=server&path=' && !o.method).length;
+  const before = reads();
+  first.open({});
+  await going;
+  assert.equal(reads(), before + 1);
+  assert.doesNotMatch(F.html(F.now()), /Deleting/);
+});
+
+for (const [which, files, sent] of [
+  ['files', [{ name: 'a.txt', size: 1 }, { name: 'b.txt', size: 1 }], ['path=docs', 'path=docs']],
+  ['folder', [{ name: 'a.txt', size: 1, webkitRelativePath: 'site/a.txt' }, { name: 'b.css', size: 1, webkitRelativePath: 'site/css/b.css' }], ['path=site%20(2)&folders=1', 'path=site%20(2)%2Fcss&folders=1']],
+]) {
+  test(`web: an upload of ${which === 'files' ? 'files' : 'a folder'} goes on into the place it was started in (#2625)`, async () => {
+    const first = gate(); const uploads = [];
+    const { F, calls, picked } = boxed({
+      answers: { '/bots/b1/workspace/folder': { path: 'site (2)' } },
+      fetch: async (url) => { uploads.push(url); if (uploads.length === 1) await first.held; return { ok: true, json: async () => ({}) }; },
+    });
+    await F.open(bot, { place: { root: 'computer' }, path: 'docs' });
+    await settle();
+    picked(which, files);
+    await settle();
+    assert.equal(uploads.length, 1);
+    await F.act({ dataset: { fx: 'place', root: 'server' }, closest: () => null });
+    F.now().sel = new Set(['prices.csv']);
+    const listed = calls.length;
+    first.open();
+    await settle(); await settle();
+    assert.deepEqual(uploads, sent.map((q) => `/api/bots/b1/workspace/upload?root=computer&${q}`));
+    assert.equal(calls.length, listed, 'the place open now is not read again');
+    assert.equal(F.now().sel.size, 1);
+    assert.doesNotMatch(F.html(F.now()), /Uploading/);
+    if (which === 'folder') assert.deepEqual(calls.find(([u]) => u.includes('/folder')), ['/bots/b1/workspace/folder?root=computer', { method: 'POST', body: { path: 'docs', name: 'site', free: true } }]);
+  });
+}
 
 test('web: Move to… into a project sends the place; within this place it does not', async () => {
   const { F, calls } = page({ answers: { '/projects': { projects: [{ name: 'Website', bots: ['b1'] }] } } });

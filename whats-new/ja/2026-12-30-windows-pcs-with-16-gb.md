@@ -1,0 +1,3 @@
+メモリ16GBのWindows PCでbotdotを実行できるように
+- Windowsの表示が16GBをわずかに下回っていても、16GBのPCならbotdotをインストールできます。
+- 引き続き、Windows 11と40GBのディスク空き容量が必要です。

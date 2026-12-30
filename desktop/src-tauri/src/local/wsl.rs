@@ -21,8 +21,24 @@ const RUN_VALUE: &str = "botdot-vm";
 #[derive(PartialEq, Debug)]
 pub struct Size;
 
-pub fn sized(memory_gib: u64, free_gib: u64) -> Option<Size> {
-    (memory_gib >= 16 && free_gib >= 40).then_some(Size)
+const GIB: u64 = 1 << 30;
+/// PowerShell's answer about this PC, a `name=bytes` line each: a memory value Windows doesn't give is 0.
+const MEASURE: &str = "'installed=' + [uint64](Get-CimInstance Win32_PhysicalMemory | Measure-Object Capacity -Sum).Sum; \
+    'usable=' + [uint64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; \
+    'free=' + [uint64][IO.DriveInfo]::new($env:LOCALAPPDATA).AvailableFreeSpace";
+
+/// The size of the PC that gave this answer to `MEASURE`.
+fn sized(answer: &str) -> Option<Size> {
+    let bytes = |name: &str| {
+        let value = answer.lines().find_map(|line| line.trim().strip_prefix(name)?.strip_prefix('='))?;
+        value.parse::<u64>().ok().filter(|&bytes| bytes > 0)
+    };
+    let enough_memory = match bytes("installed") {
+        Some(installed) => installed >= 16 * GIB,
+        // Usable memory is the installed less what the firmware and graphics keep: 15.3 to 16 GiB on a 16 GB PC (#2640).
+        None => (bytes("usable")? + GIB / 2) / GIB >= 15,
+    };
+    (enough_memory && bytes("free")? >= 40 * GIB).then_some(Size)
 }
 
 // A distribution with no `wsl.exe` left stops in seconds; `dbus-launch` leaves a process that keeps it running, and
@@ -67,11 +83,8 @@ impl Wsl {
 
     /// `None` on a PC with too little memory or disk.
     pub fn size(&self) -> Option<Size> {
-        let script = "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; [IO.DriveInfo]::new($env:LOCALAPPDATA).AvailableFreeSpace";
-        let said = quiet("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]).output().ok()?;
-        let text = String::from_utf8_lossy(&said.stdout);
-        let mut bytes = text.lines().filter_map(|line| line.trim().parse::<u64>().ok());
-        sized(bytes.next()? >> 30, bytes.next()? >> 30)
+        let said = quiet("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", MEASURE]).output().ok()?;
+        sized(&String::from_utf8_lossy(&said.stdout))
     }
 
     fn has_wsl() -> bool {
@@ -153,12 +166,35 @@ impl Wsl {
 mod tests {
     use super::*;
 
+    fn answer(installed: u64, usable: u64, free: u64) -> String {
+        format!("installed={installed}\r\nusable={usable}\r\nfree={free}\r\n")
+    }
+
     #[test]
     fn a_small_pc_gets_no_botdot() {
-        assert_eq!(sized(32, 400), Some(Size));
-        assert_eq!(sized(16, 40), Some(Size));
-        assert_eq!(sized(8, 400), None, "WSL takes half the memory, and the account alone 5 GiB of it");
-        assert_eq!(sized(32, 30), None);
+        assert_eq!(sized(&answer(32 * GIB, 32 * GIB, 400 * GIB)), Some(Size));
+        assert_eq!(sized(&answer(16 * GIB, 16 * GIB, 40 * GIB)), Some(Size));
+        assert_eq!(sized(&answer(8 * GIB, 8 * GIB, 400 * GIB)), None, "WSL takes half the memory, and the account alone 5 GiB of it");
+        assert_eq!(sized(&answer(12 * GIB, 12 * GIB, 400 * GIB)), None);
+        assert_eq!(sized(&answer(0, 12 * GIB, 400 * GIB)), None);
+        assert_eq!(sized(&answer(32 * GIB, 32 * GIB, 40 * GIB - 1)), None);
+    }
+
+    // `TotalPhysicalMemory` of seven real 16 GB PCs, from public bug reports (#2640).
+    #[test]
+    fn a_16_gb_pc_is_enough_whatever_its_firmware_keeps() {
+        for usable in [17179398144, 17108983808, 17086795776, 17080897536, 16890978304, 16839331840, 16479051776] {
+            assert_eq!(sized(&answer(16 * GIB, usable, 400 * GIB)), Some(Size), "{usable} usable of 16 GiB installed");
+            assert_eq!(sized(&answer(0, usable, 400 * GIB)), Some(Size), "{usable} usable, installed not said");
+        }
+    }
+
+    #[test]
+    fn a_pc_that_says_nothing_of_itself_gets_no_botdot() {
+        assert_eq!(sized(""), None);
+        assert_eq!(sized("installed=0\r\nusable=0\r\nfree=0\r\n"), None);
+        assert_eq!(sized("installed=17179869184\r\n"), None, "no free space said");
+        assert_eq!(sized("free=429496729600\r\n"), None, "no memory said");
     }
 
     #[test]

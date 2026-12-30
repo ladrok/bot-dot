@@ -3223,6 +3223,7 @@ body.files-open .doc-viewer { position: fixed; inset: 0; z-index: 40; width: aut
 .fx-seg button { width: 36px; height: 32px; border: 0; border-radius: var(--r-8); background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .fx-seg button.on { background: var(--sunk); color: var(--text); }
 .fx-busy { font-size: var(--fs-14); }
+.fx-busy:empty { display: none; }
 .fx-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--sp-96); }
 .fx-row { display: flex; align-items: center; gap: var(--sp-16); height: 50px; padding: 0 var(--sp-16); border-bottom: 1px solid var(--line); cursor: default; user-select: none; }
 .fx-row:hover { background: var(--panel); }
@@ -3301,6 +3302,7 @@ body.files-open .doc-viewer { position: fixed; inset: 0; z-index: 40; width: aut
 .fx-pplace { border: 0; background: none; padding: 0; color: var(--muted); font-size: var(--fs-14); text-align: left; cursor: pointer; }
 .fx-phone .fx-search { width: auto; margin: var(--sp-8) var(--sp-16) var(--sp-4); height: 44px; border: 0; border-radius: var(--r-14); background: var(--sunk); }
 .fx-phone .fx-trail { flex: none; margin: var(--sp-8) var(--sp-16) var(--sp-4); font-size: var(--fs-14); }
+.fx-phone .fx-busy { flex: none; margin: var(--sp-4) var(--sp-16); }
 .fx-phone .fx-main { overflow-y: auto; padding-bottom: calc(var(--sp-96) + env(safe-area-inset-bottom)); }
 .fx-phone .fx-row { height: auto; min-height: 60px; padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16); }
 .fx-phone .fx-row .fx-ic svg { width: 22px; height: 22px; }

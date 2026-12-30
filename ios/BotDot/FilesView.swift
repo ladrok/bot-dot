@@ -17,7 +17,7 @@ struct FilesView: View {
     @State private var importing: Importing?
     @State private var naming: Naming?
     @State private var typed = ""
-    @State private var deleting: (entries: [WorkspaceEntry], words: String)?
+    @State private var deleting: FilesDelete?
     @State private var sharing: SharedFile?
     /// Move to… or Copy to… on screen.
     @State private var carrying: CarryDesk?
@@ -66,6 +66,12 @@ struct FilesView: View {
 
     var body: some View {
         content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let busy = model.state?.going {
+                    Text(busy).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal).padding(.vertical, 6).background(.bar).accessibilityIdentifier("files-busy")
+                }
+            }
             .navigationTitle(model.state.map { $0.selecting ? $0.selectedWords : $0.title } ?? at.name)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(model.state?.selecting == true)
@@ -83,7 +89,7 @@ struct FilesView: View {
             .alert(tr("Delete?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button(tr("Cancel"), role: .cancel) { deleting = nil }
                 Button(tr("Delete"), role: .destructive) {
-                    if let list = deleting?.entries { Task { await model.delete(list) } }
+                    if let ask = deleting { Task { await model.delete(ask) } }
                     deleting = nil
                 }
             } message: {
@@ -117,12 +123,13 @@ struct FilesView: View {
                           allowedContentTypes: importing == .folder ? [.folder] : [.item],
                           allowsMultipleSelection: importing != .folder) { result in
                 let folder = importing == .folder
+                let spot = model.files.spot
                 guard case .success(let urls) = result else { return }
                 if folder, let url = urls.first {
-                    Task { await uploadFolder(url) }
+                    Task { await uploadFolder(url, to: spot) }
                 } else {
                     let copies = urls.map { ($0.lastPathComponent, Self.copied($0)) }
-                    Task { await model.upload(copies.compactMap(\.1), unread: copies.filter { $0.1 == nil }.map(\.0)) }
+                    Task { await model.upload(copies.compactMap(\.1), unread: copies.filter { $0.1 == nil }.map(\.0), to: spot) }
                 }
             }
             .navigationDestination(item: $opened) { ViewerView(api: model.files.api, opening: $0) }
@@ -168,7 +175,6 @@ struct FilesView: View {
                 let keyed = s.shown.indices.map { (key: s.shownAt[$0] + "\u{0}" + s.shown[$0].path, i: $0) }
                 if s.grid {
                     ScrollView {
-                        if let busy = model.progress { Text(busy).font(.footnote).foregroundStyle(.secondary).padding(.horizontal) }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 12)], spacing: 12) {
                             ForEach(keyed, id: \.key) { k in cell(s, k.i, s.shown[k.i]) }
                         }
@@ -176,7 +182,6 @@ struct FilesView: View {
                     }
                 } else {
                     List {
-                        if let busy = model.progress { Text(busy).font(.footnote).foregroundStyle(.secondary) }
                         ForEach(keyed, id: \.key) { k in row(s, k.i, s.shown[k.i]) }
                     }
                     .listStyle(.plain)
@@ -308,7 +313,7 @@ struct FilesView: View {
                         Label(tr("Sort"), systemImage: "arrow.up.arrow.down")
                     }
                     .accessibilityIdentifier("files-sort")
-                    if s.writesHere, model.progress == nil {
+                    if s.writesHere {
                         Menu {
                             Button { picking = true } label: { Label(tr("Photos"), systemImage: "photo") }
                             Button { importing = .files } label: { Label(tr("Upload files"), systemImage: "doc.badge.plus") }
@@ -370,7 +375,7 @@ struct FilesView: View {
     /// The question before [list] goes: one is counted, several asked about together.
     private func ask(deleting list: [WorkspaceEntry]) {
         guard !list.isEmpty else { return }
-        Task { if let words = await model.deleteWords(list) { deleting = (list, words) } }
+        Task { if let ask = await model.askDelete(list) { deleting = ask } }
     }
 
     /// Share… for what is picked: each file saved on the phone, then the share sheet with all of them.
@@ -387,6 +392,7 @@ struct FilesView: View {
     private func pick(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         photos = []
+        let spot = model.files.spot // before they are copied: another place may be opened meanwhile
         Task {
             var picked: [(URL, String)] = []
             var unread: [String] = [] // said, not dropped: the owner would think it went
@@ -403,13 +409,13 @@ struct FilesView: View {
                 }
                 picked.append((url, name))
             }
-            await model.upload(picked, unread: unread)
+            await model.upload(picked, unread: unread, to: spot)
         }
     }
 
     /// A whole folder picked in Files (#576): its files listed (the shared layer refuses more than one upload takes,
     /// before anything is copied), the folder copied into the app's storage, then uploaded with its folders.
-    private func uploadFolder(_ url: URL) async {
+    private func uploadFolder(_ url: URL, to spot: FilesSpot) async {
         guard url.startAccessingSecurityScopedResource() else { model.notice = tr("Couldn't read that file."); return }
         let name = url.lastPathComponent
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent(name)
@@ -422,7 +428,7 @@ struct FilesView: View {
         defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
         if fits, !copied { model.notice = tr("Couldn't read that file."); return }
         let paths = listed.map { copy.appendingPathComponent($0.dir).appendingPathComponent($0.name).path }
-        await model.uploadFolder(name, paths: paths, names: listed.map { $0.name }, dirs: listed.map { $0.dir })
+        await model.uploadFolder(name, paths: paths, names: listed.map { $0.name }, dirs: listed.map { $0.dir }, to: spot)
     }
 
     /// The files in [folder] and its folders, each with the folder it is in inside it ("" at its top), at most [limit].

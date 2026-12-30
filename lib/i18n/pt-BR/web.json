@@ -229,6 +229,7 @@
   "{list} and {last}": "{list} e {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "Excluir {name}?\n\nIsso também apaga {what}. Não dá para desfazer.\n\nO histórico de execuções é mantido.",
   "Delete": "Excluir",
+  "Deleting {i} of {n}": "Excluindo {i} de {n}",
   "Deleting…": "Excluindo…",
   "Bot and its old computer deleted": "Bot e o computador antigo dele excluídos",
   "Bot deleted, but its old computer couldn't be erased.": "Bot excluído, mas não foi possível apagar o computador antigo dele.",

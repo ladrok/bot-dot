@@ -171,6 +171,7 @@
   "Here": "ここ",
   "Project": "プロジェクト",
   "Sorted so": "この順で並べ替え中",
+  "Deleting {i} of {n}": "削除中（{i}/{n}）",
   "Delete?": "削除しますか？",
   "make it": "作成",
   "change its bots": "ボットの変更",

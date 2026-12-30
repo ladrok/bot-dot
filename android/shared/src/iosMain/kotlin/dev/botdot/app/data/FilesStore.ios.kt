@@ -7,6 +7,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,6 +40,8 @@ data class FilesState(
     /** The shared projects and the bots, for a project's ⋯ (Bots…, Delete project); read only where New project is offered. */
     val projects: List<Project> = emptyList(),
     val bots: List<Bot> = emptyList(),
+    /** How far the uploads and deletes under way in these files are ([FilesWork]); null for none. */
+    val going: String? = null,
 ) {
     /** The folder's name, or whose files at the top. */
     val title: String get() = path.substringAfterLast('/').ifEmpty { name }
@@ -104,7 +107,20 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
     private var searching: Job? = null
 
     /** Calls [onChange] with the state now and after every change, until the returned job is cancelled or [close]. */
-    fun watch(onChange: (FilesState) -> Unit): Job = scope.launch { state.collect { onChange(it) } }
+    fun watch(onChange: (FilesState) -> Unit): Job = scope.launch {
+        combine(state, FilesWork.going) { s, going -> s.copy(going = FilesWork.words(going, api, ownerId)) }.collect { onChange(it) }
+    }
+
+    /**
+     * Each upload and delete of these files as it ends, whichever screen started it, until the returned job is cancelled:
+     * its folder read again only while it is still the one shown, else what is kept in mind alone; [say] what it came to.
+     */
+    fun follow(say: (String) -> Unit): Job = scope.launch {
+        FilesWork.follow(api, ownerId) { all ->
+            all.map { it.say }.filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { say(it.joinToString("\n")) }
+            runCatching { if (all.any { it.at == spot }) refresh() else readKept() }
+        }
+    }
 
     /** The file at [path] in the place shown, as the viewer opens it: one asked for on the way in (the board's Files tile). */
     fun openingOf(path: String): DocumentView.Opening = FilesExplorer.fileAt(ownerId, state.value.place, path, name)
@@ -123,7 +139,7 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
             val projects = if (FilesExplorer.makesProjects(ownerId, computer, features)) runCatching { api.projects() }.getOrDefault(emptyList()) else emptyList()
             state.update { it.copy(features = features, places = FilesExplorer.placesOf(ownerId, computer, projects), computer = computer, projects = projects, bots = bots) }
         }
-        if (UploadedFiles.folderOf(ownerId) == null) launch { runCatching { api.botFiles(ownerId) }.onSuccess { r -> state.update { it.copy(kept = r.files) } } }
+        launch { readKept() }
         if (s.place != FilesExplorer.KEPT) {
             try {
                 val listing = api.workspace(ownerId, s.place, s.path)
@@ -135,6 +151,13 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
             }
         }
     }
+
+    private suspend fun readKept() {
+        if (UploadedFiles.folderOf(ownerId) == null) runCatching { api.botFiles(ownerId) }.onSuccess { r -> state.update { it.copy(kept = r.files) } }
+    }
+
+    /** The place and folder shown now: what an upload is given when it is picked. */
+    val spot: FilesSpot get() = state.value.let { FilesSpot(it.place, it.path) }
 
     /** Another place, at its top (the place menu). */
     fun go(place: String) {
@@ -175,29 +198,13 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
     fun retrySearch() = search(state.value.query)
 
     /**
-     * Uploads the files picked on the phone (Photos, Files) into this folder: [paths] where each is in the app's
-     * storage, [names] what each is called; [unread]: the names of those the phone couldn't read or copy, each said
-     * as a failed upload is ("name: why"), so none is dropped without a word. At most [WorkspaceFiles.MAX_FILES];
-     * answers what went wrong, or null.
+     * Uploads the files picked on the phone (Photos, Files) into [at], the folder shown when they were picked: [paths]
+     * where each is in the app's storage, [names] what each is called; [unread]: the names of those the phone couldn't
+     * read or copy, each said as a failed upload is ("name: why"), so none is dropped without a word ([FilesWork.upload]).
      */
     @Throws(Exception::class)
-    suspend fun upload(paths: List<String>, names: List<String>, unread: List<String>): String? {
-        val s = state.value
-        val said = unread.map { "$it: ${tr("Couldn't read that file.")}" }.toMutableList()
-        if (paths.isEmpty()) return said.joinToString("\n").ifEmpty { null }
-        if (paths.size > WorkspaceFiles.MAX_FILES) said += tr("Upload at most {n} files at a time.", "n" to WorkspaceFiles.MAX_FILES)
-        paths.zip(names).take(WorkspaceFiles.MAX_FILES).forEach { (p, n) ->
-            try {
-                api.uploadToWorkspace(outgoingFile(p, n), ownerId, s.path, FilesExplorer.rootOf(s.place))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                said += e.message ?: tr("Couldn't upload")
-            }
-        }
-        refresh()
-        return said.joinToString("\n").ifEmpty { null }
-    }
+    suspend fun upload(at: FilesSpot, paths: List<String>, names: List<String>, unread: List<String>): String =
+        FilesWork.upload(api, ownerId, at, paths.size, unread.map { "$it: ${tr("Couldn't read that file.")}" }) { outgoingFile(paths[it], names[it]) }
 
     @Throws(Exception::class)
     suspend fun makeFolder(name: String) {
@@ -216,52 +223,25 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
         refresh()
     }
 
-    /** The question before [e] is deleted: what goes with it, counted. */
+    /** The question before [entries] are deleted, with where they are: its yes deletes them there. */
     @Throws(Exception::class)
-    suspend fun deleteWords(e: WorkspaceEntry): String =
-        WorkspaceFiles.deleteWords(e.name, api.workspaceCount(ownerId, FilesExplorer.rootOf(state.value.place), e.path))
+    suspend fun askDelete(entries: List<WorkspaceEntry>): FilesDelete = FilesWork.askDelete(api, ownerId, spot, entries)
 
-    /** The question before [entries] are deleted: one is counted, several are asked about together. */
+    /** Deletes what [ask] asked about, where it asked, whatever is shown by now ([FilesWork.delete]). */
     @Throws(Exception::class)
-    suspend fun deleteWords(entries: List<WorkspaceEntry>): String =
-        if (entries.size == 1) deleteWords(entries[0]) else FilesExplorer.deleteManyWords(entries.size)
-
-    /** Deletes each of [entries] (the selection let go) and answers what to say: what went, or each that didn't with why. */
-    @Throws(Exception::class)
-    suspend fun delete(entries: List<WorkspaceEntry>): String {
-        val root = FilesExplorer.rootOf(state.value.place)
-        state.update { it.copy(selected = emptySet()) }
-        val missed = mutableListOf<String>()
-        for (x in entries) {
-            try { api.deleteFromWorkspace(ownerId, root, x.path) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { missed += "${x.name}: ${e.message}" }
-        }
-        runCatching { refresh() }
-        return if (missed.isNotEmpty()) missed.joinToString("\n")
-            else if (entries.size == 1) tr("Deleted {name}", "name" to entries[0].name) else trn(entries.size, "Deleted {n} item", "Deleted {n} items")
+    suspend fun delete(ask: FilesDelete): String {
+        if (spot == ask.at) clearSelection()
+        return FilesWork.delete(api, ownerId, ask)
     }
 
     /**
-     * A whole folder picked on the phone (#576), uploaded into this folder: its top made first under a free name, then
-     * its files one by one ([paths] where each is in the app's storage, [names] what each is called, [dirs] the folder
-     * it is in inside the picked one, "" at its top), their folders made as they come. [progress] says how far it is;
-     * the answer says what went.
+     * A whole folder picked on the phone (#576), uploaded into [at], the folder shown when it was picked
+     * ([FilesWork.uploadFolder]): [paths] where each file is in the app's storage, [names] what each is called, [dirs]
+     * the folder it is in inside the picked one.
      */
     @Throws(Exception::class)
-    suspend fun uploadFolder(name: String, paths: List<String>, names: List<String>, dirs: List<String>, progress: (String) -> Unit): String {
-        if (paths.size > WorkspaceFiles.MAX_FOLDER_FILES) return FilesExplorer.folderTooManyWords(name)
-        val s = state.value
-        val root = FilesExplorer.rootOf(s.place)
-        val top = api.makeWorkspaceFolder(ownerId, s.path, name, root, free = true)
-        var missed = 0
-        paths.indices.forEach { i ->
-            progress(FilesExplorer.folderProgressWords(name, i + 1, paths.size))
-            try { api.uploadToWorkspace(outgoingFile(paths[i], names[i]), ownerId, WorkspaceFiles.folderDir(top, dirs[i]), root, made = true) }
-            catch (e: CancellationException) { throw e } catch (_: Exception) { missed++ }
-        }
-        runCatching { refresh() }
-        return FilesExplorer.folderDoneWords(name, missed, paths.size)
-    }
+    suspend fun uploadFolder(at: FilesSpot, name: String, paths: List<String>, names: List<String>, dirs: List<String>): String =
+        FilesWork.uploadFolder(api, ownerId, at, name, dirs) { outgoingFile(paths[it], names[it]) }
 
     /** New project in the place menu: made with this bot in it and shown; answers its bots, for the Bots… that follows. */
     @Throws(Exception::class)
@@ -308,14 +288,6 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
         val dest = kotlinx.io.files.Path(dir, "t" + "$src\n${at.orEmpty()}".hashCode().toUInt().toString(16))
         if (!kotlinx.io.files.SystemFileSystem.exists(dest)) api.downloadTo(src, dest)
         return dest.toString()
-    }
-
-    /** Deletes [e] and answers what to say. */
-    @Throws(Exception::class)
-    suspend fun delete(e: WorkspaceEntry): String {
-        api.deleteFromWorkspace(ownerId, FilesExplorer.rootOf(state.value.place), e.path)
-        refresh()
-        return tr("Deleted {name}", "name" to e.name)
     }
 
     /** Keeps a file on botdot in mind, or no longer ([on] false), and answers what to say. */

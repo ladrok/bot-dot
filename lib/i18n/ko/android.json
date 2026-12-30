@@ -171,6 +171,7 @@
   "Here": "현재 위치",
   "Project": "프로젝트",
   "Sorted so": "현재 정렬",
+  "Deleting {i} of {n}": "{n}개 중 {i}번째 삭제 중",
   "Delete?": "삭제할까요?",
   "make it": "만들지",
   "change its bots": "봇을 바꾸지",

@@ -1446,6 +1446,7 @@
   "Bots that may use it": "Boty, które mogą go używać",
   "Delete \"{name}\"? It moves to Bitwarden's trash, where you can restore it for 30 days.": "Usunąć „{name}”? Trafi do kosza Bitwardena, skąd przez 30 dni możesz to przywrócić.",
   "Delete \"{name}\" from Passwords?": "Usunąć „{name}” z Haseł?",
+  "Deleting {i} of {n}": "Usuwanie {i} z {n}",
   "Deleting…": "Usuwanie…",
   "Deleted": "Usunięto",
   "Saved to Bitwarden (bot-dot folder)": "Zapisano w Bitwardenie (folder bot-dot)",

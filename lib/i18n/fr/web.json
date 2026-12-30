@@ -381,6 +381,7 @@
   "{list} and {last}": "{list} et {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "Supprimer {name} ?\n\nCela efface aussi {what}. C'est définitif.\n\nL'historique de ses exécutions est conservé.",
   "Delete": "Supprimer",
+  "Deleting {i} of {n}": "Suppression {i} sur {n}",
   "Deleting…": "Suppression…",
   "Bot and its old computer deleted": "Bot et son ancien ordinateur supprimés",
   "Bot deleted, but its old computer couldn't be erased.": "Bot supprimé, mais son ancien ordinateur n'a pas pu être effacé.",

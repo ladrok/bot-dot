@@ -357,6 +357,7 @@
   "{list} and {last}": "{list}と{last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "{name}を削除しますか？\n\n{what}も消去されます。元に戻すことはできません。\n\n実行履歴は残ります。",
   "Delete": "削除",
+  "Deleting {i} of {n}": "削除中（{i}/{n}）",
   "Deleting…": "削除中…",
   "Bot and its old computer deleted": "ボットと以前のコンピューターを削除しました",
   "Bot deleted, but its old computer couldn't be erased.": "ボットは削除しましたが、以前のコンピューターを消去できませんでした。",

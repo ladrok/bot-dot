@@ -198,6 +198,9 @@ object FilesExplorer {
     /** The confirmation of a delete of several: folders go with what they hold. */
     fun deleteManyWords(n: Int): String = trn(n, "Delete {n} item? Folders go with what they hold. This can't be undone.", "Delete {n} items? Folders go with what they hold. This can't be undone.")
 
+    /** A place and a folder in it, as a question names them: "Computer / docs / 2026". */
+    fun whereWords(at: FilesSpot): String = (listOf(placeName(at.place)) + at.path.split('/').filter { it.isNotEmpty() }).joinToString(" / ")
+
     /** Whether the owner's Files opens: a bot's from a server with `files-explorer`, the Chief's also with `chief-files`. */
     fun opensFor(ownerId: String, features: Collection<String>?): Boolean =
         shows(features) && (ownerId != UploadedFiles.CHIEF || UploadedFiles.chiefShows(features))

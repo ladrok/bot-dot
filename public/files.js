@@ -12,7 +12,7 @@
 const Files = (() => {
   const MAX_FILES = 10; // of one upload, as the attachments
   const MAX_BYTES = 25 * 1024 * 1024; // what the computer's folders take in one piece; botdot's own take what fits on the disk
-  const tooBig = (c, file) => c.place.root !== 'server' && file.size > MAX_BYTES;
+  const tooBig = (place, file) => place.root !== 'server' && file.size > MAX_BYTES;
   const MAX_FOLDER_FILES = 1000; // of one uploaded folder
   const NARROW = '(max-width: 760px)';
   let cur = null;
@@ -212,12 +212,17 @@ const Files = (() => {
     const sort = { name: tr('Name'), date: tr('Date'), size: tr('Size') }[c.sort];
     return `<div class="fx-bar">
       ${writes ? `<button type="button" class="btn primary" data-fx="upload">${I.upload}${tr('Upload')}</button>${typeof PhoneDrop !== 'undefined' && PhoneDrop.can() ? `<button type="button" class="btn" data-fx="from-phone">${PhoneDrop.PHONE}${tr('From phone')}</button>` : ''}<button type="button" class="btn" data-fx="new-folder">${I.plus}${tr('New folder')}</button>` : ''}
-      ${c.busy ? `<span class="faint fx-busy">${esc(c.busy)}</span>` : ''}
+      ${busyHTML(c)}
       <span class="grow"></span>
       <button type="button" class="btn" data-fx="sort" aria-label="${tr('Sort by {sort}', { sort })}">${I.sort}${sort}</button>
       <div class="fx-seg" role="group" aria-label="${tr('View')}"><button type="button" data-fx="view" data-show="list" class="${c.view === 'list' ? 'on' : ''}" aria-label="${tr('List')}" aria-pressed="${c.view === 'list'}">${I.list}</button><button type="button" data-fx="view" data-show="grid" class="${c.view === 'grid' ? 'on' : ''}" aria-label="${tr('Grid')}" aria-pressed="${c.view === 'grid'}">${I.grid}</button></div>
     </div>`;
   }
+  // What is under way (uploads, deletes), each said until it ends, in whatever folder is open by then: kept here, not
+  // in `cur`, so Files closed and opened again still says it.
+  let jobs = [];
+  const busyWords = (c) => jobs.filter((j) => j.of === base(c)).map((j) => j.words).join(' · ');
+  const busyHTML = (c) => `<span class="faint fx-busy" role="status">${esc(busyWords(c))}</span>`;
   const writesHere = (c) => !c.results && c.place.root !== 'kept' && !!c.data && !c.data.readOnly;
 
   function thumbHTML(c, e) {
@@ -404,7 +409,7 @@ const Files = (() => {
       const crumb = c.results || c.place.root === 'kept' ? '' : `<nav class="fx-trail" aria-label="${tr('Folder')}">${trail.map((x, i) => (i === trail.length - 1 ? `<b>${esc(x.name)}</b>` : `<button type="button" class="fx-crumb" data-fx="go" data-path="${esc(x.path)}">${esc(x.name)}</button><span class="fx-sep">/</span>`)).join('')}</nav>`;
       const search = c.searches && !c.selecting ? `<label class="fx-search">${I.search}<input type="search" data-fx-search placeholder="${tr('Search')}" aria-label="${tr('Search')}" value="${esc(c.query)}"></label>` : '';
       const fab = writesHere(c) && !c.selecting ? `<button type="button" class="fx-fab" data-fx="add" aria-label="${tr('Add')}">${I.plus}</button>` : '';
-      return `<div class="fx-phone">${phoneTopHTML(c)}${search}${crumb}<div class="fx-main" data-drop-main>${listHTML(c, true)}</div>${fab}${selBarHTML(c, true)}${sheetHTML(c)}${dialogHTML(c)}</div>${inputsHTML()}`;
+      return `<div class="fx-phone">${phoneTopHTML(c)}${search}${crumb}${busyHTML(c)}<div class="fx-main" data-drop-main>${listHTML(c, true)}</div>${fab}${selBarHTML(c, true)}${sheetHTML(c)}${dialogHTML(c)}</div>${inputsHTML()}`;
     }
     const drop = c.drop ? `<div class="fx-drop">${I.upload}<span>${tr('Drop to upload into {name}', { name: esc(c.path ? nameOf(c.path) : placeName(c.place)) })}</span></div>` : '';
     return `${topHTML(c)}<div class="fx-body">${sideHTML(c)}<section class="fx-main" data-drop-main>${barHTML(c)}<div class="fx-list">${listHTML(c, false)}</div>${drop}${selBarHTML(c, false)}</section>${previewHTML(c)}</div>${menuHTML(c)}${dialogHTML(c)}${inputsHTML()}`;
@@ -455,6 +460,25 @@ const Files = (() => {
     draw(c);
   }
 
+  // What an action works on, kept from its start: the owner may open another place or folder before it ends.
+  const spotOf = (c) => ({ place: c.place, path: c.path });
+  const isAt = (c, spot) => sameKey(c.place, spot.place) && c.path === spot.path;
+  // The folder read again after an action, only while it is still the one open: another keeps its selection. What is
+  // kept in mind is in uploads/ on botdot, so that list is read again too.
+  function reload(c, spot) {
+    if (!cur || base(cur) !== base(c)) return undefined;
+    const now = cur; // Files may have been closed and opened again since
+    if (isAt(now, spot)) return load(now);
+    return now.place.root === 'kept' ? loadKept(now).then(() => draw(now)) : undefined;
+  }
+  // One upload or delete under way: `say` shows how far it is without drawing the page again, `end` takes it away.
+  function working(c) {
+    const job = { of: base(c), words: '' };
+    jobs.push(job);
+    const show = () => { const el = cur ? box()?.querySelector('.fx-busy') : null; if (el) el.textContent = busyWords(cur); };
+    return { say: (words) => { job.words = words; show(); }, end: () => { jobs = jobs.filter((j) => j !== job); show(); } };
+  }
+
   function go(c, place, p, { record = true } = {}) {
     if (record) { c.back.push({ place: c.place, path: c.path }); c.fwd = []; }
     c.place = place; c.path = p; c.results = null; c.query = ''; c.selecting = false; c.sheet = null;
@@ -463,21 +487,23 @@ const Files = (() => {
 
   // ---------- uploads ----------
 
-  async function sendFile(c, dir, file, made = false) {
-    const r = await fetch(`/api${at(c, 'upload', dir)}${made ? '&folders=1' : ''}`, { method: 'POST', headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }, body: file });
+  async function sendFile(c, place, dir, file, made = false) {
+    const r = await fetch(`/api${at(c, 'upload', dir, place)}${made ? '&folders=1' : ''}`, { method: 'POST', headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }, body: file });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || statusWords(r.status));
   }
-  async function upload(c, files) {
+  // `spot`: the place and folder the files were picked for, where every one of them goes.
+  async function upload(c, files, spot = spotOf(c)) {
     if (files.length > MAX_FILES) toast(tr('Upload at most {n} files at a time.', { n: MAX_FILES }), true);
     const list = [...files].slice(0, MAX_FILES);
+    const job = working(c);
     for (const [i, file] of list.entries()) {
-      c.busy = tr('Uploading {i} of {n}', { i: i + 1, n: list.length }); draw(c);
-      if (tooBig(c, file)) { toast(tr('{name} is over 25 MB.', { name: file.name }), true); continue; }
-      try { await sendFile(c, c.path, file); } catch (e) { toast(`${file.name}: ${e.message}`, true); }
+      job.say(tr('Uploading {i} of {n}', { i: i + 1, n: list.length }));
+      if (tooBig(spot.place, file)) { toast(tr('{name} is over 25 MB.', { name: file.name }), true); continue; }
+      try { await sendFile(c, spot.place, spot.path, file); } catch (e) { toast(`${file.name}: ${e.message}`, true); }
     }
-    c.busy = null;
-    return load(c);
+    job.end();
+    return reload(c, spot);
   }
   // Where each file of a folder goes: its folder inside the folder made for it ("site/css/a.css" into "site (2)" goes
   // to "site (2)/css"). `rel` is its path from the picked folder's parent, as webkitRelativePath.
@@ -485,30 +511,32 @@ const Files = (() => {
     return files.map(({ file, rel }) => ({ file, dir: [into, ...String(rel || file.webkitRelativePath || file.name).split('/').slice(1, -1)].filter(Boolean).join('/') }));
   }
   // A whole folder: its top made first under a free name, then its files one by one, its tree made as they come.
-  async function uploadFolder(c, items) {
+  async function uploadFolder(c, items, spot = spotOf(c)) {
     if (!items.length) return undefined;
     const top = String(items[0].rel || items[0].file.webkitRelativePath || '').split('/')[0] || 'folder';
     if (items.length > MAX_FOLDER_FILES) return toast(tr('{name} has {n} files: upload at most {max} at a time.', { name: top, n: items.length.toLocaleString(I18n.locale || 'en'), max: MAX_FOLDER_FILES.toLocaleString(I18n.locale || 'en') }), true);
     let made;
-    try { made = await api(at(c, 'folder', null), { method: 'POST', body: { path: c.path, name: top, free: true } }); } catch (e) { return toast(e.message, true); }
+    try { made = await api(at(c, 'folder', null, spot.place), { method: 'POST', body: { path: spot.path, name: top, free: true } }); } catch (e) { return toast(e.message, true); }
     let failed = 0;
     const plan = folderPlan(items, made.path);
+    const job = working(c);
     for (const [i, { file, dir }] of plan.entries()) {
-      c.busy = tr('Uploading {name}: {i} of {n}', { name: top, i: i + 1, n: plan.length }); draw(c);
-      if (tooBig(c, file)) { failed++; continue; }
-      try { await sendFile(c, dir, file, true); } catch { failed++; }
+      job.say(tr('Uploading {name}: {i} of {n}', { name: top, i: i + 1, n: plan.length }));
+      if (tooBig(spot.place, file)) { failed++; continue; }
+      try { await sendFile(c, spot.place, dir, file, true); } catch { failed++; }
     }
-    c.busy = null;
+    job.end();
     toast(failed ? tr("{name}: {failed} of {n} files didn't upload.", { name: top, failed, n: plan.length }) : tr('Uploaded {name}', { name: top }), !!failed);
-    return load(c);
+    return reload(c, spot);
   }
   // What was dropped from the desktop: files, and folders read with what they hold.
   async function dropped(c, dt) {
+    const spot = spotOf(c);
     const entries = [...(dt.items || [])].map((it) => it.webkitGetAsEntry?.()).filter(Boolean);
-    if (!entries.length) return upload(c, [...(dt.files || [])]);
+    if (!entries.length) return upload(c, [...(dt.files || [])], spot);
     const files = entries.filter((e) => e.isFile);
     const folders = entries.filter((e) => e.isDirectory);
-    if (files.length) await upload(c, await Promise.all(files.map((e) => new Promise((ok, no) => e.file(ok, no)))));
+    if (files.length) await upload(c, await Promise.all(files.map((e) => new Promise((ok, no) => e.file(ok, no)))), spot);
     for (const f of folders) {
       const items = [];
       const walk = async (dir, at) => {
@@ -524,10 +552,10 @@ const Files = (() => {
         }
       };
       await walk(f, f.name);
-      if (!items.length) { try { await api(at(c, 'folder', null), { method: 'POST', body: { path: c.path, name: f.name, free: true } }); } catch (e) { toast(e.message, true); } continue; }
-      await uploadFolder(c, items);
+      if (!items.length) { try { await api(at(c, 'folder', null, spot.place), { method: 'POST', body: { path: spot.path, name: f.name, free: true } }); } catch (e) { toast(e.message, true); } continue; }
+      await uploadFolder(c, items, spot);
     }
-    return load(c);
+    return reload(c, spot);
   }
 
   // ---------- actions ----------
@@ -575,17 +603,28 @@ const Files = (() => {
     }
   }
 
+  // A place and a folder in it, as a question names them: "Computer / docs / 2026".
+  const whereWords = (place, p) => [placeName(place), ...(p ? p.split('/') : [])].join(' / ');
+
+  // The question names the place, and every request goes there, whatever is opened before the last one.
   async function remove(c, list) {
     if (!list.length) return undefined;
+    const spot = spotOf(c);
+    let words = trn(list.length, "Delete {n} item? Folders go with what they hold. This can't be undone.", "Delete {n} items? Folders go with what they hold. This can't be undone.");
     if (list.length === 1) {
-      let n;
-      try { n = await api(at(c, 'count', list[0].path)); } catch (err) { return toast(err.message, true); }
-      if (!(await askFirst(deleteWords(list[0], n), tr('Delete')))) return undefined;
-    } else if (!(await askFirst(trn(list.length, "Delete {n} item? Folders go with what they hold. This can't be undone.", "Delete {n} items? Folders go with what they hold. This can't be undone."), tr('Delete')))) return undefined;
+      try { words = deleteWords(list[0], await api(at(c, 'count', list[0].path, spot.place))); } catch (err) { return toast(err.message, true); }
+    }
+    if (!(await askFirst(`${words}\n\n${whereWords(spot.place, spot.path)}`, tr('Delete')))) return undefined;
+    if (isAt(c, spot)) { c.sel = new Set(); c.selecting = false; c.preview = null; draw(c); } // what goes can't be picked for something else
+    const job = working(c);
     let failed = 0;
-    for (const e of list) { try { await api(at(c, '', e.path), { method: 'DELETE' }); } catch (err) { failed++; toast(`${e.name}: ${err.message}`, true); } }
+    for (const [i, e] of list.entries()) {
+      job.say(list.length === 1 ? tr('Deleting…') : tr('Deleting {i} of {n}', { i: i + 1, n: list.length }));
+      try { await api(at(c, '', e.path, spot.place), { method: 'DELETE' }); } catch (err) { failed++; toast(`${e.name}: ${err.message}`, true); }
+    }
+    job.end();
     if (!failed) toast(list.length === 1 ? tr('Deleted {name}', { name: list[0].name }) : trn(list.length, 'Deleted {n} item', 'Deleted {n} items'));
-    return load(c);
+    return reload(c, spot);
   }
 
   async function rename(c, e) {
@@ -723,9 +762,8 @@ const Files = (() => {
       case 'upload-folder': return box()?.querySelector('[data-fx-folder]')?.click();
       // Upload from phone (ADR 165): into the folder shown now, which is shown again as each file arrives.
       case 'from-phone': {
-        const shown = { place: c.place, path: c.path };
-        const again = () => { if (cur === c && sameKey(c.place, shown.place) && c.path === shown.path) load(c); };
-        return PhoneDrop.open(document.body, { to: `/api${at(c, 'upload', c.path)}`, float: true, place: (card) => document.body.append(card), alive: () => cur === c && !!box()?.getClientRects().length, onFile: again });
+        const spot = spotOf(c);
+        return PhoneDrop.open(document.body, { to: `/api${at(c, 'upload', c.path)}`, float: true, place: (card) => document.body.append(card), alive: () => cur === c && !!box()?.getClientRects().length, onFile: () => reload(c, spot) });
       }
       case 'new-folder': { if (await newFolder(c)) return load(c); return draw(c); }
       case 'new-project': {
@@ -962,7 +1000,7 @@ const Files = (() => {
     const el = box();
     let view = 'list';
     try { view = localStorage.getItem('botdot-files-view') === 'grid' ? 'grid' : 'list'; } catch { /* none kept */ }
-    const c = { bot, place: at?.place || (bot.folder ? { root: 'project', project: bot.folder } : { root: 'server' }), path: at?.path || '', data: null, error: null, sort: 'name', view, sel: new Set(), anchor: null, focus: null, preview: null, back: [], fwd: [], projects: [], kept: [], pins: [], menu: null, sheet: null, dialog: null, selecting: false, query: '', results: null, drop: false, busy: null, searches: (state.features || []).includes('workspace-search') };
+    const c = { bot, place: at?.place || (bot.folder ? { root: 'project', project: bot.folder } : { root: 'server' }), path: at?.path || '', data: null, error: null, sort: 'name', view, sel: new Set(), anchor: null, focus: null, preview: null, back: [], fwd: [], projects: [], kept: [], pins: [], menu: null, sheet: null, dialog: null, selecting: false, query: '', results: null, drop: false, searches: (state.features || []).includes('workspace-search') };
     c.pins = folderPins.get(bot.id) || [];
     cur = c;
     if (el) {

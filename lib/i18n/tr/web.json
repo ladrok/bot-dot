@@ -369,6 +369,7 @@
   "{list} and {last}": "{list} ve {last}",
   "Delete {name}?\n\nThis also erases {what}. This can't be undone.\n\nIts run history is kept.": "{name} silinsin mi?\n\nBu, şunları da siler: {what}. Bu geri alınamaz.\n\nÇalışma geçmişi korunur.",
   "Delete": "Sil",
+  "Deleting {i} of {n}": "Siliniyor {i}/{n}",
   "Deleting…": "Siliniyor…",
   "Bot and its old computer deleted": "Bot ve eski bilgisayarı silindi",
   "Bot deleted, but its old computer couldn't be erased.": "Bot silindi ama eski bilgisayarı silinemedi.",

@@ -181,6 +181,23 @@ test('the backup alert is worded when it is said, and one kept as text before th
   } finally { fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
+test('a new version that waits through the night is worded, and its days counted, when it is said (#2668)', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-version-lang-'));
+  try {
+    const posted = [];
+    let at = Date.parse('2026-11-05T23:00:00Z');
+    let language = 'en';
+    const version = require('../lib/new-version').create({ dataDir, post: (m) => posted.push(m), quietHours: () => ({ start: 22, end: 7, timeZone: 'UTC' }), language: () => language, now: () => at });
+    version.tell({ available: true, since: '2026-11-03T12:00:00.000Z' });
+    assert.deepEqual(posted, [], 'held at night');
+    language = 'pl';
+    at = Date.parse('2026-11-06T12:00:00Z');
+    version.check();
+    assert.equal(posted[0].text, 'Nowa wersja botdot jest dostępna od 3 dni. Aby zaktualizować ten serwer, otwórz w przeglądarce Admin → Update.');
+    assert.equal(posted[0].told, 'A new version of botdot has been available for 3 days. To update this server, open Admin → Update on the web.');
+  } finally { fs.rmSync(dataDir, { recursive: true, force: true }); }
+});
+
 test('with Polski chosen the chat, its live events and a declined card are Polish; the chat file and the Chief\'s prompt are English', async (t) => {
   const srv = await startServer();
   t.after(() => { srv.unhold(); return srv.stop(); });

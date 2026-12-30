@@ -2226,5 +2226,6 @@
   "App settings": "Настройки приложения",
   "Ask the Chief to fix it": "Попросить Шефа исправить",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} не смог закончить «{task}». Что его остановило, и можешь ли ты это исправить?",
-  "Add by address": "Добавить по адресу"
+  "Add by address": "Добавить по адресу",
+  "Admin: update available": "Админ-панель: доступно обновление"
 }

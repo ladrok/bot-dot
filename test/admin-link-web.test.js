@@ -17,7 +17,7 @@ function page({ features = ['accounts'], fetch = answer(200, { admin: true }) } 
   });
   vm.runInContext(`${cut('function setupAdminLinks()', 'function drawSetup()')}
     ${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
-    Object.assign(this, { showAdminLink });`, ctx);
+    Object.assign(this, { showAdminLink, lookAgainAtAdminLink });`, ctx);
   return { ctx, calls, link, setup };
 }
 
@@ -55,6 +55,39 @@ test('web: any other session, an odd answer or no front door shows no Admin icon
   await none.ctx.showAdminLink();
   assert.equal(none.link.classList.contains('hidden'), true);
   assert.deepEqual(none.calls, [], 'a botdot server without a front door is not asked');
+});
+
+test('web: the Admin icon has a dot, and a name that says why, only while the machine is behind (#2668)', async () => {
+  let session = { admin: true, updateAvailable: true };
+  const { ctx, link, calls } = page({ fetch: async () => (await answer(200, session)()) });
+  await ctx.showAdminLink();
+  assert.equal(link.classList.contains('has-update'), true);
+  assert.deepEqual([link.title, link['aria-label']], ['Admin: update available', 'Admin: update available']);
+  session = { admin: true, updateAvailable: false };
+  await ctx.lookAgainAtAdminLink();
+  assert.equal(link.classList.contains('has-update'), false, 'gone when the page is looked at again after the update');
+  assert.deepEqual([link.title, link['aria-label']], ['Admin', 'Admin']);
+  session = { admin: false, updateAvailable: true };
+  await ctx.lookAgainAtAdminLink();
+  assert.equal(link.classList.contains('has-update'), false);
+  assert.equal(link.classList.contains('hidden'), true);
+  const asked = calls.length;
+  await ctx.lookAgainAtAdminLink();
+  assert.equal(calls.length, asked, "only the admin's page asks again");
+  const old = page(); // an older front door says nothing of it
+  await old.ctx.showAdminLink();
+  assert.equal(old.link.classList.contains('has-update'), false);
+  assert.match(read('style.css'), /\.more-btn\.has-update::after \{[^}]*background: var\(--mention\)/);
+});
+
+test('web: a front door that does not answer leaves the icon as it was', async () => {
+  let up = true;
+  const { ctx, link } = page({ fetch: async () => { if (!up) throw new TypeError('Failed to fetch'); return answer(200, { admin: true, updateAvailable: true })(); } });
+  await ctx.showAdminLink();
+  up = false;
+  await ctx.lookAgainAtAdminLink();
+  assert.equal(link.classList.contains('hidden'), false);
+  assert.equal(link.classList.contains('has-update'), true);
 });
 
 test('web: the Admin icon sits beside Settings in the top bar, opens /admin in the same tab, and is asked for at the start', () => {

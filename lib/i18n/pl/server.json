@@ -1446,5 +1446,8 @@
   "The registry's answer holds no package named {tool}.": "W odpowiedzi rejestru nie ma pakietu {tool}.",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "Ten klucz projektu OpenAI działa, ale na koncie OpenAI skończyły się środki.",
   "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Nie mogłem zacząć, bo {name} nie jest zalogowany, a mój model jest ustawiony na korzystanie z niego. W moich ustawieniach przełącz mój model na domyślny, {model}, albo poproś o to Szefa.",
-  "{name} is on botdot now. Some of it may still be on the computer.": "{name} jest teraz na botdot. Część mogła zostać na komputerze."
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name} jest teraz na botdot. Część mogła zostać na komputerze.",
+  "A new version of botdot is available.": "Dostępna jest nowa wersja botdot.",
+  "A new version of botdot has been available for {n} days.": { "one": "Nowa wersja botdot jest dostępna od {n} dnia.", "few": "Nowa wersja botdot jest dostępna od {n} dni.", "many": "Nowa wersja botdot jest dostępna od {n} dni." },
+  "To update this server, open Admin → Update on the web.": "Aby zaktualizować ten serwer, otwórz w przeglądarce Admin → Update."
 }

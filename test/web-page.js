@@ -37,6 +37,7 @@ function element(parts = {}, props = {}) {
     querySelectorAll: (sel) => (Array.isArray(parts[sel]) ? parts[sel] : parts[sel] ? [parts[sel]] : []),
     closest: () => null,
     remove() { el.removed = true; },
+    setAttribute(name, value) { el[name] = value; },
     focus() {},
     // A message box measured on a copy of itself (app.js fitHeight): the copy is as high as the box's own text is,
     // and it is put beside the box and taken away again, which the box does not see.

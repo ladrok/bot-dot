@@ -1412,6 +1412,23 @@ async function deleteAccount(m, account) {
 
 // ---------- the way to the admin page ----------
 
+// The icon carries a dot while the machine is behind the newest release (#2668), and its name says so too.
+function drawAdminLink(session) {
+  const link = $('#admin-link');
+  const update = session?.admin === true && session.updateAvailable === true;
+  link.classList.toggle('hidden', session?.admin !== true);
+  link.classList.toggle('has-update', update);
+  link.title = update ? tr('Admin: update available') : tr('Admin');
+  link.setAttribute('aria-label', link.title);
+}
+// Back on a page left open: the dot as it is now. Only the admin's page asks; no answer changes nothing.
+async function lookAgainAtAdminLink() {
+  if ($('#admin-link').classList.contains('hidden')) return;
+  try {
+    const res = await fetch('/front-door/session');
+    if (res.ok) drawAdminLink(await res.json());
+  } catch { /* as it was */ }
+}
 // Beside Settings, for the admin's session only (ADR 028): an icon that opens the front door's admin page, /admin,
 // which is drawn on the web only. The front door says whose session this is; anything else (no front door, another
 // account, no answer) shows nothing. It also says whether Feedback goes anywhere (#216): then its icon shows too.
@@ -1422,7 +1439,7 @@ async function showAdminLink() {
     const res = await fetch('/front-door/session');
     if (res.ok) session = await res.json();
   } catch { /* nothing to show */ }
-  $('#admin-link').classList.toggle('hidden', session?.admin !== true);
+  drawAdminLink(session);
   state.adminSetup = session?.admin === true && session.adminSetup === true;
   // The session and Setup load in parallel. Update just the links if the form is already in use.
   const setup = $('#setup-admin');

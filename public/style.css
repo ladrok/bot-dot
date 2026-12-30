@@ -328,6 +328,7 @@ mark.hl { background: color-mix(in srgb, #e8b83a 42%, transparent); color: inher
 .more-btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: transparent; color: var(--muted); font: inherit; padding: 0; border-radius: var(--r-14); cursor: pointer; }
 .more-btn svg { width: 20px; height: 20px; }
 a.more-btn { text-decoration: none; }
+.more-btn.has-update::after { content: ""; position: absolute; top: calc(50% - 12px); right: calc(50% - 12px); width: 8px; height: 8px; border-radius: 50%; background: var(--mention); } /* a new version for the admin (#2668) */
 .more-btn:hover, .more-btn.open, .more-btn.here { color: var(--text); background: var(--sunk); }
 .nav-btn { position: relative; border: 0; background: transparent; color: var(--text); display: flex; align-items: center; gap: var(--sp-12); font: inherit; font-size: var(--fs-14); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-8); cursor: pointer; text-align: left; }
 .nav-btn svg { color: var(--muted); }

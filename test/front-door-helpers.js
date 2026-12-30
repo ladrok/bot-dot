@@ -157,7 +157,7 @@ function standIn(door, account, { answer = null, upgradeAs = null, stream = null
 
 // What the front door asks every account on its own timers, whatever a browser does (ADR 081, #529, ADR 105): left out
 // by `ownSeen` and `seenOf`, so a test that checks no request of a page reached a botdot server doesn't fail when a timer fires.
-const ON_ITS_OWN = /^\/api\/(group-router|boat|usage-summary|backups\/machine|backups\/offsite|connectors\/install-key|update\/idle|update\/offer|long-commands)(\?|$)/;
+const ON_ITS_OWN = /^\/api\/(group-router|boat|usage-summary|backups\/machine|backups\/offsite|connectors\/install-key|update\/idle|update\/offer|update\/available|long-commands)(\?|$)/;
 // The requests a stand-in saw other than those, and how many each stand-in did.
 const ownSeen = (stand) => stand.seen.filter((r) => !ON_ITS_OWN.test(r.url));
 const seenOf = (stands) => Object.values(stands).map((s) => ownSeen(s).length).join();

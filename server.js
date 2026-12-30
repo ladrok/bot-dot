@@ -1166,6 +1166,8 @@ const FROM_FRONT_DOOR = Symbol('front door');
 // This server can launch agents on your machine, so only accept its account's owner through the front door, the
 // Chief and the bots. Returns an error or null.
 function gate(req) {
+  // Only an address that starts with /, which this and the routes read alike.
+  if (!req.url.startsWith('/')) return 'Bad address';
   // The front door checked the session and the host, and names the account: only this server's own (ADR 028). A
   // call it passed on has no session: the job's key lets it in (takeCall).
   if (req.socket[FROM_FRONT_DOOR]) {
@@ -1298,7 +1300,9 @@ async function handle(req, res) {
   // A file of a bot's interactive page (#399, ADR 072), asked for by the front door on the sandbox's own address: that
   // file, and nothing else of botdot, whatever the address asks for.
   if (req.socket[FROM_FRONT_DOOR] && req.headers['x-botdot-sandbox'] === '1') return B.pages.sites.serve(req, res, B.pages.hasVersion);
-  const screen = parseComputerPath(req.url);
+  let url;
+  try { url = new URL(req.url, 'http://x'); } catch { throw httpError(400, 'Bad address'); }
+  const screen = parseComputerPath(url.pathname + url.search); // read as gate() reads it
   if (screen) return serveScreen(req, res, screen).catch((e) => {
     // Words in the viewer's frame, not the browser's empty error page, and the reason in the log.
     console.warn(`[computers] couldn't show the screen of ${screen.botId}: ${e.message}`);
@@ -1307,8 +1311,6 @@ async function handle(req, res) {
     res.writeHead(502, { 'Content-Type': HTML_UTF8 });
     res.end(screenNote(screenPage.notes(lang).failed, lang));
   });
-  let url;
-  try { url = new URL(req.url, `http://${req.headers.host}`); } catch { throw httpError(400, 'Bad address'); }
   if (chatgptBrowser.callbackPath(url.pathname)) {
     req.lang = readerLanguage(req);
     return chatgptRoute.browser(req, res, url, req.socket[FROM_FRONT_DOOR]);

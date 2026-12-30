@@ -452,6 +452,10 @@ const AGREEMENT_MS = 10 * 60_000;
 setInterval(() => {
   for (const map of [challenges, handoffs, agreements]) for (const [c, v] of map) if (v.until < Date.now()) map.delete(c);
 }, 60_000).unref();
+// Every request to a botdot server has a connection of its own, closed after its one answer. The front door closes it, not
+// botdot (agent: false would send Connection: close): botdot may answer before it has read the whole body.
+const ONE_ANSWER = new http.Agent({ keepAlive: true });
+ONE_ANSWER.keepSocketAlive = () => false;
 const socketOf = (account) => path.join(SOCKETS, account, 'botdot.sock');
 const STATUS = process.env.FRONT_DOOR_STATUS ? path.resolve(process.env.FRONT_DOOR_STATUS) : null;
 const load = loadFiles.create(process.env.FRONT_DOOR_LOAD ? path.resolve(process.env.FRONT_DOOR_LOAD) : null);
@@ -777,7 +781,7 @@ function ownUpdate(name) {
 // server that doesn't say (older than #303), or doesn't answer: none; one that has no language: English.
 function getFromAccount(account, to) {
   return new Promise((resolve) => {
-    const up = http.request({ socketPath: socketOf(account), method: 'GET', path: to, headers: { 'x-botdot-account': account }, timeout: 5000 }, (answer) => {
+    const up = http.request({ agent: ONE_ANSWER, socketPath: socketOf(account), method: 'GET', path: to, headers: { 'x-botdot-account': account }, timeout: 5000 }, (answer) => {
       let body = '';
       answer.setEncoding('utf8');
       answer.on('data', (c) => { if (body.length < BODY_MAX) body += c; });
@@ -1576,7 +1580,7 @@ function askAccount(account, method, to, body, timeoutMs, answerMax = ROOM_ANSWE
   return new Promise((resolve) => {
     const text = body === null || body === undefined ? null : JSON.stringify(body);
     const headers = { ...ROOM_HEADERS(account), ...(text ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) } : {}) };
-    const up = http.request({ socketPath: socketOf(account), method, path: to, headers, timeout: timeoutMs }, (answer) => {
+    const up = http.request({ agent: ONE_ANSWER, socketPath: socketOf(account), method, path: to, headers, timeout: timeoutMs }, (answer) => {
       const chunks = [];
       let size = 0;
       answer.on('data', (c) => { size += c.length; if (size > answerMax) { up.destroy(); resolve({ status: 0, data: null }); } else chunks.push(c); });
@@ -2549,11 +2553,12 @@ function headersFor(req, account) {
 
 // path, headers: what the botdot server is sent (the request's own, by default). answered(status): told botdot's answer.
 function pass(req, res, account, { path: to = req.url, headers: sent = headersFor(req, account), answered = () => {}, notRunning = NOT_RUNNING } = {}) {
-  const up = http.request({ socketPath: socketOf(account), method: req.method, path: to, headers: sent }, (answer) => {
+  const up = http.request({ agent: ONE_ANSWER, socketPath: socketOf(account), method: req.method, path: to, headers: sent }, (answer) => {
     answered(answer.statusCode);
     const { connection, 'keep-alive': _, ...headers } = answer.headers;
     // botdot answered before the whole body came (one too large): the rest is never read, so this connection ends.
     res.writeHead(answer.statusCode, req.complete ? headers : { ...headers, connection: 'close' });
+    answer.on('error', () => res.destroy()); // it broke off: so does this one
     answer.pipe(res);
   });
   up.on('error', () => {
@@ -2573,6 +2578,8 @@ function pass(req, res, account, { path: to = req.url, headers: sent = headersFo
     send(res, 503, made ? { error: STARTING, starting: true } : { error: MAKING, making: true }, { 'Retry-After': made ? '10' : '30' });
   });
   res.on('close', () => { if (!res.writableFinished) up.destroy(); });
+  // A body goes on only with the header that gives its length or says it is chunked.
+  if (!up.hasHeader('content-length') && !up.hasHeader('transfer-encoding')) { req.resume(); up.end(); return; }
   calls.sendOn(req, up);
 }
 
@@ -2813,10 +2820,11 @@ function sitesAnswer(req, res) {
   if (!m || !doors.accountExists(m[1]) || doors.isSuspended(m[1])) return fail(404, 'Not found');
   const [, account, token, rest] = m;
   const headers = { host: 'sandbox', 'x-botdot-account': account, 'x-botdot-sandbox': '1', ...(req.headers['if-none-match'] ? { 'if-none-match': String(req.headers['if-none-match']).slice(0, 200) } : {}) };
-  const up = http.request({ socketPath: socketOf(account), method: req.method, path: `/sandbox/${token}/${rest}`, headers, timeout: 30_000 }, (answer) => {
+  const up = http.request({ agent: ONE_ANSWER, socketPath: socketOf(account), method: req.method, path: `/sandbox/${token}/${rest}`, headers, timeout: 30_000 }, (answer) => {
     const out = sitesHeaders(`/${account}/${token}/`, answer.headers['x-botdot-sandbox-kind'] === 'page');
     for (const k of ['content-type', 'content-length', 'etag', 'cache-control']) if (answer.headers[k]) out[k] = answer.headers[k];
     res.writeHead(answer.statusCode, out);
+    answer.on('error', () => res.destroy());
     answer.pipe(res);
   });
   up.on('timeout', () => up.destroy());

@@ -7,11 +7,12 @@
 //   410 { gone: true }  Apple says the token is no longer the app's: botdot forgets the device
 //   413                 the request, or the push it makes, is over 4 KB
 //   429                 that token got too many pushes lately (a bucket per token)
+//   500                 something went wrong in the relay itself
 //   502                 Apple didn't take it for another reason
 // GET /health → 200 "ok"
 //
 // It keeps no accounts and nothing of a push: a token is held only as the hash its rate bucket is filed under, for
-// as long as the bucket isn't full again. The log says the status and Apple's reason, never a payload or a token.
+// as long as the bucket isn't full again. The log says the status and Apple's reason, or the kind of an unexpected error, never a payload or a token.
 // What a push shows before the app's Notification Service Extension opens the seal is the generic ALERT.
 const http = require('http');
 const crypto = require('crypto');
@@ -74,11 +75,13 @@ function check(body) {
   try { d = JSON.parse(body.toString('utf8')); } catch { d = null; }
   const bad = (what) => Object.assign(new Error(what), { status: 400 });
   if (!d || typeof d !== 'object') throw bad('The body is JSON.');
-  if (!TOKEN.test(String(d.token))) throw bad('token is an APNs device token in hex.');
+  // Each value is a string that fits its pattern.
+  const fits = (v, pattern) => typeof v === 'string' && pattern.test(v);
+  if (!fits(d.token, TOKEN)) throw bad('token is an APNs device token in hex.');
   if (!ENVIRONMENTS.has(d.environment ?? 'production')) throw bad('environment is "production" or "development".');
-  if (!SEALED.test(String(d.sealed))) throw bad('sealed is base64url.');
-  if (d.collapseId != null && !COLLAPSE.test(String(d.collapseId))) throw bad('collapseId is at most 64 characters.');
-  if (d.threadId != null && !THREAD.test(String(d.threadId))) throw bad('threadId is at most 100 characters.');
+  if (!fits(d.sealed, SEALED)) throw bad('sealed is base64url.');
+  if (d.collapseId != null && !fits(d.collapseId, COLLAPSE)) throw bad('collapseId is at most 64 characters.');
+  if (d.threadId != null && !fits(d.threadId, THREAD)) throw bad('threadId is at most 100 characters.');
   return { token: d.token, environment: d.environment ?? 'production', sealed: d.sealed, collapseId: d.collapseId ?? null, threadId: d.threadId ?? null };
 }
 
@@ -91,8 +94,9 @@ function apnsPayload({ sealed, threadId }) {
 
 // apns: relay/apns.js (or a stand-in): send({ token, environment, payload, collapseId, expiresAt }) → { status, reason }.
 function create({ apns, limit = limiter(), now = Date.now, log = console } = {}) {
-  return async function handle(req, res) {
-    const url = new URL(req.url, 'http://relay');
+  async function answer(req, res) {
+    let url;
+    try { url = new URL(req.url, 'http://relay'); } catch { return json(res, 400, { error: 'Not an address.' }); }
     if (req.method === 'GET' && url.pathname === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
     if (url.pathname !== '/v1/push') return json(res, 404, { error: 'Not found.' });
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only.' });
@@ -118,6 +122,14 @@ function create({ apns, limit = limiter(), now = Date.now, log = console } = {})
     if (r.status === 410 || GONE.has(r.reason)) return json(res, 410, { gone: true });
     if (r.status === 429) return json(res, 429, { error: 'Apple says too many pushes for this device.' });
     return json(res, 502, { error: `Apple answered ${r.status}${r.reason ? ` (${r.reason})` : ''}.` });
+  }
+  // An unexpected error is answered with 500. The log says its kind alone: its message could quote the push.
+  return async function handle(req, res) {
+    res.on('error', () => {}); // the sender left before its answer
+    try { await answer(req, res); } catch (e) {
+      log.error(`[relay] unexpected error: ${[e?.name || 'Error', e?.code].filter(Boolean).join(' ')}`);
+      if (res.headersSent) res.destroy(); else json(res, 500, { error: 'Something went wrong.' });
+    }
   };
 }
 

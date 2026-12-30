@@ -14,6 +14,8 @@ APNS_KEY_FILE=AuthKey_XXXXXXXXXX.p8 APNS_KEY_ID=XXXXXXXXXX APNS_TEAM_ID=YYYYYYYY
 | `APNS_TOPIC` | The app's bundle id, default `app.botdot` (ios/project.yml) |
 | `PORT`, `HOST` | Where it listens, default `0.0.0.0:8787`; put it behind https |
 
+Run it under something that starts it again when it ends or the machine restarts: `restart: unless-stopped` in a compose file, or `Restart=always` in a systemd unit. A notification that doesn't reach the relay is not sent a second time. To update a relay copied from here, copy `relay/server.js` and `relay/apns.js` together and restart it; `GET /health` answers `ok`.
+
 A botdot server sends to it by default (`https://push.botdot.app`), or to the https address `BOT_DOT_PUSH_RELAY` names; `BOT_DOT_PUSH_RELAY=off` sends iPhones nothing. Tests: `test/push-relay.test.js`, against a stand-in APNs.
 
 ## The key, from the Apple Developer account

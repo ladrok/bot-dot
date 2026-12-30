@@ -278,3 +278,19 @@ test('a call without a time limit still sends the hour the server waits for, so 
     assert.equal(seen.timeout, 3600);
   } finally { await s.done(); }
 });
+
+test('a disconnect on a full disk ends what waited, and throws nothing (#2630)', async (t) => {
+  const s = await setup();
+  try {
+    const key = await linked(s);
+    const c = await connector({ port: s.port, key });
+    await waitFor(() => s.pc.connected(), 'the connector');
+    const { writeFileSync } = fs;
+    t.mock.method(fs, 'writeFileSync', (file, ...rest) => {
+      if (String(file).startsWith(s.dir)) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+      return writeFileSync(file, ...rest);
+    });
+    c.ws.close();
+    await waitFor(() => !s.pc.connected(), 'the disconnect');
+  } finally { t.mock.restoreAll(); await s.done(); }
+});

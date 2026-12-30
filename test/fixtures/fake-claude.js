@@ -467,6 +467,8 @@ process.stdin.on('end', () => {
   }
   let emitted = 0;
   const t = setInterval(() => {
+    // Asked before the events are read: a test writes them and then lets the run go, and both may come in between.
+    const ends = released();
     // Per-process append-only events let tests advance a held tool through its lifecycle.
     try {
       const events = JSON.parse(fs.readFileSync(path.join(OUT, `events-${n}.json`), 'utf8'));
@@ -474,7 +476,7 @@ process.stdin.on('end', () => {
     } catch { /* no events yet */ }
     // While $FAKE_OUT/beat exists a held run says it is thinking, as Claude Code does while a model thinks (#2248).
     if (fs.existsSync(path.join(OUT, 'beat'))) console.log(JSON.stringify({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: emitted }));
-    if (released()) { clearInterval(t); finish(); }
+    if (ends) { clearInterval(t); finish(); }
   }, 50);
 });
 // While $FAKE_OUT/ignore-term exists a run does not end when asked to (SIGTERM), and says that it was asked in term-<n>: botdot

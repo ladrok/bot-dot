@@ -2110,5 +2110,6 @@
   "App settings": "应用设置",
   "Ask the Chief to fix it": "请幕僚长修复",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
-  "Add by address": "通过地址添加"
+  "Add by address": "通过地址添加",
+  "Admin: update available": "管理：有可用更新"
 }

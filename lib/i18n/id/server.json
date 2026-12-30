@@ -1315,5 +1315,8 @@
   "The registry's answer holds no package named {tool}.": "Jawaban registri tidak berisi paket bernama {tool}.",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "Kunci proyek OpenAI ini berfungsi, tetapi akun OpenAI tidak punya kredit lagi.",
   "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "Aku tidak bisa mulai karena {name} belum login dan modelku diatur untuk memakainya. Di pengaturanku, ubah modelku ke default, {model}, atau minta Kepala Staf melakukannya.",
-  "{name} is on botdot now. Some of it may still be on the computer.": "{name} sekarang ada di botdot. Sebagian mungkin masih ada di komputer."
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name} sekarang ada di botdot. Sebagian mungkin masih ada di komputer.",
+  "A new version of botdot is available.": "Versi baru botdot tersedia.",
+  "A new version of botdot has been available for {n} days.": { "other": "Versi baru botdot sudah tersedia selama {n} hari." },
+  "To update this server, open Admin → Update on the web.": "Untuk memperbarui server ini, buka Admin → Update di browser."
 }

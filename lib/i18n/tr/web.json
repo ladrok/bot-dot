@@ -2168,5 +2168,6 @@
   "App settings": "Uygulama ayarları",
   "Ask the Chief to fix it": "Şefe düzelttir",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} “{task}” işini bitiremedi. Onu ne durdurdu ve düzeltebilir misin?",
-  "Add by address": "Adresle ekle"
+  "Add by address": "Adresle ekle",
+  "Admin: update available": "Yönetici: güncelleme var"
 }

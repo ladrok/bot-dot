@@ -76,6 +76,7 @@ const crypto = require('crypto');
 const store = require('./lib/front-door/store');
 const openRequests = require('./lib/front-door/open-requests');
 const nightUpdate = require('./lib/front-door/night-update');
+const newVersion = require('./lib/front-door/new-version');
 const switchPlan = require('./lib/front-door/switch-plan');
 const webauthn = require('./lib/front-door/webauthn');
 const limits = require('./lib/front-door/limits');
@@ -1270,6 +1271,7 @@ async function signInRoutes(req, res, p) {
     const sendsFeedbackTo = feedbackTo(account), sendsFeedback = sendsFeedbackTo !== null;
     // feedbackScreenshots (#223): Feedback takes screenshots too; an older front door leaves it out, and the apps add none.
     // updates (ADR 053): this account's owner chooses when it switches to a new version (/front-door/update).
+    // updateAvailable (#2668): the admin's alone, true while the machine is behind the newest release: a dot on Admin.
     // account: whose session it is; rooms (ADR 060): the admin turned shared rooms on (/front-door/rooms); roomLinks
     // (ADR 068): a room's maker makes an invite link, and opening one joins.
     // roomUnread (#2292): rooms carry unread and firstUnread for the session, and POST /front-door/rooms/:id/read marks one read.
@@ -1278,7 +1280,7 @@ async function signInRoutes(req, res, p) {
     // (#1312): where an older managed front door's owner started deleting it, a page of botdot.app; null now, since
     // a managed machine's owner asks for it in Settings (#1313), told so by deletionRequest.
     // subscriptionPage (ADR 234): the billing page the fleet console names for this account; null elsewhere.
-    return send(res, 200, { account, admin, ...(admin && session.adminSetup ? { adminSetup: true } : {}), deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn(), roomMembers: roomsOn() });
+    return send(res, 200, { account, admin, ...(admin && session.adminSetup ? { adminSetup: true } : {}), ...(admin ? { updateAvailable: newVersion.behind(updateStatus()) } : {}), deleteAccount: deletesItself(account) || asksDeletion(account), deletionRequest: asksDeletion(account), deleteAccountPage: null, subscriptionPage: subscriptionLib.page(SUBSCRIPTION, account), feedback: sendsFeedback, feedbackTo: sendsFeedbackTo, feedbackScreenshots: sendsFeedback, feedbackReports: feedbackReports(account), ...(MANAGED ? { feedbackAsk: doors.feedbackAnswerOf(account) === null } : {}), updates: plansSwitches(), rooms: roomsOn(), roomLinks: roomsOn(), roomUnread: roomsOn(), roomMembers: roomsOn() });
   }
   // When this account switches to a new version (ADR 053): its owner's "Update automatically", and "Update now" for a
   // version the admin installed. Only the owner signed in reaches it, never a botdot server.
@@ -1706,6 +1708,32 @@ function tellOffsite() {
     if (r.status !== 200) return; // told again at the next look
     fs.writeFileSync(OFFSITE_TOLD, JSON.stringify({ late: o.late, at: new Date().toISOString() }), { mode: 0o600 });
   });
+}
+// A new version the machine doesn't run yet (#2668), told to the admin's account alone: what is told, and when, is
+// lib/front-door/new-version.js's. Not on a machine of one account, which updates itself, nor on a managed one.
+const NEW_VERSION_TOLD = path.join(DATA, 'new-version-told.json');
+let newVersionAsking = false; // one ask at a time
+async function tellNewVersion() {
+  if (newVersionAsking) return;
+  let kept = null;
+  try { kept = JSON.parse(fs.readFileSync(NEW_VERSION_TOLD, 'utf8')); } catch { /* nothing kept yet */ }
+  const keep = (state) => {
+    if (JSON.stringify(state) !== JSON.stringify(kept)) fs.writeFileSync(NEW_VERSION_TOLD, JSON.stringify(state), { mode: 0o600 });
+    kept = state;
+  };
+  const { state, tell } = newVersion.look(kept, updateStatus());
+  if (kept || tell) keep(state);
+  if (!tell) return;
+  newVersionAsking = true;
+  try {
+    const r = await askAccount(ADMIN, 'POST', '/api/update/available', tell, 10_000);
+    if (r.status === 200) keep(newVersion.took(state, tell)); // else told again at the next look
+  } finally { newVersionAsking = false; }
+}
+if (ADMIN && !ONE_ACCOUNT) {
+  const watch = () => tellNewVersion().catch((e) => console.error(`[front door] new version: ${e.message}`));
+  setTimeout(watch, 5000).unref();
+  setInterval(watch, Number(process.env.FRONT_DOOR_NEW_VERSION_EVERY_MS) || 60_000).unref();
 }
 // An erased account's off-site snapshots that root's step forgot after the grace period (#1019), in
 // status/offsite-forgotten.json: each kept once in the audit log, the ones kept remembered in offsite-audited.json.

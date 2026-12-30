@@ -1371,5 +1371,8 @@
   "The registry's answer holds no package named {tool}.": "Kayıt deposunun yanıtında {tool} adlı bir paket yok.",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "Bu OpenAI proje anahtarı çalışıyor, ancak OpenAI hesabında kredi kalmadı.",
   "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name} hesabına giriş yapılmadığı ve modelim onu kullanacak şekilde ayarlandığı için başlayamadım. Ayarlarımdan modelimi varsayılan olan {model} yap ya da Şef'ten iste.",
-  "{name} is on botdot now. Some of it may still be on the computer.": "{name} artık botdot'ta. Bir kısmı hâlâ bilgisayarda olabilir."
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name} artık botdot'ta. Bir kısmı hâlâ bilgisayarda olabilir.",
+  "A new version of botdot is available.": "botdot'un yeni bir sürümü var.",
+  "A new version of botdot has been available for {n} days.": { "one": "botdot'un yeni sürümü {n} gündür hazır.", "other": "botdot'un yeni sürümü {n} gündür hazır." },
+  "To update this server, open Admin → Update on the web.": "Bu sunucuyu güncellemek için tarayıcıda Yönetici → Update bölümünü aç."
 }

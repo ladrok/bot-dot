@@ -265,6 +265,7 @@ const backups = require('./lib/backup').create({ dataDir: B.DATA_DIR, memory: B.
 // A backup that stops working is said by the Chief, once and not at night (#1017).
 const updateOffer = require('./lib/update-offer').create({ dataDir: B.DATA_DIR, asks, post: (m) => chief.post(m), edit: (chatId, key, patch) => chief.editNote(chatId, key, patch), running: async () => (await updates.status().catch(() => null))?.version?.revision || GIT_REV, quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language }); // a new version that waits, said in the Chief's chat (#1690, ADR 271)
 const backupAlert = require('./lib/backup-alert').create({ dataDir: B.DATA_DIR, post: (text) => chief.post(text), quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language });
+const newVersion = require('./lib/new-version').create({ dataDir: B.DATA_DIR, post: (m) => chief.post(m), quietHours: () => B.settings.get().quietHours, language: () => B.settings.get().language }); // a new version the machine doesn't run yet, said in the admin's account (#2668)
 // Tools installed on the botdot server for one bot, on the owner's OK (ADR 007).
 // A bot's ask for a connected app: its card, and a line in the Chief's chat (ADR 168).
 const connectedApps = connectedAppsLib.create({ connectAsks, language: () => B.settings.get().language, post: (what, runIds) => chief.post(what, null, runIds) });
@@ -1036,7 +1037,7 @@ const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefus
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns,
   // A bot whose proxy doesn't answer asks to go on without it (ADR 367).
-  proxyAsk: require('./lib/proxy-ask').create({ asks, proxies: B.proxies, accountProxy: () => B.settings.get().proxy, asked: (runId) => B.noteAskedOwner(runId) }), backups, backupAlert, updateOffer, connectedApps, tools, chiefReview, connectAsks, PORT,
+  proxyAsk: require('./lib/proxy-ask').create({ asks, proxies: B.proxies, accountProxy: () => B.settings.get().proxy, asked: (runId) => B.noteAskedOwner(runId) }), backups, backupAlert, updateOffer, newVersion, connectedApps, tools, chiefReview, connectAsks, PORT,
   ALLOWED_HOSTS, callAddresses, androidApp, versionInfo, sawClaude, claudeStatus, saysHeld, projectKeyChanged, projectKeyStatus,
   customResponsesChanged, customResponsesStatus, mistralChanged, mistralStatus, vibePlanChanged, googleChanged, googleStatus, modelHoldsChanged, streamEvents,
   chiefChatOf, doHeldAction, holdAfterWeb, push, unlockWanted: () => unlockWanted, setUnlockWanted: (v) => { unlockWanted = v; },
@@ -1061,6 +1062,7 @@ const ROUTES = [
   require('./lib/routes/room-notice').create(ctx), // a new message in a shared room rings the owner, from the front door only (ADR 060)
   require('./lib/routes/update-idle').create(ctx), // whether the account is idle, for the front door only (#1688)
   require('./lib/routes/update-offer').create(ctx), // the update the front door tells it of, for the front door only (#1690)
+  require('./lib/routes/new-version').create(ctx), // a new version the machine doesn't run yet, for the front door only (#2668)
   require('./lib/routes/group-router').create(ctx), // the admin's choice of the group router, from the front door only (#513)
   require('./lib/routes/boat').create(ctx), // the admin's boat.dev key, from the front door only (#529)
   ownPcRoutes.routes, // the account's own PC: its state, its line, Remove (ADR 330)
@@ -1498,6 +1500,7 @@ server.listen(PORT, HOST, () => {
   backups.start();
   backupAlert.start();
   updateOffer.start();
+  newVersion.start();
   B.identity.keepSignedIn();
   console.log(`bot-dot running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
   const extraHosts = [...ALLOWED_HOSTS].filter((h) => !['localhost', '127.0.0.1', HOST].includes(h));

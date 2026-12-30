@@ -114,6 +114,7 @@ setTimeout(endBoot, BOOT_CAP_MS);
   // And the browser's back to a document, or its address typed in: the document alone, drawn at load.
   addEventListener('hashchange', () => { if (location.hash.startsWith('#doc/')) location.reload(); });
   showAdminLink();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lookAgainAtAdminLink(); });
   await figure;
   const route = readRoute(location.hash);
   const { view, known } = route;

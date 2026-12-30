@@ -2110,5 +2110,6 @@
   "App settings": "アプリの設定",
   "Ask the Chief to fix it": "チーフに直してもらう",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}は「{task}」を完了できませんでした。何が原因で止まったのか、直せますか？",
-  "Add by address": "アドレスで追加"
+  "Add by address": "アドレスで追加",
+  "Admin: update available": "管理者：アップデートがあります"
 }

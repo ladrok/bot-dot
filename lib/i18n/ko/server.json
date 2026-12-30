@@ -1315,5 +1315,8 @@
   "The registry's answer holds no package named {tool}.": "레지스트리 응답에 {tool}(이)라는 패키지가 없어요.",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "이 OpenAI 프로젝트 키는 사용할 수 있지만, OpenAI 계정에 남은 크레딧이 없습니다.",
   "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name}에 로그인되어 있지 않은데 제 모델이 그걸 쓰도록 설정되어 있어서 시작하지 못했어요. 제 설정에서 모델을 기본값인 {model}(으)로 바꾸거나 비서실장에게 부탁해 주세요.",
-  "{name} is on botdot now. Some of it may still be on the computer.": "{name}: 이제 botdot 서버에 있어요. 일부가 아직 컴퓨터에 남아 있을 수 있어요."
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name}: 이제 botdot 서버에 있어요. 일부가 아직 컴퓨터에 남아 있을 수 있어요.",
+  "A new version of botdot is available.": "botdot의 새 버전이 나왔어요.",
+  "A new version of botdot has been available for {n} days.": { "other": "botdot의 새 버전이 나온 지 {n}일 됐어요." },
+  "To update this server, open Admin → Update on the web.": "이 서버를 업데이트하려면 웹에서 관리자 → Update를 여세요."
 }

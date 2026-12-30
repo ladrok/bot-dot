@@ -2110,5 +2110,6 @@
   "App settings": "Pengaturan aplikasi",
   "Ask the Chief to fix it": "Minta Kepala Staf memperbaikinya",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} tidak bisa menyelesaikan “{task}”. Apa yang menghentikannya, dan bisakah kamu memperbaikinya?",
-  "Add by address": "Tambah lewat alamat"
+  "Add by address": "Tambah lewat alamat",
+  "Admin: update available": "Admin: pembaruan tersedia"
 }

@@ -2216,5 +2216,6 @@
   "App settings": "Ustawienia aplikacji",
   "Ask the Chief to fix it": "Poproś Szefa o naprawę",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
-  "Add by address": "Dodaj przez adres"
+  "Add by address": "Dodaj przez adres",
+  "Admin: update available": "Admin: dostępna aktualizacja"
 }

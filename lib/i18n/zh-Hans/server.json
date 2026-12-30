@@ -1315,5 +1315,8 @@
   "The registry's answer holds no package named {tool}.": "软件源的回复中没有名为 {tool} 的软件包。",
   "This OpenAI project key works, but the OpenAI account has no credits left.": "此 OpenAI 项目密钥有效，但 OpenAI 账户已没有余额。",
   "I couldn't start because {name} isn't signed in, and my model is set to use it. Set my model to the default, {model}, in my settings, or ask the Chief to.": "{name} 没有登录，而我的模型设为使用它，所以我无法开始。请在我的设置里把我的模型改为默认的 {model}，或让幕僚长来改。",
-  "{name} is on botdot now. Some of it may still be on the computer.": "{name} 现在在 botdot 上。电脑上可能还留有一部分。"
+  "{name} is on botdot now. Some of it may still be on the computer.": "{name} 现在在 botdot 上。电脑上可能还留有一部分。",
+  "A new version of botdot is available.": "botdot 有新版本可用。",
+  "A new version of botdot has been available for {n} days.": { "other": "botdot 新版本已发布 {n} 天。" },
+  "To update this server, open Admin → Update on the web.": "要更新这台服务器，请在网页版中打开“管理”→“Update”。"
 }

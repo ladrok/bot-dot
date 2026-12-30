@@ -2226,5 +2226,6 @@
   "App settings": "Paramètres de l'appli",
   "Ask the Chief to fix it": "Demander au Chef de corriger",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} n'a pas pu terminer « {task} ». Qu'est-ce qui l'a arrêté, et peux-tu le corriger ?",
-  "Add by address": "Ajouter par adresse"
+  "Add by address": "Ajouter par adresse",
+  "Admin: update available": "Admin : mise à jour disponible"
 }

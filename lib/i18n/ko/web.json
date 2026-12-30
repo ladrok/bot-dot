@@ -2110,5 +2110,6 @@
   "App settings": "앱 설정",
   "Ask the Chief to fix it": "비서실장에게 고쳐 달라고 하기",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}이(가) “{task}”을(를) 끝내지 못했어요. 무엇 때문에 멈췄는지, 고칠 수 있나요?",
-  "Add by address": "주소로 추가"
+  "Add by address": "주소로 추가",
+  "Admin: update available": "관리자: 업데이트 있음"
 }

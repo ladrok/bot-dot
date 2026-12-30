@@ -179,6 +179,8 @@ Allow about 15 GB per account for images and data, plus space for updates. The s
 
 In **Admin → Settings → Update**, choose **Update every account**. The page shows each version and any failures. The update preserves bots, settings and data. [Troubleshoot an update](FAQ.md#what-if-an-update-fails)
 
+On a server with an admin, the admin's Chief of Staff says when a new version is available, at most once in 7 days and never during quiet hours. The **Admin** icon on the web shows a dot until the server is updated. Images you build yourself have no such notice.
+
 The admin's update downloads the release. Each owner chooses **Settings → Updates → When**. The default is **At night, when idle**. Alternatives are **As soon as it's ready** and **When I say**. **Update now** can interrupt active work.
 
 The deadline defaults to 7 days. Admins can choose 1 to 60 days. Once it passes, botdot waits up to 24 hours for an idle moment, then switches anyway. An account can stay only one version behind. [Update timing](adr/271-an-account-switches-to-a-new-version-when-it-is-idle-at-the-time-its-owner-chose.md)

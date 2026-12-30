@@ -2,7 +2,7 @@
 // a chat on one, the failures, sign-out. The real pinned `agy` runs against a fake Gemini server; only `agy --login`, which needs a real
 // Google account, is a stand-in (test/fixtures/fake-agy-login.js) and says so. Run with BOT_DOT_NATIVE_AGY=<antigravity>.
 // As root (the server image's job in CI) botdot never runs agy, so that job sets BOT_DOT_TEST_AGY_BROKER=1: the servers start
-// under the privilege broker, which runs them as their own user and each bot's run as the bot's, as test/agy-pilot.test.js does.
+// under the privilege broker, which runs them as their own user and each bot's `agy` as a user beside the bot's (ADR 380), as test/agy-pilot.test.js does.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -65,8 +65,8 @@ async function connection(t, { models = MODELS, env = {} } = {}) {
     return response.data;
   };
   const token = () => path.join(srv.dir, 'config', 'agy-google', 'antigravity-cli', 'antigravity-oauth-token');
-  // Where a run of a bot keeps its private folder while it goes (the broker gives each bot's user a home of its own).
-  const area = (bot) => BROKER ? path.join(srv.data, 'homes', bot.id) : path.join(srv.data, 'run-config');
+  // Where a run of a bot keeps its private folder while it goes (the broker gives `agy` a user of its own for each bot, ADR 380).
+  const area = (bot) => BROKER ? path.join(srv.data, 'agy-runs', bot.id) : path.join(srv.data, 'run-config');
   return { srv, gw, wrap, mode, login, paste, signIn, chat, token, area };
 }
 

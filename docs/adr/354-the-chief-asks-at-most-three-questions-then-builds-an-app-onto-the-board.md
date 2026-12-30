@@ -4,7 +4,7 @@
 - **Owning task:** [#2226](https://github.com/ladrok/bot-dot/issues/2226) (App cards 2/3; the app cards are [#2225](https://github.com/ladrok/bot-dot/issues/2225), Android is #2227)
 - **Builds on:** [ADR 353](353-an-interactive-page-can-be-an-app-on-the-board-that-saves-its-own-data.md) (the app, its data, the kit's `botdot.load/save/onData`), [ADR 123](123-a-card-on-a-projects-board-is-built-and-kept-fresh-by-a-run-of-the-chiefs.md) (one short call with no tools returns the questions; a run builds), [ADR 265](265-an-answer-view-sends-the-owners-input-back-as-one-plain-message.md) (answers go back as one plain message)
 - **Amends:** ADR 353: the Chief's pages (`/api/bots/chief/pages/…`) now open an interactive page, keep an app's data and roll back, as a bot's do
-- **Amended by:** [#2249](https://github.com/ladrok/bot-dot/issues/2249) (a failed build is tried again; which models build; the build edits files in place); [ADR 360](360-an-app-build-is-ended-when-it-is-silent-and-says-what-it-does-meanwhile.md) (the build's own clock, silent for 5 minutes, 30 in all, instead of a look's 5 minutes; its log; the Building card's line of what the run does now)
+- **Amended by:** [#2249](https://github.com/ladrok/bot-dot/issues/2249) (a failed build is tried again; which models build; the build edits files in place); [ADR 360](360-an-app-build-is-ended-when-it-is-silent-and-says-what-it-does-meanwhile.md) (the build's own clock, silent for 5 minutes, 30 in all, instead of a look's 5 minutes; its log; the Building card's line of what the run does now); [ADR 379](379-a-board-apps-scripts-are-started-as-a-user-that-owns-nothing.md) (the scripts are started as a user that owns nothing, without a network, and only where there are separate users)
 
 ## Context
 

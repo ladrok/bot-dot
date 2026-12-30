@@ -57,7 +57,7 @@ async function pilot(t, { respond, env = {}, plant = false, app = null, botOptio
     const { data } = await srv.api(`/runs/${id}`);
     return data.status && !['running', 'queued'].includes(data.status) ? data : null;
   }, { what: `run ${id} to finish`, timeout });
-  const area = () => BROKER ? path.join(srv.data, 'homes', bot.id) : path.join(srv.data, 'run-config');
+  const area = () => BROKER ? path.join(srv.data, 'agy-runs', bot.id) : path.join(srv.data, 'run-config');
   const folders = () => fs.existsSync(area()) ? fs.readdirSync(area()).filter((name) => name.startsWith('botdot-agy-')) : [];
   return { srv, bot, other, run, finished, gw, area, folders, start };
 }
@@ -76,4 +76,8 @@ const tokenOf = (folder, server = 'self') => {
   return /Bearer ([0-9a-f]+)/.exec(config.mcpServers[server].headers.Authorization)[1];
 };
 
-module.exports = { BROKER, MODEL, ANSWER, INERT, textOf, pilot, useTool, resultOf, tokenOf };
+// The user `agy` runs as for a bot under the broker (ADR 380): its tools answer that user, and no command of the bot's.
+// A bot that has not run has no user yet: the last number stands for it.
+const agyUid = (srv, bot) => (JSON.parse(fs.readFileSync(path.join(srv.data, 'identities.json'), 'utf8')).bots[bot.id] ?? 61999) + 1000;
+
+module.exports = { agyUid, BROKER, MODEL, ANSWER, INERT, textOf, pilot, useTool, resultOf, tokenOf };

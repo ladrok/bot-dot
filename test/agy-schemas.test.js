@@ -95,7 +95,7 @@ test('through agy, every tool is declared or told in the instructions, and what 
   process.env.BOT_DOT_AGY_TEST_GATEWAY = gw.url;
   process.env.AGY_BIN = found.bin;
   const identity = {
-    enabled: false, runAs: () => ({ env: { PATH: process.env.PATH } }), runHome: () => home, removePrivate: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
+    enabled: false, runAs: () => ({ env: { PATH: process.env.PATH } }), runHome: () => home, agyUser: () => null, removePrivate: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
     spawn: (bin, args, options) => spawn(bin, args, options),
   };
   const mcp = Object.fromEntries(Object.entries(servers).map(([name, list]) => [name, {

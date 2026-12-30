@@ -76,7 +76,7 @@ jobs:
           ^lib/(boat|jsonfile|disk-space|vault-files|computer-move|connectors|principal-fs|principal-fs-worker|file-names|workspace-git)\.js$
           ^lib/(vault|vault-item-types|login-match|network-address|github-app|app-errors|connected-apps)\.js$
           ^lib/i18n/(index\.js|languages\.json|elision\.js)$
-          ^lib/(vibe-(plan|run|socket|runtime)|mistral-api-key|routes/vibe|privilege-broker)\.js$
+          ^lib/(vibe-(plan|run|socket|runtime)|mistral-api-key|routes/vibe|privilege-broker|system-users)\.js$
           ^lib/mcp-sessions\.js$
           ^lib/(agy-(run|runtime|install|tools|failure|google)|routes/mcp)\.js$
           ^test/(vibe-(runtime|roles|tools)\.test|mistral-api-key\.test|fixtures/(fake-vibe-app-server|mistral-api-key|openai-project-key|fake-codex))\.js$
@@ -194,7 +194,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: apt-get update -qq && apt-get install -y --no-install-recommends git curl python3
-      - run: BOT_DOT_TEST_UIDS=1 node --test test/users.test.js test/nonroot.test.js test/principal-fs.test.js test/privilege-broker.test.js test/update-install.test.js
+      - run: BOT_DOT_TEST_UIDS=1 node --test test/users.test.js test/nonroot.test.js test/principal-fs.test.js test/privilege-broker.test.js test/update-install.test.js test/app-try.test.js
       - run: BOT_DOT_TEST_CODEX_BROKER=1 node --test test/codex-bot-runs.test.js
 
   # No passwords, tokens or keys in the code or its history: on every run, whatever changed.

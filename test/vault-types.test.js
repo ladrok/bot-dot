@@ -587,11 +587,12 @@ test('connecting Bitwarden moves every saved login as an item of its own, once, 
   const bw = await startServer({ env: { BW_BIN: FAKE_BW } });
   t.after(() => bw.stop());
   const b = await makeBot(bw);
+  const other = await makeBot(bw, { name: 'Another bot' });
   const saved = [
     { name: 'Read token', site: 'api.example.com', password: 'read-secret', type: 'api-token', allowedBots: [b.id] },
-    { name: 'Write token', site: 'api.example.com', password: 'write-secret', type: 'api-token', category: 'Work', allowedHosts: ['write.example.com'] },
-    { name: 'Shop', site: 'shop.example.com', username: 'bart', password: 'shop-secret' },
-    { name: 'Shop key', site: 'shop.example.com', username: 'bart', password: 'key-secret', type: 'api-token' },
+    { name: 'Write token', site: 'api.example.com', password: 'write-secret', type: 'api-token', allowedBots: [other.id], category: 'Work', allowedHosts: ['write.example.com'] },
+    { name: 'Shop', site: 'shop.example.com', username: 'bart', password: 'shop-secret', allowedBots: [b.id, other.id] },
+    { name: 'Shop key', site: 'shop.example.com', username: 'bart', password: 'key-secret', type: 'api-token', allowedBots: [other.id] },
     { name: 'Portal', site: 'portal.example.com', username: 'bart', password: 'older-secret' },
   ];
   for (const body of saved) assert.equal((await bw.api('/vault', { method: 'POST', body })).status, 201);
@@ -613,8 +614,8 @@ test('connecting Bitwarden moves every saved login as an item of its own, once, 
   const shown = (await bw.api('/vault')).data;
   assert.deepEqual(saved.map((e) => shown.find((x) => x.name === e.name && x.id !== 'i-portal')?.type), ['api-token', 'api-token', 'login', 'api-token', 'login']);
   const write = shown.find((x) => x.name === 'Write token');
-  assert.deepEqual([write.category, write.allowedHosts, write.allowedBots], ['Work', ['write.example.com'], []]);
-  assert.deepEqual(shown.find((x) => x.name === 'Read token').allowedBots, [b.id]);
+  assert.deepEqual([write.category, write.allowedHosts], ['Work', ['write.example.com']]);
+  assert.deepEqual(saved.map((e) => [e.name, shown.find((x) => x.name === e.name).allowedBots]), saved.map((e) => [e.name, e.allowedBots || []]), 'each keeps the bots it was shared with, and gets no other');
 });
 
 test('a saved login Bitwarden does not take stays in botdot, is not counted, and moves at the next unlock', async (t) => {

@@ -1178,6 +1178,8 @@ function gate(req) {
   const who = B.identity.identify(req.socket);
   if (who === 'unknown') return "botdot couldn't tell which user on this machine made this request.";
   if (who === 'chief') return null; // the Chief's own tools, running as the Chief's user
+  // Google's `agy` in a run (ADR 380): the tools of its run, whose route checks the token and that it is that run's, and nothing else.
+  if (who.agy) return pathOf(req).startsWith(mcpSessions.PATH) ? null : "Google's agy can only use its own run's tools.";
   if (who !== 'owner') {
     let p;
     try { p = new URL(req.url, 'http://x').pathname; } catch { return 'Bad address'; }

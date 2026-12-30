@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { fakeConnectedApp, waitFor, sleep } = require('./helpers');
-const { BROKER, ANSWER, pilot, useTool, resultOf, tokenOf } = require('./fixtures/agy-pilot');
+const { agyUid, BROKER, ANSWER, pilot, useTool, resultOf, tokenOf } = require('./fixtures/agy-pilot');
 
 const mail = { recipient_email: 'owner@example.test', subject: 'Friday update', body: 'The calendar is clear.' };
 const sendMail = { app: 'gmail', action: 'GMAIL_SEND_EMAIL', arguments: mail };
@@ -288,7 +288,7 @@ const callServer = async (srv, server, token, bot, method = 'tools/list') => {
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` };
   const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method });
   if (!BROKER || !bot) return (await fetch(url, { method: 'POST', headers, body })).status;
-  const uid = JSON.parse(fs.readFileSync(path.join(srv.data, 'identities.json'), 'utf8')).bots[bot.id];
+  const uid = agyUid(srv, bot);
   const script = 'fetch(process.argv[1],{method:"POST",headers:JSON.parse(process.argv[2]),body:process.argv[3]}).then((r)=>process.stdout.write(String(r.status)),()=>process.stdout.write("0"))';
   const { stdout } = await promisify(execFile)(process.execPath, ['-e', script, url, JSON.stringify(headers), body], { uid, gid: uid, cwd: '/' });
   return Number(stdout);

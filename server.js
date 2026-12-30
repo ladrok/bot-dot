@@ -69,7 +69,7 @@ const { isCustomApp } = require('./lib/custom-app');
 const { tr, said } = require('./lib/i18n');
 const { notice } = require('./lib/notice');
 const screenPage = require('./lib/screen-page');
-const { waitingWords } = require('./lib/bot-changes');
+const { waitingWords, listsOf, changeNow } = require('./lib/bot-changes');
 const learningWords = require('./lib/learning'); // what a chip, a memory card and a memory tool's answer say
 const { CHIEF_NOTES } = require('./lib/chief-tools'); // the Chief's own place for notes (ADR 017)
 const { chiefChangeOf } = require('./lib/tool-facts'); // what a change of the Chief's is called on its card, and which need none
@@ -912,20 +912,27 @@ async function holdAfterWeb(req, res, method, parts, chatId, turn, read = null, 
   const title = heldTitle(method, parts, body);
   // The card's own words, not "after reading the web": why it waits, and its line in the feed.
   const why = interview ? { meta: tr(B.settings.get().language, 'The Chief is still getting to know you, so this waits for your OK. A yes does exactly this.'), text: title } : {};
-  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, title, ...why, startedBy: turn.startedBy });
+  const bot = changedBot(method, parts);
+  const was = bot ? listsOf(body, bot) : {};
+  const a = asks.add({ kind: 'chief-action', botId: null, chatId, method, path: parts.join('/'), ...(query ? { query } : {}), body, ...(Object.keys(was).length ? { was } : {}), title, ...why, startedBy: turn.startedBy });
   if (interview) return send(res, 202, { held: true, id: a.id, say: "Not made yet: the interview is still open, so this waits for the user's OK on a card in Needs you. When they approve, botdot makes it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again, and don't make the other bots of your proposal before they say yes to it." });
   return send(res, 202, { held: true, id: a.id, say: "Not done yet: you read the web in this chat, so this waits for the user's OK on a card in Needs you. When they approve, botdot does it exactly as you sent it and tells you in this chat. Tell the user in one line that it waits for them; don't send it again." });
 }
-// The owner's yes on such a card: the request is done now, as it was sent, with the Chief's rights and nothing
+// The bot a request changes the settings of, or null.
+const changedBot = (method, parts) => (method === 'PUT' && parts[0] === 'bots' && parts.length === 2 ? B.bots.get(decodeURIComponent(parts[1])) : null);
+// The owner's yes on such a card: the request is done now, as it was sent (a change of a bot on the bot as it is now), with the Chief's rights and nothing
 // more, and the Chief is told in its chat. Its answer: { ok, done, error? }.
 // always: "Always allow" on a card whose request is of a type that may be (#280): that type is let through from now on.
 async function doHeldAction(a, always = false) {
   if (asksLib.actionRows(a.body).more) throw httpError(409, "This is too long to show in full, so it can't be approved. Decline it.");
   const type = always && !a.meta ? asksLib.afterWebType(a.method, a.path, a.body) : null;
   if (always && !type) throw httpError(409, "This can't be always allowed. Approve it once, or decline it.");
+  const bot = changedBot(a.method, a.path.split('/'));
+  const body = bot ? changeNow(a.body, a.was, bot) : a.body;
+  if (!body) throw httpError(409, 'The bot changed since this proposal. Decline it and ask for a fresh proposal.');
   asks.take(a.id);
   if (type) { B.settings.allowAfterWeb(type); audit('chief.after-web-allowed', 'you', { type }); }
-  const out = await replayAsChief(a);
+  const out = await replayAsChief({ ...a, body });
   const done = out.status < 400;
   const error = done ? null : out.body?.error || `It failed (${out.status}).`;
   try { tellChiefOfHeld(a, { answer: out.body, error }); } catch (e) { console.error(`[asks] the Chief was not told of ${a.id}: ${e.message}`); }

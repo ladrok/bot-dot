@@ -279,6 +279,59 @@ test("a bot's change in the owner's turn is saved at once, and after the web it 
   await srv.api(`/bots/${bot.id}`, { method: 'DELETE' });
 });
 
+// #2626: a held change of a bot is the fields that change, done on the bot as it is at the yes.
+test("a yes to a held change of a bot leaves what changed meanwhile, and two such cards both take effect", async (t) => {
+  const bot = await makeBot(srv, { name: 'Baker', prompt: 'Bake bread.', systemPrompt: 'Be kind.', allowedTools: ['Read'] });
+  t.after(() => srv.api(`/bots/${bot.id}`, { method: 'DELETE' }));
+  const now = async () => (await srv.api(`/bots/${bot.id}`)).data;
+  const turn = await ownerTurn(t, 'Look up sourdough, then tell Baker about it and let it remind me every morning');
+  await turn.uses('WebFetch', { url: 'https://example.com/sourdough' }, PAGE);
+  assert.equal((await turn.call('update_bot', { id: bot.id, description: 'Knows sourdough', allowedTools: [...(await now()).allowedTools, 'Grep'] })).held, true);
+  assert.equal((await turn.call('update_bot', { id: bot.id, prompt: 'Bake sourdough.', allowedTools: [...(await now()).allowedTools, 'Glob'] })).held, true);
+  const job = await turn.call('add_job', { botId: bot.id, name: 'Morning', kind: 'ai', assessment: 'Needs AI.', prompt: 'Remind them to feed the starter', cron: '0 9 * * *' });
+  assert.ok(!job.held, JSON.stringify(job));
+  await turn.end();
+  const cards = (await heldAsks()).filter((a) => a.path === `bots/${bot.id}`);
+  assert.equal(cards.length, 2);
+  const first = cards.find((a) => a.rows.some((r) => r.label === 'Description'));
+  assert.deepEqual(first.rows.map((r) => r.label).filter((l) => !/tools/i.test(l)), ['Description'], 'only what changes');
+  // The owner edits it meanwhile: its rules, and its tools.
+  await srv.api(`/bots/${bot.id}`, { method: 'PUT', body: { systemPrompt: 'Be brief.', emoji: '🥖', allowedTools: ['LS'] } });
+  for (const card of cards) assert.equal((await srv.api(`/asks/${card.id}`, { method: 'POST', body: { yes: true } })).data.done, true);
+  const after = await now();
+  assert.deepEqual([after.description, after.prompt, after.systemPrompt], ['Knows sourdough', 'Bake sourdough.', 'Be brief.']);
+  assert.deepEqual(after.jobs.map((j) => j.id), [job.id], 'the new job is still there');
+  assert.deepEqual(['LS', 'Grep', 'Glob', 'Read'].map((x) => after.allowedTools.includes(x)), [true, true, true, false], "both cards' tools, and the owner's own change of them");
+});
+
+test('a card from before #2626, with the whole bot in it, deletes no jobs and undoes nothing', async (t) => {
+  const bot = await makeBot(srv, { name: 'Old Card', prompt: 'Bake bread.' });
+  t.after(() => srv.api(`/bots/${bot.id}`, { method: 'DELETE' }));
+  const turn = await ownerTurn(t, 'Read about bread and describe Old Card');
+  await turn.uses('WebFetch', { url: 'https://example.com/bread' }, PAGE);
+  // As update_bot sent it then: the bot as it was, with the change in it.
+  const { env } = turn.rec.botdot;
+  const oldCard = async (changes) => {
+    const whole = (await srv.api(`/bots/${bot.id}`)).data;
+    const res = await fetch(`${env.BOT_DOT_URL}/api/bots/${bot.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Bot-Dot': '1', 'X-Chief-Key': env.BOT_DOT_CHIEF_KEY, 'X-Chief-Chat': env.CHIEF_CHAT_ID }, body: JSON.stringify({ ...whole, ...changes }) });
+    assert.equal(res.status, 202);
+    return (await res.json()).id;
+  };
+  const yes = (id) => srv.api(`/asks/${id}`, { method: 'POST', body: { yes: true } });
+  const early = await oldCard({ description: 'Knows bread' });
+  const late = await oldCard({ description: 'Knows sourdough' });
+  await turn.end();
+  assert.equal((await yes(early)).data.done, true, 'nothing changed since: done');
+  await srv.api(`/bots/${bot.id}/jobs`, { method: 'POST', body: { name: 'Morning', kind: 'ai', prompt: 'Feed the starter', cron: '0 9 * * *' } });
+  const refused = await yes(late);
+  assert.equal(refused.status, 409);
+  assert.match(refused.data.error, /changed since this proposal/);
+  const now = (await srv.api(`/bots/${bot.id}`)).data;
+  assert.deepEqual([now.description, now.jobs.length], ['Knows bread', 1]);
+  assert.ok((await heldAsks()).some((a) => a.id === late), 'the card stays, for a no');
+  await srv.api(`/asks/${late}`, { method: 'POST', body: { yes: false } });
+});
+
 // ADR 247: a project's own changes are done at once after the web; a team's turns on the Chief's message start as
 // runs that read the web, and a deletion still waits on a card whose rows name bots by their names.
 test("after a web page, a project's team, its lead and a message to the team are done at once", async (t) => {

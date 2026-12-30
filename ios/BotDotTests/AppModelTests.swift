@@ -21,6 +21,28 @@ final class AppModelTests: XCTestCase {
         for d in dirs { try? FileManager.default.removeItem(at: d) }
     }
 
+    /// A valid code reaches both Swift callbacks on Kotlin's worker before the handoff request (#2661).
+    func testPasskeyReturnCanRetryWhenTheServerIsUnreachable() async {
+        let m = model()
+        await m.signIn(unreachable) { _ in
+            URL(string: "botdot://signed-in?code=" + String(repeating: "a", count: 43))!
+        }
+        XCTAssertNotNil(m.error)
+        XCTAssertNotEqual(m.error, tr("The sign-in didn't come back from the browser. Sign in again."))
+        XCTAssertNotEqual(m.error, tr("That sign-in has ended. Sign in again."))
+        XCTAssertNotEqual(m.error, tr("That sign-in was for another botdot. Sign in again."))
+        XCTAssertNil(sessions.read(server: unreachable))
+
+        var reopened = false
+        await m.signIn(unreachable) { _ in
+            reopened = true
+            throw ASWebAuthenticationSessionError(.canceledLogin)
+        }
+        XCTAssertTrue(reopened)
+        XCTAssertNil(m.error)
+        XCTAssertFalse(m.busy)
+    }
+
     func testASecondSignInWaitsForTheFirst() async {
         let m = model()
         var opened = 0

@@ -62,14 +62,15 @@ test('a PDF with no text in it (a scan), an encrypted one and a file that is no 
   assert.equal(pdfText(Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 9 0 R\nbroken')), null, 'a broken file gives none and throws nothing');
 });
 
-test('an attached PDF: a run on Claude reads the PDF, one on another provider its readable copy, and may not Read a PDF', () => {
+test('an attached PDF: a run on Claude reads the PDF, one on another provider its readable copy, and may not Read a PDF', async () => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-pdf-'));
   try {
     fs.mkdirSync(path.join(ws, 'uploads'));
     fs.writeFileSync(path.join(ws, 'uploads/policy.pdf'), textPdf([['Policy number 42']]));
     fs.writeFileSync(path.join(ws, 'uploads/scan.pdf'), makePdf([{ dict: '<< /Type /Catalog /Pages 2 0 R >>' }, { dict: '<< /Type /Pages /Kids [] /Count 0 >>' }]));
-    // Attached before PDFs had a readable copy: it gets one when it is next named.
+    // Attached before PDFs had a readable copy: it gets one before the run that is told of it.
     const [policy, scan] = uploads.check(ws, [{ name: 'policy.pdf', file: 'uploads/policy.pdf' }, { name: 'scan.pdf', file: 'uploads/scan.pdf' }]);
+    await uploads.ready(ws, [policy, scan]);
     assert.equal(policy.readable, 'uploads/policy.pdf.txt');
     assert.equal(fs.readFileSync(path.join(ws, policy.readable), 'utf8'), '## Page 1\nPolicy number 42');
     assert.equal(scan.readable, null);
@@ -86,17 +87,19 @@ test('an attached PDF: a run on Claude reads the PDF, one on another provider it
     assert.match(claude, /- policy\.pdf: uploads\/policy\.pdf$/, 'Claude opens the PDF itself, as before');
     const provider = uploads.promptNote(ws, [policy, scan], null, { opensPdf: false });
     assert.match(provider, /- policy\.pdf: uploads\/policy\.pdf\.txt \(the text of the PDF uploads\/policy\.pdf: read this copy, not the PDF, which your model can't open\)\n<file name="policy\.pdf">\n## Page 1\nPolicy number 42\n<\/file>/);
-    assert.match(provider, /- scan\.pdf: uploads\/scan\.pdf \(a PDF your model can't open, and botdot found no text in it: say so, and don't try to read it\)/);
+    assert.match(provider, /- scan\.pdf: uploads\/scan\.pdf \(a PDF your model can't open, and botdot has no text of it: say so, and don't try to read it\)/);
   } finally { fs.rmSync(ws, { recursive: true, force: true }); }
 });
 
-test("a bot's file list gives a PDF from before PDFs had a copy its readable copy", () => {
+test("a bot's file list gives a PDF from before PDFs had a copy its readable copy", async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'botdot-pdf-'));
   try {
     const ws = path.join(data, 'ws');
     fs.mkdirSync(path.join(ws, 'uploads'), { recursive: true });
     fs.writeFileSync(path.join(ws, 'uploads/20261201090000-ab12-terms.pdf'), textPdf([['Terms of the lease']]));
-    const [listed] = require('../lib/bot-files').create(data).list('b1', ws);
+    const files = require('../lib/bot-files').create(data);
+    await files.ready('b1', ws);
+    const [listed] = files.list('b1', ws);
     assert.equal(listed.readable, 'uploads/20261201090000-ab12-terms.pdf.txt');
     assert.equal(fs.readFileSync(path.join(ws, listed.readable), 'utf8'), '## Page 1\nTerms of the lease');
   } finally { fs.rmSync(data, { recursive: true, force: true }); }

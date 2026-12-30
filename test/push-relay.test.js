@@ -116,3 +116,22 @@ test('the provider token is renewed after 40 minutes and when Apple says it expi
   assert.notEqual(c.providerToken(), first);
   c.close();
 });
+
+// Another relay for as long as `fn`, which gets its port.
+async function withRelay(options, fn) {
+  const s = http.createServer(relay.create(options));
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try { await fn(s.address().port); } finally { s.closeAllConnections(); s.close(); }
+}
+
+test('any other error answers 500 with a log line that holds nothing of the push', { timeout: 20_000 }, async () => {
+  const lines = [];
+  await withRelay({ apns, limit: { take: (t) => { throw new TypeError(`cannot take ${t}`); } }, log: { error: (m) => lines.push(m) } }, async (port) => {
+    const at = `http://127.0.0.1:${port}`;
+    const r = await fetch(`${at}/v1/push`, { method: 'POST', body: JSON.stringify({ token: TOKEN, sealed: SEALED }) });
+    assert.equal(r.status, 500);
+    assert.deepEqual(await r.json(), { error: 'Something went wrong.' });
+    assert.deepEqual(lines, ['[relay] unexpected error: TypeError']);
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+  });
+});

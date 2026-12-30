@@ -605,7 +605,7 @@ class ProjectDeskTest {
         store.company.set(CompanyHeld(company(kitchen.replace(""""id":"p1"""", """"id":"p2""""))))
         runCurrent()
         gate.complete(Unit)
-        runCurrent()
+        until("the refusal is in") { took != null }
         assertEquals(false, took)
         assertNull(desk.state.value.asking, "not in the project on screen now")
         assertNull(desk.state.value.refused)

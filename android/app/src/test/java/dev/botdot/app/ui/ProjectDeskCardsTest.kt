@@ -84,7 +84,8 @@ class ProjectDeskCardsTest {
             val scope = rememberCoroutineScope()
             val desk = androidx.compose.runtime.remember { ProjectDesk(store, api, scope).also { held = it } }
             val s by desk.state.collectAsState()
-            val st = CardsState(desk, s, scope) {}
+            val drafts = androidx.compose.runtime.remember { ProjectDrafts() }
+            val st = CardsState(desk, s, scope, drafts) {}
             st.slots().firstOrNull()?.let { CardSlot(st, it, Modifier.fillMaxWidth()) }
         }
         rule.waitUntil(5_000) { rule.onAllNodesWithTextExists("Week") }

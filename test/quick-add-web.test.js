@@ -32,7 +32,7 @@ test('web: each keystroke shows what was read in When, with × to keep the words
 test('web: dropped words are forgotten once the task is added, and come back if the add fails', () => {
   assert.match(form, /const kept = dropped;/);
   assert.match(form, /pick = fresh\(\);\s*dropped = '';/);
-  assert.match(form, /pick = was; dropped = kept;/);
+  assert.match(form, /putBack\(c\.id, '#cf-add input', typed, \{ pick: was, dropped: kept \}\);/);
 });
 
 test('web: every When control, opening it too, takes the typed words over first (CompanyFloor.whenChange), and the menu draws only the picks', () => {

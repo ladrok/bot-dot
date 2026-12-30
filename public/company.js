@@ -611,6 +611,7 @@ const Company = (() => {
     }
   }
   function drawScreen(root, c, home) {
+    if (!home) steps.homeLeft?.(root); // the running project's page keeps what is half-typed in it
     if (settingsOpen) { steps.settings(root, c); return; }
     if (!c) drawStart(root);
     else if (conversationOn() && c.conversation && c.phase !== 'running' && !['team', 'start'].includes(current)) drawCreation(root, c);

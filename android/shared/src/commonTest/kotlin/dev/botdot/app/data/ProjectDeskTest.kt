@@ -592,6 +592,25 @@ class ProjectDeskTest {
         assertNull(desk.state.value.refused)
     }
 
+    @Test fun anAskRefusedAfterASwitchDoesNotOpenInTheOtherProject() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val fake = FakeBotdot { a -> if (a.path == "/company/cards") { gate.await(); 400 to """{"error":"Too many cards"}""" } else 200 to "{\"company\":null}" }
+        val (store, desk) = desk(fake)
+        runCurrent()
+        desk.openCard(ProjectCards.NEW)
+        runCurrent()
+        var took: Boolean? = null
+        backgroundScope.launch { took = desk.ask("Open quotes") }
+        runCurrent()
+        store.company.set(CompanyHeld(company(kitchen.replace(""""id":"p1"""", """"id":"p2""""))))
+        runCurrent()
+        gate.complete(Unit)
+        until("the refusal is in") { took != null }
+        assertEquals(false, took)
+        assertNull(desk.state.value.asking, "not in the project on screen now")
+        assertNull(desk.state.value.refused)
+    }
+
     @Test fun anAskKeptForAnotherProjectStaysClosed() = runTest {
         val store = Store(backgroundScope, MutableStateFlow(null))
         store.version.set(VersionInfo(features = all))

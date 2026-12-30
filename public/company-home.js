@@ -446,7 +446,7 @@
   }
   // ---------- editing an item, and Undo (#1882, docs/decisions) ----------
   // The pieces of an open item are tappable, no new buttons: its text opens a field in the row, its chip (or the empty
-  // spot where it would be) the When menu with quick picks, its head the Who menu. `editing` is { id, part, value? }
+  // spot where it would be) the When menu with quick picks, its head the Who menu. `editing` is { id, part }
   // with part 'text', 'when' or 'who'. Ticking keeps the item drawn a few seconds as "Done · Undo" (`lingering`), and
   // Delete takes it off the list at once and sends the DELETE after the same few seconds unless Undo (`deleting`):
   // nothing is added again, so no new id, no repeat chain lost and no second start of its bot (ADR 190).
@@ -466,7 +466,7 @@
     const id = esc(x.id);
     if (kept && !kept.undone) return `<div class="cf-row cf-todo done" data-cf-todo-row="${id}">${face}<span class="cf-row-text">${esc(x.text)}</span><span class="cf-undo">${tr('Done')} · <button type="button" data-cf-undo-done="${id}">${tr('Undo')}</button></span></div>`;
     if (editing?.id === x.id && editing.part === 'text') {
-      return `<form class="cf-row cf-edit" id="cf-edit" data-cf-edit-for="${id}">${face}<input name="text" autocomplete="off" maxlength="300" value="${esc(editing.value ?? x.text)}" aria-label="${tr('Edit')}"><button type="submit" class="icon-btn" aria-label="${tr('Save')}">${CHECK}</button><button type="button" class="icon-btn" data-cf-edit-cancel aria-label="${tr('Cancel')}">${X}</button></form>`;
+      return `<form class="cf-row cf-edit" id="cf-edit" data-cf-edit-for="${id}">${face}<input name="text" autocomplete="off" maxlength="300" value="${esc(x.text)}" aria-label="${tr('Edit')}"><button type="submit" class="icon-btn" aria-label="${tr('Save')}">${CHECK}</button><button type="button" class="icon-btn" data-cf-edit-cancel aria-label="${tr('Cancel')}">${X}</button></form>`;
     }
     const c = chipParts(x);
     const open = !x.done;
@@ -498,7 +498,7 @@
     const quick = edit ? `<div class="cf-quick">${CompanyTodo.quickPicks(edit).map((p) => `<button type="button" data-cf-quick="${p.key}">${QUICK[p.key]()}</button>`).join('')}</div>` : '';
     const days = r?.every === 'week' ? `<div class="cf-weekdays">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="${r.days.includes(d) ? 'on' : ''}" ${a('day')}="${d}" aria-pressed="${r.days.includes(d)}" aria-label="${esc(weekdayIn(d, 'long'))}">${esc(weekday(d))}</button>`).join('')}</div>` : '';
     const n = r?.every === 'days' ? `<label class="cf-every">${tr('Every {n} days', { n: `<input type="number" min="2" max="365" value="${r.n}" ${a('n')} aria-label="${tr('Days')}">` })}</label>` : '';
-    return `<div class="cf-menu cf-when-menu"${edit ? '' : ` id="cf-when-menu" role="group" aria-label="${tr('Due')}"`}>${quick}<input type="date" value="${esc(due)}" ${a('due')} aria-label="${tr('Due')}">
+    return `<div class="cf-menu cf-when-menu"${edit ? '' : ` id="cf-when-menu" role="group" aria-label="${tr('Due')}"`}>${quick}<input type="date" value="${esc(due)}" ${a('due')}${edit ? ` data-cf-of="${esc(edit.id)}"` : ''} aria-label="${tr('Due')}">
       <div class="kit-seg">${RHYTHMS.map(([k, label]) => `<button type="button" class="${(r?.every || '') === k ? 'on' : ''}" aria-pressed="${(r?.every || '') === k}" ${a('rhythm')}="${k}">${label()}</button>`).join('')}</div>${days}${n}</div>`;
   }
   // What the Add button says: that adding the item sends its bot to work now, or starts it on a later day (ADR 190), else
@@ -675,7 +675,68 @@
     if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1; // the title takes the focus, not the Tab
     target.focus({ preventScroll: true });
   }
+  // What is half-typed on a project's page is that project's (#2638). A field is known by its selector and by what it is
+  // of: a to-do, a goal, a card and its question, or the project itself. `drafts` holds, by project, the fields as they
+  // stood when its page was last taken away, and what was open or picked in it (`held`); `heldFor` is the project the
+  // page's own `pick`, `changing`, `editing` … are for now.
+  const FIELDS = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', '#pc-ask input', '[data-pc-other] input'];
+  const drafts = new Map();
+  let heldFor = null;
+  const fieldOf = (el) => { const f = el.closest('form')?.dataset || {}; return el.dataset.cfOf || f.cfEditFor || f.cfSourceForm || f.pcFor || (f.pcOther && `${f.pcOther}:${f.pcQ}`) || ''; };
+  const draftOf = (pid) => { if (!drafts.has(pid)) drafts.set(pid, { fields: [], held: null }); return drafts.get(pid); };
+  // Before the page is drawn over, by itself or by another screen: whether one of its fields has the focus.
+  function keepFields(root) {
+    const pid = $('.cf-home', root)?.dataset?.cfProject;
+    if (!pid) return false;
+    const fields = FIELDS.flatMap((sel) => $$(sel, root).map((el) => ({ sel, of: fieldOf(el), value: el.value, focus: document.activeElement === el })));
+    draftOf(pid).fields = fields;
+    return fields.some((k) => k.focus);
+  }
+  Company.steps.homeLeft = keepFields;
+  // Another project than the last one drawn: what was open and picked is put away with that one, and this one's is back.
+  function turnTo(pid) {
+    if (heldFor === pid) return;
+    if (heldFor) draftOf(heldFor).held = { pick, dropped, changing, editing: editing?.part === 'text' ? editing : null, source: sourceFor, ask: window.ProjectCards?.asking ?? null };
+    const h = draftOf(pid).held;
+    pick = h?.pick || fresh();
+    dropped = h?.dropped || '';
+    changing = !!h?.changing;
+    editing = h?.editing || null;
+    if (window.ProjectCards) window.ProjectCards.asking = h?.ask || null;
+    sourceFor = h?.source || null;
+    menu = null; menuFor = null;
+    heldFor = pid;
+  }
+  // The fields' words back in the page just drawn. The focus only over a redraw: it is not taken when the owner comes back.
+  function putFields(root, pid, focused) {
+    for (const k of draftOf(pid).fields) {
+      const el = $$(k.sel, root).find((x) => fieldOf(x) === k.of);
+      if (!el) continue;
+      el.value = k.value;
+      if (focused && k.focus) el.focus();
+    }
+    draftOf(pid).fields = [];
+  }
+  // Words botdot refused, back in the field of the project they were typed in, with what was open or picked for them
+  // (`held`): on the page, or for when the owner is back in it. `of`: what the field is of, as fieldOf says it.
+  function putBack(pid, sel, value, held, of = '') {
+    if (heldFor === pid) {
+      if ('pick' in held) { pick = held.pick; dropped = held.dropped; }
+      if ('changing' in held) changing = held.changing;
+      if ('editing' in held) editing = held.editing;
+      if ('ask' in held) window.ProjectCards.asking = held.ask;
+      Company.redraw();
+      const now = state.company?.id === pid && $$(sel).find((x) => fieldOf(x) === of);
+      if (now) { now.value = value; now.dispatchEvent(new Event('input')); return; } // the Add button and When follow the words
+    } else draftOf(pid).held = { ...draftOf(pid).held, ...held };
+    draftOf(pid).fields = [...draftOf(pid).fields.filter((k) => k.sel !== sel || k.of !== of), { sel, of, value, focus: false }];
+  }
+  Company.steps.putBack = putBack;
+
   function home(root, c) {
+    const focused = keepFields(root);
+    const same = $('.cf-home', root)?.dataset?.cfProject === c.id;
+    turnTo(c.id);
     if (state.features.includes('project-overview') && teamFor === c.id) return teamHome(root, c);
     // With overview-board (ADR 245) the board is the one project page; the overview's sections are its tiles.
     const one = state.features.includes('overview-board');
@@ -688,11 +749,9 @@
     // The pieces the owner put on the board (#780); a project made before has them all.
     const days = c.day && Company.onBoard(c, 'days');
     const panel = team || Company.onBoard(c, 'todo');
-    // What the fields hold, and which has the focus: the floor drawn again keeps them.
-    const kept = ['#cf-add input', '#cf-edit input', '[data-cf-edit-due]', '#cf-change input', '#cf-decide input', '#cf-source-app', '#cf-source-what', ...(window.ProjectCards?.FIELDS || [])].map((sel) => { const el = $(sel, root); return el && { sel, value: el.value, focus: document.activeElement === el }; }).filter(Boolean);
-    const focus = kept.some((k) => k.focus) ? null : focusKey(root);
+    const focus = focused ? null : focusKey(root);
     const listTop = $(`[data-cf-todo-list="${CSS.escape(c.id)}"]`, root)?.scrollTop || 0; // the To-do list scrolls in its card on the canvas (#2044): drawn again, it stays where it was (of the same project)
-    root.innerHTML = `<div class="cf-home">
+    root.innerHTML = `<div class="cf-home" data-cf-project="${esc(c.id)}">
       <header class="cf-top"${one ? ' data-cf-ov-feed' : ''}><h1>${Company.pickHTML(c.name || c.start)}</h1>${days ? `<span class="cf-day">${tr('Day {n} of 90', { n: c.day })}</span>` : ''}${one ? headActsHTML(c) : `${Company.gearHTML()}${Company.tidyHTML()}${Company.chiefHTML()}${window.ProjectCards?.addHTML(c) || ''}${Company.railOn() ? Company.toolsHTML() : ''}`}</header>
       ${one ? teamChipsHTML(c) + needsTileHTML(c) : needsHTML(c, projectNeeds(c))}
       ${dispatchHTML(c)}
@@ -716,7 +775,7 @@
     globalThis.BoardEdit?.apply(root, c); // the pencil on each tile (ADR 276, board-edit.js)
     const list = listTop && $('[data-cf-todo-list]', root);
     if (list) list.scrollTop = listTop;
-    for (const k of kept) { const el = $(k.sel, root); if (el) { el.value = k.value; if (k.focus) el.focus(); } }
+    putFields(root, c.id, same);
     wire(root, c);
     refocus(root, focus);
   }
@@ -818,7 +877,7 @@
         if (!text) return;
         changing = false;
         change.text.value = '';
-        if (!(await send('/company/plan/change', 'POST', { text }))) { changing = true; Company.redraw(); const now = $('#cf-change input'); if (now) now.value = text; }
+        if (!(await send('/company/plan/change', 'POST', { text }))) putBack(c.id, '#cf-change input', text, { changing: true });
       };
     }
     $$('[data-cf-ask]', root).forEach((b) => (b.onclick = (e) => {
@@ -887,7 +946,7 @@
       button.disabled = true;
       const typed = decide.decision.value;
       decide.decision.value = '';
-      if (!(await send('/company/decisions', 'POST', d.why ? d : { text: d.text }))) { const now = $('#cf-decide input'); if (now) now.value = typed; }
+      if (!(await send('/company/decisions', 'POST', d.why ? d : { text: d.text }))) putBack(c.id, '#cf-decide input', typed, {});
       button.disabled = false;
     };
     const add = $('#cf-add', root);
@@ -924,7 +983,7 @@
       dropped = '';
       menu = null;
       const body = { text: t.text, ...(bot ? { bot } : {}), ...(t.due ? { due: t.due } : {}), ...(t.repeat ? { repeat: t.repeat } : {}) };
-      if (!(await send('/company/todos', 'POST', body))) { pick = was; dropped = kept; Company.redraw(); const now = $('#cf-add input'); if (now) now.value = typed; }
+      if (!(await send('/company/todos', 'POST', body))) putBack(c.id, '#cf-add input', typed, { pick: was, dropped: kept });
       button.disabled = false;
     };
   }
@@ -1001,6 +1060,7 @@
     if (!t) { editing = null; return Company.redraw(); }
     const patch = CompanyTodo.changes(t, want);
     const typed = want.text;
+    const pid = state.company?.id;
     if (!keepOpen) editing = null;
     if (!Object.keys(patch).length) return Company.redraw();
     const before = { ...t };
@@ -1015,7 +1075,7 @@
       if (line) { const bot = botById(now.bot)?.name || ''; toast(line === 'today' ? tr('{bot} starts on it today', { bot }) : tr('{bot} starts on it on that day', { bot })); }
       return;
     }
-    if ('text' in patch) { t.text = was; editing = { id, part: 'text', value: typed }; Company.redraw(); focusEdit(); }
+    if ('text' in patch) { t.text = was; putBack(pid, '#cf-edit input', typed, { editing: { id, part: 'text' } }, id); if (state.company?.id === pid) focusEdit(); }
   }
   function focusEdit() { const input = $('#cf-edit input'); if (input) { input.focus(); input.select(); } }
   function wireEdit(root) {

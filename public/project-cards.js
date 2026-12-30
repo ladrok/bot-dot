@@ -151,7 +151,7 @@
     const now = !q ? (c.questions && waits(c) ? queuedHTML(c) : `<div class="pc-wait" role="img" aria-label="${tr('Thinking of questions…')}"><i></i><i></i><i></i></div>`)
       : `<div class="pc-q">${esc(q.q)}</div>
         <div class="pc-choices">${q.choices.map((x) => `<button type="button" class="co-chip" data-pc-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <form class="pc-other" data-pc-other="${esc(c.id)}"><input name="other" autocomplete="off" maxlength="120" placeholder="${tr('Other')}" aria-label="${tr('Other')}" /><button type="submit" class="pc-go" aria-label="${tr('Send')}">${ICON.go}</button></form>`;
+        <form class="pc-other" data-pc-other="${esc(c.id)}" data-pc-q="${c.answers.length}"><input name="other" autocomplete="off" maxlength="120" placeholder="${tr('Other')}" aria-label="${tr('Other')}" /><button type="submit" class="pc-go" aria-label="${tr('Send')}">${ICON.go}</button></form>`;
     return `<div class="pc-questions wide" data-pc-asking="${esc(c.id)}">
       <div class="pc-qhead">${chiefFigure('sm')}<b>${esc(c.title || c.ask)}</b>${dashes}<button type="button" class="icon-btn" data-pc-cancel="${esc(c.id)}" aria-label="${tr('Close')}">${ICON.x}</button></div>
       <div class="pc-saids">${said}</div>${now}</div>`;
@@ -263,8 +263,9 @@
         button.disabled = true;
         const cid = ask.dataset.pcFor;
         const was = open;
+        const pid = shown.id;
         open = null;
-        if (!(await send(cid ? at(cid) : '/company/cards', cid ? 'PUT' : 'POST', { ask: text }))) { open = was; Company.redraw(); const now = $('#pc-ask input'); if (now) now.value = text; }
+        if (!(await send(cid ? at(cid) : '/company/cards', cid ? 'PUT' : 'POST', { ask: text }))) Company.steps.putBack(pid, '#pc-ask input', text, { ask: was }, cid);
       };
     }
     $$('[data-pc-piece]', root).forEach((b) => (b.onclick = () => {
@@ -280,7 +281,8 @@
       const text = f.other.value.trim();
       if (!text) return;
       f.other.value = '';
-      answer(f.dataset.pcOther, text);
+      const { pcOther, pcQ } = f.dataset, pid = shown.id;
+      answer(pcOther, text).then((ok) => { if (!ok) Company.steps.putBack(pid, '[data-pc-other] input', text, {}, `${pcOther}:${pcQ}`); });
     }));
     $$('[data-pc-cancel]', root).forEach((b) => (b.onclick = () => leave(closing, b.dataset.pcCancel, at(b.dataset.pcCancel, '/cancel'), 'POST')));
     // More opens the menu on its first item and closes it back on More; the menu's keys are board-menu.js's.
@@ -365,7 +367,5 @@
   function tick() { for (const el of $$('[data-pc-at]')) el.textContent = ageText(el.dataset.pcAt, 'pcStale' in el.dataset); }
   setInterval(() => { if (!document.hidden) tick(); }, 30_000);
 
-  // The fields the floor keeps when it is drawn again: the ask, and the Other field of each card that asks, by its id.
-  const fields = () => ['#pc-ask input', ...(shown?.cards || []).filter((k) => k.state === 'asking').map((k) => `[data-pc-other="${CSS.escape(k.id)}"] input`)];
-  window.ProjectCards = { html, wire, fit, tick, addHTML, canAdd, add, get FIELDS() { return fields(); }, FLOW };
+  window.ProjectCards = { html, wire, fit, tick, addHTML, canAdd, add, get asking() { return open; }, set asking(v) { open = v; }, FLOW };
 })();

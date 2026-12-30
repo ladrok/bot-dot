@@ -233,6 +233,7 @@ struct ProjectPage: View {
         }
         // Followed while the page is in the stack, also under its settings or a chat it opened: the model closes it when it goes.
         .task { model.start(); model.show(id); model.follow(true) }
+        .onChange(of: model.id, initial: true) { model.reopenAsk() }
     }
 
     /// An Overview entry's chat (Overviews.open): a team's, a bot's, a Chief chat, or the project's own Chief chat. A

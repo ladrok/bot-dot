@@ -51,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,13 +97,23 @@ import kotlin.time.Clock
  */
 /**
  * What the cards share while drawn (#776): the project's shared [ProjectDesk] (ADR 242), which holds the open ask, the
- * refused words, the fresh cards and the cards on their way off, and [state], what it says now. Each tap is sent from the
- * screen's [scope]; a card's Add login opens the project's settings ([onLogin]).
+ * refused words, the fresh cards and the cards on their way off, and [state], what it says now. Each tap is sent in
+ * [scope], the app's, which outlives the screen; a card's Add login opens the project's settings ([onLogin]). [drafts] hold what is half-typed in them.
  */
-internal class CardsState(val desk: ProjectDesk, val state: ProjectState, private val scope: CoroutineScope, val onLogin: () -> Unit) {
+internal class CardsState(val desk: ProjectDesk, val state: ProjectState, private val scope: CoroutineScope, private val drafts: ProjectDrafts, val onLogin: () -> Unit) {
+    private val project = state.project?.id.orEmpty()
     /** The cards and the ask, not New card: the page header's Add card (web: ProjectCards.addHTML) opens the ask, so no tile of the board does. */
     fun slots(): List<ProjectCards.Slot> = state.cards.orEmpty().filterNot { it is ProjectCards.Slot.New }
     fun send(block: suspend (ProjectDesk) -> Unit) { scope.launch { block(desk) } }
+    /** What is half-typed in a card's field, the project's own (#2638); null, nothing. */
+    fun draft(field: String): String? = drafts[project, field]
+    fun type(field: String, words: String?) { drafts[project, field] = words }
+    /** The ask field's Send: its words stay kept until botdot took them. */
+    fun ask(field: String, words: String) { type(field, words); send { if (it.ask(words)) drafts.sent(project, field, words) } }
+    fun other(k: ProjectCard) = ProjectDrafts.answer(k.id, k.next?.q)
+    /** Back in a project where an ask was left half-typed: its field opens again. */
+    fun reopen() { if (state.asking == null) drafts.ask(project, state.project?.cards.orEmpty().map { it.id })?.let(desk::openCard) }
+    fun close(field: String) { type(field, null); desk.closeCard() }
 }
 
 /** The cards as the project's desk has them; null while there is no desk (no botdot to reach). */
@@ -113,8 +122,10 @@ internal fun rememberCards(ui: CompanyUi): CardsState? {
     val desk = ui.desk ?: return null
     val s by desk.state.collectAsState()
     // Back on Close: the ask field closes, nothing is sent.
-    BackHandler(enabled = s.asking != null) { desk.closeCard() }
-    return CardsState(desk, s, ui.scope) { ui.settingsOpen = true }
+    val st = CardsState(desk, s, ui.app.scope, ui.app.projectDrafts) { ui.settingsOpen = true }
+    LaunchedEffect(desk, s.project?.id) { st.reopen() }
+    BackHandler(enabled = s.asking != null) { st.close(ProjectDrafts.card(s.asking?.takeIf { it != ProjectCards.NEW })) }
+    return st
 }
 
 /** One card, the ask field, the questions or New card, in [m]; [canvas]: on an arranged board, a card's list fits its height. */
@@ -123,10 +134,16 @@ internal fun CardSlot(st: CardsState, s: ProjectCards.Slot, m: Modifier, canvas:
     when (s) {
         is ProjectCards.Slot.New -> Unit // drawn by the page header's Add card, in no tile (slots() leaves it out)
         // Refused, the desk opens the field again with the words ([ProjectState.refused]).
-        is ProjectCards.Slot.Ask -> AskCard(m, s.card, st.state.refused ?: s.card?.name.orEmpty(), onClose = { st.desk.closeCard() }) { text -> st.send { it.ask(text) } }
-        is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card,
-            onAnswer = { text, done -> st.send { done(it.answer(s.card.id, text)) } },
-            onClose = { st.send { it.closeQuestions(s.card.id) } })
+        is ProjectCards.Slot.Ask -> {
+            val field = ProjectDrafts.card(s.card?.id)
+            AskCard(m, st.draft(field) ?: st.state.refused ?: s.card?.name.orEmpty(), onType = { st.type(field, it) }, onClose = { st.close(field) }) { text -> st.ask(field, text) }
+        }
+        is ProjectCards.Slot.Questions -> QuestionsCard(m, s.card, typed = st.draft(st.other(s.card)).orEmpty(), onType = { st.type(st.other(s.card), it) },
+            onAnswer = { text, done ->
+                val field = st.other(s.card)
+                st.send { val ok = it.answer(s.card.id, text); if (ok) st.type(field, null); done(ok) }
+            },
+            onClose = { st.type(st.other(s.card), null); st.send { it.closeQuestions(s.card.id) } })
         // A removed card stands as "Removed · Undo" until its DELETE is sent (#1882); Undo sends nothing.
         is ProjectCards.Slot.Removed -> RemovedCard(m, canvas) { st.desk.undoRemoveCard(s.card.id) }
         is ProjectCards.Slot.Card -> BoardCard(m, s.card, fresh = s.card.id in st.state.fresh, size = st.state.textSize(s.card), canvas = canvas,
@@ -150,7 +167,7 @@ private fun RemovedCard(modifier: Modifier, fill: Boolean, onUndo: () -> Unit) {
 /** The board's pieces not on it yet (#780), as picks under the ask of a new card. */
 @Composable
 internal fun CardPicks(st: CardsState) {
-    if (st.state.asking == ProjectCards.NEW && st.state.pieces.isNotEmpty()) PiecePicks(st.state.pieces) { k -> st.send { it.putPiece(k) } }
+    if (st.state.asking == ProjectCards.NEW && st.state.pieces.isNotEmpty()) PiecePicks(st.state.pieces) { k -> st.type(ProjectDrafts.card(null), null); st.send { it.putPiece(k) } }
 }
 
 @Composable
@@ -205,15 +222,14 @@ private fun SendArrow(enabled: Boolean, onClick: () -> Unit) {
 
 /** The ask field: a new card's, or a card's Change with its title in it. */
 @Composable
-private fun AskCard(modifier: Modifier, card: ProjectCard?, start: String, onClose: () -> Unit, onGo: (String) -> Unit) {
+private fun AskCard(modifier: Modifier, typed: String, onType: (String) -> Unit, onClose: () -> Unit, onGo: (String) -> Unit) {
     val p = LocalPaper.current
-    var typed by rememberSaveable(card?.id) { mutableStateOf(start) }
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
     fun go() { val text = typed.trim(); if (text.isNotEmpty()) onGo(text) }
     Row(modifier.heightIn(min = 148.dp).cardBox(p).padding(Space.s12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
         ChiefHead(32)
-        Field(typed, { typed = it.take(200) }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { go() }),
+        Field(typed, { onType(it.take(200)) }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { go() }),
             modifier = Modifier.weight(1f).focusRequester(requester).semantics { contentDescription = tr("New card") })
         SendArrow(typed.isNotBlank()) { go() }
         CardIcon(Icons.Filled.Close, tr("Close"), onClose)
@@ -223,10 +239,9 @@ private fun AskCard(modifier: Modifier, card: ProjectCard?, start: String, onClo
 /** The Chief's questions for a card, in its place on the board. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun QuestionsCard(modifier: Modifier, k: ProjectCard, onAnswer: (String, (Boolean) -> Unit) -> Unit, onClose: () -> Unit) {
+internal fun QuestionsCard(modifier: Modifier, k: ProjectCard, typed: String, onType: (String) -> Unit, onAnswer: (String, (Boolean) -> Unit) -> Unit, onClose: () -> Unit) {
     val p = LocalPaper.current
     val q = k.next
-    var other by rememberSaveable(k.id, k.answers.size) { mutableStateOf("") }
     var sent by remember(k.id, k.answers.size) { mutableStateOf(false) }
     // Locked from the tap until the server answered: a refusal (said by `done`) unlocks it, and the words stay for another try (#1872).
     fun answer(text: String) { if (!sent && text.isNotBlank()) { sent = true; onAnswer(text.trim()) { ok -> if (!ok) sent = false } } }
@@ -264,10 +279,10 @@ internal fun QuestionsCard(modifier: Modifier, k: ProjectCard, onAnswer: (String
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
-                Field(other, { other = it.take(120) }, singleLine = true, enabled = !sent, placeholder = { Text(tr("Other")) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { answer(other) }),
+                Field(typed, { onType(it.take(120)) }, singleLine = true, enabled = !sent, placeholder = { Text(tr("Other")) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { answer(typed) }),
                     modifier = Modifier.weight(1f).semantics { contentDescription = tr("Other") })
-                SendArrow(other.isNotBlank() && !sent) { answer(other) }
+                SendArrow(typed.isNotBlank() && !sent) { answer(typed) }
             }
         }
     }

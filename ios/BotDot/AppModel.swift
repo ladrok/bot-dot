@@ -127,7 +127,12 @@ final class AppModel {
         error = nil
         notice = nil
         let api = Api(baseUrl: server, session: session, quietMs: Api.companion.QUIET_MS)
-        let flow = BrowserSignIn(keep: WaitingSignIn(), now: { KotlinLong(value: Int64(Date().timeIntervalSince1970 * 1000)) }, api: { api })
+        // BrowserSignIn.back calls both closures on a Kotlin worker after Safari returns.
+        let flow = BrowserSignIn(
+            keep: WaitingSignIn(),
+            now: { @Sendable in KotlinLong(value: Int64(Date().timeIntervalSince1970 * 1000)) },
+            api: { @Sendable in api }
+        )
         guard let page = flow.start(), let url = URL(string: page) else { return }
         let back: URL
         do {

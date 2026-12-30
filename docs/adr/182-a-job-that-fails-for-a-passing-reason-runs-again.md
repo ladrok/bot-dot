@@ -14,7 +14,8 @@ A scheduled job that failed because Claude's servers were busy, or because its r
 - **Which failures.** A repeating job's scheduled run whose error kind (`lib/outcomes.js` `errorKind`) is `rate_limit`, `api_error`, `no_start`, `idle` or `timeout`. A run already carries on once in its own session after a failing API (#1093); this comes after that, as a new run.
 - **When.** 5 minutes after the run ended, then 10 after the next failed try, then 15: three tries. The scheduler starts a try in the minute its time has come, as `trigger: "schedule"`.
 - **Quiet.** A failed run that is tried again is `quiet`, has `retryAt`, and is no part of the row: the job's line and the row's count stay as they were. When the last try fails, that run is told by the row's rules (the first of a row by day, held at night), with `retried: 3`.
-- **Ends.** A try that ends well ends the tries. A job switched off or waiting for approval loses its try. The tries are kept with the queue (`queue.json`, `jobRetries`), so a restart does not lose them.
+- **One at a time.** While a run of the job is going or waits its turn, by "Run now" or carried on after a restart too, no try starts: its end says whether one is still needed ([#2631](https://github.com/ladrok/bot-dot/issues/2631)). A try that finds the bot's queue full stays due.
+- **Ends.** A run of the job that ends well ends the tries, one by "Run now" included. A job switched off or waiting for approval loses its try. The tries are kept with the queue (`queue.json`, `jobRetries`), so a restart does not lose them.
 - **Not tried again.** Any other failure (the job's own error, a usage limit, a sign-out), "Run now", the owner's message and a one-time job (which has its own wait for a sign-in).
 
 ## Alternatives

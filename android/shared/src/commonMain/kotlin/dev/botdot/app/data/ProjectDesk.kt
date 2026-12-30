@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -269,6 +271,8 @@ class ProjectState(
     /** The project's dispatch plan card (`project-dispatch`), and an Approve or Stop of it on its way: its buttons wait. */
     val dispatch: ProjectFaces.Dispatch? = null,
     val dispatching: Boolean = false,
+    /** How far the files on their way to its sources are ([ProjectSources.add]); null for none. */
+    val uploading: String? = null,
 ) {
     val running: Boolean get() = project?.running == true
     /** The Files tile's one line under its title in place of a list: coming, unavailable, the computer off, none; null with files ([ProjectFiles.line]). */
@@ -334,7 +338,7 @@ class ProjectDesk(
     private var cardsOf: String? = null
     private var filesJob: Job? = null
     private var overviewJob: Job? = null
-    private val _state = MutableStateFlow(stateOf(null, emptyList(), null, null, null, emptyList(), null, null, null, emptyMap(), ChiefName.role, Local()))
+    private val _state = MutableStateFlow(stateOf(null, emptyList(), null, null, null, emptyList(), null, null, null, emptyMap(), ChiefName.role, Local(), emptyList()))
     /** Everything the page draws; each change of the Store or of a tap here sends a new one. */
     val state: StateFlow<ProjectState> = _state
 
@@ -342,14 +346,14 @@ class ProjectDesk(
         val parts = combine(store.version.value, store.projectList, store.company.value, store.bots.value, store.groups.value) { v, l, c, b, g -> Parts(v, l, c, b, g) }
         val others = combine(store.waiting, store.chief.value, store.needs.value, store.lines.lines, store.chiefName) { w, ch, n, l, name -> Others(w, ch, n, l, name) }
         scope.launch {
-            combine(parts, others, store.company.error, local) { p, o, e, x -> Triple(p, o, e to x) }.collect { (p, o, ex) ->
-                val (e, x) = ex
+            combine(parts, others, store.company.error, local, Underway.going) { p, o, e, x, going -> Drawn(p, o, e, x, going) }.collect { (p, o, e, x, going) ->
                 fresh(p.company?.company)
-                _state.value = stateOf(p.version, p.list, p.company, p.bots, p.groups, o.waiting, o.chief, o.needs, e, o.lines, o.name, x)
+                _state.value = stateOf(p.version, p.list, p.company, p.bots, p.groups, o.waiting, o.chief, o.needs, e, o.lines, o.name, x, going)
             }
         }
     }
 
+    private data class Drawn(val parts: Parts, val others: Others, val error: String?, val local: Local, val going: List<Underway.Going>)
     private class Parts(val version: VersionInfo?, val list: List<Company>, val company: CompanyHeld?, val bots: List<Bot>?, val groups: List<Group>?)
     private class Others(val waiting: List<Waiting>, val chief: ChiefOverview?, val needs: Needs?, val lines: Map<String, String>, val name: String)
 
@@ -372,7 +376,7 @@ class ProjectDesk(
 
     private fun stateOf(
         version: VersionInfo?, list: List<Company>, held: CompanyHeld?, botsNow: List<Bot>?, groupsNow: List<Group>?, waiting: List<Waiting>,
-        chief: ChiefOverview?, needs: Needs?, error: String?, lines: Map<String, String>, chiefName: String, x: Local,
+        chief: ChiefOverview?, needs: Needs?, error: String?, lines: Map<String, String>, chiefName: String, x: Local, going: List<Underway.Going>,
     ): ProjectState {
         val features = version?.features
         val f = features.orEmpty()
@@ -474,6 +478,7 @@ class ProjectDesk(
             notice = x.notice,
             noticeCount = x.noticeCount,
             arrangeRefused = x.arrangeRefused,
+            uploading = ProjectSources.words(going, api, c?.id),
         )
     }
 
@@ -994,14 +999,14 @@ class ProjectDesk(
     suspend fun addLink(typed: String): Boolean {
         val c = company() ?: return false
         val link = CompanySetup.linkSource(typed) ?: return false
-        return call { it.patchCompany(CompanySetup.patchSources(c.sources, listOf(link))) }
+        return call { ProjectSources.save(it, c.id) { list -> CompanySetup.patchSources(list, listOf(link)) } }
     }
 
     /** One of its sources taken off. */
     @Throws(Exception::class)
     suspend fun removeSource(id: String): Boolean {
         val c = company() ?: return false
-        return call { it.patchCompany(CompanySetup.patchSources(c.sources.filter { s -> s.id != id })) }
+        return call { ProjectSources.save(it, c.id) { list -> CompanySetup.patchSources(list.filter { s -> s.id != id }) } }
     }
 
     /** "Never without asking": one more, up to [ManyProjects.MAX_NEVER]; an empty one is not sent. */
@@ -1094,18 +1099,25 @@ class ProjectDesk(
     }
 
     /**
-     * Files added as sources ([ProjectSources.upload]), then saved with the sources as they are by then; [unread]: the
-     * names of those the phone couldn't read, said with what went wrong, so none is left out without a word.
+     * Files added as sources of [project], the one they were picked for, whatever is shown by the time they are up
+     * ([ProjectSources.add]); [unread]: the names of those the phone couldn't read, said with what went wrong, so none
+     * is left out without a word. [tell] says it where the page may be gone by then. Whether they went.
      */
     @Throws(Exception::class)
-    suspend fun addFiles(files: List<OutgoingFile>, unread: List<String>): Boolean {
-        val c = company() ?: return false
+    suspend fun addFiles(project: String, files: List<OutgoingFile>, unread: List<String>, tell: (String) -> Unit = ::say): Boolean {
         val said = unread.map { "$it: ${tr("Couldn't read that file.")}" }.toMutableList()
-        val added = ProjectSources.upload(api, c.sources.size, files) { said += it }
-        if (said.isNotEmpty()) say(said.joinToString("\n"))
-        if (added.isEmpty()) return false
-        val now = company()?.takeIf { it.id == c.id } ?: c
-        return call { it.patchCompany(CompanySetup.patchSources(now.sources, added)) }
+        val have = (company()?.takeIf { it.id == project } ?: store.projectList.value.firstOrNull { it.id == project })?.sources.orEmpty().size
+        val now = try {
+            ProjectSources.add(api, project, have, files) { said += it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            said += e.message ?: tr("That didn't work")
+            null
+        }
+        if (said.isNotEmpty()) tell(said.joinToString("\n"))
+        if (now != null) store.tookProject(now, from = api)
+        return now != null
     }
 
     // ---------- the Files tile ----------
@@ -1181,13 +1193,44 @@ object ProjectSettingWords {
 
 /** Files added to a project's sources in its settings (#701), as the start screen does: uploaded for the Chief. */
 object ProjectSources {
+    /** One change of sources at a time: each sends the whole list, so the next one starts from what the last one saved. */
+    private val saving = Mutex()
+
+    /** How far the files on their way to [project]'s sources are; null for none. */
+    fun words(going: List<Underway.Going>, api: Api, project: String?): String? = project?.let { Underway.words(going, api, of(it)) }
+
+    private fun of(project: String) = "sources:$project"
+
     /**
-     * Uploads up to [CompanySetup.MAX_SOURCES] less the [have] ones; one refused is
+     * Uploads [files] ([upload]), then adds them to [project]'s sources as botdot has them by then (#2624): the project
+     * after it, or null when none went up.
+     */
+    suspend fun add(api: Api, project: String, have: Int, files: List<OutgoingFile>, say: (String) -> Unit): Company? = Underway.run(api, of(project)) { progress ->
+        val added = upload(api, have, files, progress, say)
+        if (added.isEmpty()) return@run null
+        save(api, project) { list ->
+            val fit = added.take((CompanySetup.MAX_SOURCES - list.size).coerceAtLeast(0))
+            if (fit.size < added.size) say(tr("Add at most 20 sources."))
+            CompanySetup.patchSources(list, fit)
+        }
+    }
+
+    /** Changes [project]'s sources, whichever is shown: [change] makes the PATCH from the list as botdot has it now. */
+    suspend fun save(api: Api, project: String, change: (List<CompanySource>) -> JsonObject): Company = saving.withLock {
+        val now = api.company(project).company ?: throw ApiException(tr("That didn't work"))
+        api.patchCompany(change(now.sources), project)
+    }
+
+    /**
+     * Uploads up to [CompanySetup.MAX_SOURCES] less the [have] ones, saying so when some are too many; one refused is
      * said and left out. The sources to add, `{ kind: file, name, upload }`.
      */
-    suspend fun upload(api: Api, have: Int, files: List<OutgoingFile>, say: (String) -> Unit): List<JsonObject> {
+    private suspend fun upload(api: Api, have: Int, files: List<OutgoingFile>, progress: (String) -> Unit, say: (String) -> Unit): List<JsonObject> {
         val added = mutableListOf<JsonObject>()
-        for (f in files.take((CompanySetup.MAX_SOURCES - have).coerceAtLeast(0))) {
+        val some = files.take((CompanySetup.MAX_SOURCES - have).coerceAtLeast(0))
+        if (some.size < files.size) say(tr("Add at most 20 sources."))
+        for ((i, f) in some.withIndex()) {
+            progress(tr("Uploading {i} of {n}", "i" to i + 1, "n" to some.size))
             try { added += CompanySetup.fileSource(f.name, api.upload(f, "chief")) }
             catch (e: CancellationException) { throw e } catch (e: Exception) { say("${f.name}: ${e.message}") }
         }

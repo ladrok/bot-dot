@@ -2,7 +2,6 @@ package dev.botdot.app.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /** Where an upload or a delete of Files works: the place and folder shown when it was started. */
@@ -14,24 +13,16 @@ data class FilesDelete(val at: FilesSpot, val entries: List<WorkspaceEntry>, val
 /**
  * The uploads and deletes of Files, for both phones (#2625). Each keeps the place and folder it was started in, whatever
  * is opened before it ends, and is kept here rather than by its screen: the screen that shows the same files by then,
- * be it another one, says how far it is ([going]) and reads its folder again when it ends ([follow]).
+ * be it another one, says how far it is ([Underway]) and reads its folder again when it ends ([follow]).
  */
 object FilesWork {
-    /** One under way: whose files, and how far it is ("Deleting 2 of 4"). */
-    data class Going(val key: Any, val api: Api, val ownerId: String, val words: String)
     /** One that ended, in [at], and what to [say]. */
     data class Ended(val api: Api, val ownerId: String, val at: FilesSpot, val say: String)
 
     /** How many ends wait for a screen of their files: nobody may open those again. */
     private const val KEPT_ENDS = 20
 
-    private val _going = MutableStateFlow<List<Going>>(emptyList())
-    val going: StateFlow<List<Going>> = _going
     private val ended = MutableStateFlow<List<Ended>>(emptyList())
-
-    /** What is under way in [ownerId]'s files, in one line; null for nothing. */
-    fun words(going: List<Going>, api: Api?, ownerId: String): String? =
-        going.filter { it.api === api && it.ownerId == ownerId }.joinToString(" · ") { it.words }.ifEmpty { null }
 
     /** Hands [on] the works of [ownerId]'s files as they end, each once: first, together, those that ended while no screen followed. */
     suspend fun follow(api: Api, ownerId: String, on: suspend (List<Ended>) -> Unit) {
@@ -104,18 +95,12 @@ object FilesWork {
 
     /** Runs [block], which says how far it is; its answer, or why it failed, is what to say, also handed to [follow]. */
     private suspend fun work(api: Api, ownerId: String, at: FilesSpot, block: suspend ((String) -> Unit) -> String): String {
-        val key = Any()
         val say = try {
-            block { words ->
-                val now = Going(key, api, ownerId, words)
-                _going.update { all -> if (all.any { it.key === key }) all.map { if (it.key === key) now else it } else all + now }
-            }
+            Underway.run(api, ownerId, block)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             e.message ?: tr("That didn't work")
-        } finally {
-            _going.update { all -> all.filterNot { it.key === key } }
         }
         ended.update { (it + Ended(api, ownerId, at, say)).takeLast(KEPT_ENDS) }
         return say

@@ -62,7 +62,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -147,9 +147,8 @@ internal fun ProjectSettings(ui: CompanyUi, c: Company, wide: Boolean, ways: Com
 @Composable
 private fun General(ui: CompanyUi, c: Company, ways: CompanyWays, patch: (JsonObject) -> Unit) {
     val p = LocalPaper.current
-    val context = LocalContext.current
     var linking by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> addSources(ui, context, c, uris, patch) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> addSources(ui, c.id, uris) }
     Labeled(tr("Name")) { SaveField(c.name, tr("Name"), 80) { patch(CompanySetup.patchText("name", it)) } }
     Labeled(tr("Color")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s8), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
@@ -165,13 +164,14 @@ private fun General(ui: CompanyUi, c: Company, ways: CompanyWays, patch: (JsonOb
     }
     Labeled(tr("Site or idea")) { SaveField(c.start, tr("Site or idea"), 500, keepEmpty = false) { patch(CompanySetup.patchText("start", it)) } }
     Labeled(tr("Sources")) {
-        SourceList(c.sources) { id -> patch(CompanySetup.patchSources(c.sources.filter { it.id != id })) }
+        SourceList(c.sources) { id -> ui.scope.launch { ui.desk?.removeSource(id) } }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
             CoChip(tr("Add files"), dashed = false, icon = Icons.Filled.Add) { pick.launch("*/*") }
             CoChip(tr("Add a link"), dashed = false, icon = Icons.Filled.Add) { linking = true }
         }
+        ui.desk?.state?.collectAsState()?.value?.uploading?.let { Text(it, color = p.muted, fontSize = Type.s14, modifier = Modifier.testTag("sources-uploading")) }
         if (linking) AddField(tr("Add a link"), "https://", 1000, focus = true) { typed ->
-            CompanySetup.linkSource(typed)?.let { patch(CompanySetup.patchSources(c.sources, listOf(it))) }
+            ui.scope.launch { ui.desk?.addLink(typed) }
             linking = false
         }
     }
@@ -216,17 +216,14 @@ private fun LoginRows(ui: CompanyUi, c: Company, patch: (JsonObject) -> Unit) {
     }
 }
 
-/** Files added as sources: uploaded for the Chief as the start screen does, then saved with the others. */
-private fun addSources(ui: CompanyUi, context: android.content.Context, c: Company, uris: List<android.net.Uri>, patch: (JsonObject) -> Unit) {
+/** Files picked for project [id]'s sources, by the shared desk: they go up though the page is left, so what went wrong is said over whatever is open by then. */
+private fun addSources(ui: CompanyUi, id: String, uris: List<android.net.Uri>) {
     val a = ui.api ?: return ui.tell(tr("Can't reach botdot."))
-    if (uris.isEmpty()) return
-    ui.scope.launch {
-        val files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            uris.map { a.outgoing(context.contentResolver, it) }
-        }
-        val added = dev.botdot.app.data.ProjectSources.upload(a, c.sources.size, files) { ui.tell(it) }
-        // The sources as they are now: another change may have come while the files went up.
-        if (added.isNotEmpty()) patch(CompanySetup.patchSources((ui.company()?.takeIf { it.id == c.id } ?: c).sources, added))
+    val desk = ui.desk ?: return
+    val app = ui.app
+    app.scope.launch {
+        val files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { uris.map { a.outgoing(app.contentResolver, it) } }
+        desk.addFiles(id, files, emptyList()) { android.widget.Toast.makeText(app, it, android.widget.Toast.LENGTH_LONG).show() }
     }
 }
 

@@ -40,7 +40,7 @@ data class FilesState(
     /** The shared projects and the bots, for a project's ⋯ (Bots…, Delete project); read only where New project is offered. */
     val projects: List<Project> = emptyList(),
     val bots: List<Bot> = emptyList(),
-    /** How far the uploads and deletes under way in these files are ([FilesWork]); null for none. */
+    /** How far the uploads and deletes under way in these files are ([Underway]); null for none. */
     val going: String? = null,
 ) {
     /** The folder's name, or whose files at the top. */
@@ -108,7 +108,7 @@ class FilesStore(val api: Api, val ownerId: String, val name: String, place: Str
 
     /** Calls [onChange] with the state now and after every change, until the returned job is cancelled or [close]. */
     fun watch(onChange: (FilesState) -> Unit): Job = scope.launch {
-        combine(state, FilesWork.going) { s, going -> s.copy(going = FilesWork.words(going, api, ownerId)) }.collect { onChange(it) }
+        combine(state, Underway.going) { s, going -> s.copy(going = Underway.words(going, api, ownerId)) }.collect { onChange(it) }
     }
 
     /**

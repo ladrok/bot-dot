@@ -1166,11 +1166,12 @@ class ProjectDeskTest {
     }
 
     @Test fun aLinkIsAddedToTheSourcesKeptAndOneIsTakenOff() = runTest {
-        val fake = FakeBotdot { 200 to kitchen }
-        val (_, desk) = desk(fake, c = kitchen.replace("\"bots\":[\"b3\"]", "\"bots\":[\"b3\"],\"sources\":[{\"id\":\"s1\",\"kind\":\"link\",\"url\":\"https://a.test\",\"name\":\"a.test\"}]"))
+        val sourced = kitchen.replace("\"bots\":[\"b3\"]", "\"bots\":[\"b3\"],\"sources\":[{\"id\":\"s1\",\"kind\":\"link\",\"url\":\"https://a.test\",\"name\":\"a.test\"}]")
+        val fake = FakeBotdot { a -> 200 to if (a.method == "GET") """{"company":$sourced}""" else kitchen }
+        val (_, desk) = desk(fake, c = sourced)
         runCurrent()
         assertTrue(desk.addLink("menu.test/today"))
-        assertTrue(desk.removeSource("s1"))
+        assertTrue(desk.removeSource("s1"), "from the list as botdot has it")
         val (added, gone) = fake.changes().map { it.third }
         assertTrue("\"id\":\"s1\"" in added && "menu.test/today" in added, added)
         assertEquals("""{"sources":[]}""", gone)
@@ -1266,19 +1267,47 @@ class ProjectDeskTest {
     }
 
     @Test fun filesAreUploadedAsSourcesAndOneUnreadIsSaid() = runTest {
-        val fake = FakeBotdot { a -> if (a.path == "/uploads") 200 to """{"name":"menu.pdf","file":"u1","size":4}""" else 200 to kitchen }
+        val fake = FakeBotdot { a -> if (a.path == "/uploads") 200 to """{"name":"menu.pdf","file":"u1","size":4}""" else 200 to if (a.method == "GET") """{"company":$kitchen}""" else kitchen }
         val (_, desk) = desk(fake)
         runCurrent()
         val menu = OutgoingFile("menu.pdf", 4) { Buffer().apply { writeString("menu") } }
         // A big file is no reason to leave it out: botdot takes what fits on its disk.
         val big = OutgoingFile("big.mov", 100L * 1024 * 1024) { Buffer().apply { writeString("movie") } }
-        assertTrue(desk.addFiles(listOf(big, menu), listOf("lost.txt")))
+        assertTrue(desk.addFiles("p1", listOf(big, menu), listOf("lost.txt")))
         runCurrent()
         assertEquals("lost.txt: Couldn't read that file.", desk.state.value.notice)
         val sent = fake.asked().filter { it.method != "GET" }
         assertEquals(listOf("/uploads", "/uploads", "/company"), sent.map { it.path }, "two uploads, then the sources")
         assertEquals("to=chief", sent[0].query.substringBefore('&'))
         assertTrue("\"kind\":\"file\"" in sent[2].body && "\"file\":\"u1\"" in sent[2].body, sent[2].body)
-        assertFalse(desk.addFiles(emptyList(), emptyList()), "nothing picked: nothing sent")
+        assertFalse(desk.addFiles("p1", emptyList(), emptyList()), "nothing picked: nothing sent")
+    }
+
+    /** #2624: another project is opened while the files go up; they join the newest sources of the one they were picked for. */
+    @Test fun filesGoToTheProjectTheyWerePickedFor() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        val link = """{"id":"s1","kind":"link","name":"site","url":"https://a.test"}"""
+        val newest = kitchen.replace("\"cards\"", "\"sources\":[$link],\"cards\"")
+        val fake = FakeBotdot { a ->
+            if (a.path == "/uploads") { started.complete(Unit); held.await(); 200 to """{"name":"menu.pdf","file":"u1","size":4}""" }
+            else 200 to if (a.method == "GET") """{"company":$newest}""" else newest
+        }
+        val (store, desk) = desk(fake, all + CompanySetup.MANY)
+        runCurrent()
+        val menu = OutgoingFile("menu.pdf", 4) { Buffer().apply { writeString("menu") } }
+        val done = async { desk.addFiles("p1", listOf(menu), emptyList()) }
+        until("it uploads") { started.isCompleted }
+        until("the page says so") { desk.state.value.uploading == "Uploading 1 of 1" }
+        store.company.set(CompanyHeld(company("""{"id":"p2","name":"Taxes","phase":"running"}""")))
+        until("the other project is shown") { desk.state.value.name == "Taxes" }
+        assertNull(desk.state.value.uploading, "not said of the other project")
+        held.complete(Unit)
+        assertTrue(done.await())
+        val sent = fake.asked().filter { it.method == "PATCH" }.single()
+        assertEquals("project=p1", sent.query)
+        assertTrue("\"id\":\"s1\"" in sent.body && "\"file\":\"u1\"" in sent.body, sent.body)
+        assertEquals("p2", store.company.value.value?.company?.id)
+        assertEquals(emptyList(), store.company.value.value?.company?.sources)
     }
 }

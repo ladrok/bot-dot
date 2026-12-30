@@ -347,9 +347,11 @@ class Store(
     /**
      * A project as botdot answered a change of it: shown when it is the one shown, kept in the list either way. [made]:
      * the answer to Go on the start screen, shown while that screen is still on, even when the feed's `project` event
-     * put it in the list first (it is sent before the answer, so the start screen stayed on).
+     * put it in the list first (it is sent before the answer, so the start screen stayed on). [from]: the botdot that
+     * answered, for what may outlive a switch to another one, which has no such project.
      */
-    fun tookProject(c: Company, made: Boolean = false) {
+    fun tookProject(c: Company, made: Boolean = false, from: Api? = null) {
+        if (from != null && api.value.let { it != null && it !== from }) return
         company.answered {
             saves.answered(c)
             val now = saves.over(c)

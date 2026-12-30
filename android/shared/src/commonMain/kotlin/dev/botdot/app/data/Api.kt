@@ -1133,7 +1133,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     /** An objective's other fields (#699, #701): `{ source }` and the like, as given. */
     suspend fun putObjective(id: String, body: JsonObject): Company = CompanySetup.of(send("PUT", co("/company/objectives/${enc(id)}"), body))
 
-    suspend fun company(): CompanyHeld = CompanySetup.held(get(co("/company")))
+    suspend fun company(project: String? = this.project): CompanyHeld = CompanySetup.held(get(co("/company", project)))
     /** The project's own Chief chat (`project-chief`), made when there is none: its id. */
     suspend fun projectChiefChat(id: String? = project): String = json.parseToJsonElement(send("POST", ManyProjects.at("/company/chief-chat", id))).jsonObject["chatId"]?.jsonPrimitive?.content.orEmpty()
     /** Tidy up (`board-tidy`): the project's Chief is asked in its chat to arrange the whole board; that chat's id. */

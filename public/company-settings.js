@@ -25,6 +25,13 @@
   // The Vault's logins, for the Logins row's Add (#804): null until read, and its menu open or not.
   let vaultLogins = null;
   let loginMenu = false;
+  // The files on their way up as sources, a batch each: `of` its project, and how far it is.
+  let uploads = [];
+  const uploadWords = (id) => uploads.filter((u) => u.of === id).map((u) => u.words).join(' · ');
+  // lib/company.js MAX.sources.
+  const MAX_SOURCES = 20;
+  // The last change of a project's sources: the next one waits for it, as each sends the whole list.
+  const sourceSaves = new Map();
 
   const row = (label, value, cls = '') => `<div class="ps-row${cls ? ` ${cls}` : ''}"><span class="ps-label">${label}</span><div class="ps-value">${value}</div></div>`;
   const section = (key, title, body, cls = '') => `<section class="ps-card${cls ? ` ${cls}` : ''}" id="ps-${key}" data-ps-section="${key}"><h2>${title}</h2>${body}</section>`;
@@ -38,7 +45,7 @@
   function generalHTML(c) {
     const swatches = `<div class="ps-swatches">${COLORS.map((col) => `<button type="button" class="ps-swatch${col === c.color ? ' on' : ''}" style="--c:${col}" data-ps-color="${col}" aria-pressed="${col === c.color}" aria-label="${col}">${col === c.color ? esc(I18n.upper(nameOf(c).charAt(0))) : ''}</button>`).join('')}</div>`;
     const sources = `<ul class="ps-list">${c.sources.map((s) => `<li><span class="ps-item">${esc(s.name)}</span><button type="button" class="icon-btn" data-ps-unsource="${esc(s.id)}" aria-label="${tr('Remove')}">${X}</button></li>`).join('')}</ul>
-      <div class="ps-adds"><button type="button" class="btn sm" data-ps-add-files>${PLUS}${tr('Add files')}</button><button type="button" class="btn sm" data-ps-add-link>${PLUS}${tr('Add a link')}</button><input type="file" multiple hidden data-ps-files /></div>
+      <div class="ps-adds"><button type="button" class="btn sm" data-ps-add-files>${PLUS}${tr('Add files')}</button><button type="button" class="btn sm" data-ps-add-link>${PLUS}${tr('Add a link')}</button><input type="file" multiple hidden data-ps-files /><span class="ps-uploading faint" role="status">${esc(uploadWords(c.id))}</span></div>
       <form class="ps-add hidden" data-ps-link-form><input class="ps-input" name="url" autocomplete="off" maxlength="1000" placeholder="https://" aria-label="${tr('Add a link')}" /></form>`;
     return section('general', tr('General'), row(tr('Name'), field('name', c.name, 80, tr('Name')))
       + row(tr('Color'), swatches)
@@ -160,7 +167,7 @@
     });
     $$('[data-ps-color]', root).forEach((b) => (b.onclick = () => patch({ color: b.dataset.psColor })));
     // Sources.
-    $$('[data-ps-unsource]', root).forEach((b) => (b.onclick = () => patch({ sources: c.sources.filter((s) => s.id !== b.dataset.psUnsource) })));
+    $$('[data-ps-unsource]', root).forEach((b) => (b.onclick = () => saveSources(c.id, (list) => list.filter((s) => s.id !== b.dataset.psUnsource))));
     const files = $('[data-ps-files]', root);
     $('[data-ps-add-files]', root).onclick = () => files.click();
     files.onchange = () => { upload([...files.files], c); files.value = ''; };
@@ -189,7 +196,7 @@
       e.preventDefault();
       const url = linkForm.url.value.trim();
       added(linkForm.url, '[data-ps-link-form] input');
-      if (url) patch({ sources: [...c.sources, { kind: 'link', url, name: url.replace(/^https?:\/\//i, '') }] });
+      if (url) addSources(c.id, [{ kind: 'link', url, name: url.replace(/^https?:\/\//i, '') }]);
     };
     wireTeam(root, c);
     $('[data-ps-updates]', root)?.addEventListener('change', (e) => call('/company/updates', 'PUT', { every: e.target.value }));
@@ -258,7 +265,16 @@
   // Files added as sources: uploaded for the Chief, as the start screen does, then saved with the others.
   async function upload(list, c) {
     const added = [];
-    for (const file of list.slice(0, 20 - c.sources.length)) {
+    const some = list.slice(0, Math.max(0, MAX_SOURCES - c.sources.length));
+    if (some.length < list.length) toast(tr('Add at most 20 sources.'), true);
+    if (!some.length) return;
+    const up = { of: c.id, words: '' };
+    uploads.push(up);
+    // Said in place, in the settings of its project alone: a redraw would take what is being typed.
+    const show = () => { const el = $('.ps-uploading'); if (el && state.company) el.textContent = uploadWords(state.company.id); };
+    for (const [i, file] of some.entries()) {
+      up.words = tr('Uploading {i} of {n}', { i: i + 1, n: some.length });
+      show();
       try {
         const r = await fetch('/api/uploads?to=chief', { method: 'POST', headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }, body: file });
         const d = await r.json().catch(() => ({}));
@@ -266,7 +282,29 @@
         added.push({ kind: 'file', name: file.name, upload: d });
       } catch (e) { toast(`${file.name}: ${e.message}`, true); }
     }
-    if (added.length) patch({ sources: [...(state.company?.id === c.id ? state.company.sources : c.sources), ...added] });
+    if (added.length) await addSources(c.id, added);
+    uploads = uploads.filter((u) => u !== up);
+    show();
+  }
+  // The sources of project `id` changed, whichever is shown (#2624): `change` answers the new list from botdot's own.
+  function saveSources(id, change) {
+    const save = (sourceSaves.get(id) || Promise.resolve()).then(async () => {
+      const path = `/company?project=${encodeURIComponent(id)}`;
+      try {
+        const { company } = await api(path);
+        if (!company) throw new Error(tr("That didn't work"));
+        Company.changed({ company: await api(path, { method: 'PATCH', body: { sources: change(company.sources) } }) });
+      } catch (e) { toast(e.message, true); Company.redraw(); }
+    });
+    sourceSaves.set(id, save);
+    return save;
+  }
+  function addSources(id, added) {
+    return saveSources(id, (list) => {
+      const fit = added.slice(0, Math.max(0, MAX_SOURCES - list.length));
+      if (fit.length < added.length) toast(tr('Add at most 20 sources.'), true);
+      return [...list, ...fit];
+    });
   }
 
   async function setBots(c, bots) {

@@ -126,9 +126,9 @@ final class ProjectModel {
     @discardableResult func addLogin(_ id: String) async -> Bool { (try? await store.addLogin(id: id))?.boolValue ?? false }
     @discardableResult func removeLogin(_ id: String) async -> Bool { (try? await store.removeLogin(id: id))?.boolValue ?? false }
 
-    /// Files picked in Files: each copied where the app may read it, then added as sources. One that can't be
-    /// read is said in the notice.
-    func addFiles(_ urls: [URL]) async {
+    /// Files picked in Files for [project]: each copied where the app may read it, then added as its sources. One that
+    /// can't be read is said in the notice.
+    func addFiles(_ urls: [URL], to project: String) async {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sources", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var paths: [String] = []
@@ -142,7 +142,7 @@ final class ProjectModel {
             paths.append(copy.path)
             names.append(url.lastPathComponent)
         }
-        _ = try? await store.addFiles(paths: paths, names: names, unread: unread)
+        _ = try? await store.addFiles(project: project, paths: paths, names: names, unread: unread)
         for p in paths { try? FileManager.default.removeItem(atPath: p) }
     }
 }

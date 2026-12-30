@@ -64,8 +64,8 @@ jobs:
         working-directory: android
         run: ./gradlew :shared:compileKotlinIosArm64 :shared:linkDebugTestIosSimulatorArm64 :shared:assembleBotdotSharedDebugXCFramework --console=plain
       # Only now, in the background: for its first minutes a booting simulator holds up whatever runs beside it on this
-      # three-core Mac, which slowed every setup step, and here it is the shared tests' Gradle run that waits. Booted
-      # after those tests, it held up make ios for longer (#2666). make ios and the screenshot use the same one.
+      # three-core Mac. Beside the setup steps it cost more than here, where the shared tests' Gradle run waits (#2666).
+      # make ios and the screenshot use the same one.
       - name: Boot the simulator
         run: |
           sim="$(bash scripts/ios-simulator.sh)"

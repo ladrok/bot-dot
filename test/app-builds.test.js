@@ -6,6 +6,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const apps = require('../lib/app-builds');
+const { startApp } = require('./fixtures/start-app');
+
+const check = (files) => apps.check(files, { start: startApp });
 
 const file = (p, text) => ({ path: p, data: Buffer.from(text) });
 const INDEX = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="kit/botdot-kit.css"><ul id="list"></ul><script src="kit/botdot-kit.js"></script><script src="app.js"></script>';
@@ -207,59 +210,59 @@ test('expire lets go of a build that waited past the time, and only of those tha
 });
 
 test('an app that holds together passes the check, with its notes', async () => {
-  const r = await apps.check([file('index.html', INDEX), file('app.js', APP), file('kit/botdot-kit.css', 'body{}'), file('kit/botdot-kit.js', 'window.botdot={load(){return Promise.resolve(null)},save(){return true},onData(){},onValues(){}}')]);
+  const r = await check([file('index.html', INDEX), file('app.js', APP), file('kit/botdot-kit.css', 'body{}'), file('kit/botdot-kit.js', 'window.botdot={load(){return Promise.resolve(null)},save(){return true},onData(){},onValues(){}}')]);
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.notes, []);
 });
 
 test('an app that keeps nothing is told so in a note, not refused', async () => {
-  const r = await apps.check([file('index.html', '<h1>Timer</h1><script>document.title="x"</script>')]);
+  const r = await check([file('index.html', '<h1>Timer</h1><script>document.title="x"</script>')]);
   assert.deepEqual(r.problems, []);
   assert.match(r.notes.join(' '), /botdot\.save/);
 });
 
 test('a missing index.html, a file it names that is not there, and an outside address that is not https are problems', async () => {
-  assert.match((await apps.check([file('app.js', 'x=1')])).problems.join(' '), /index\.html/);
-  const missing = await apps.check([file('index.html', '<script src="gone.js"></script><link rel="stylesheet" href="style.css">')]);
+  assert.match((await check([file('app.js', 'x=1')])).problems.join(' '), /index\.html/);
+  const missing = await check([file('index.html', '<script src="gone.js"></script><link rel="stylesheet" href="style.css">')]);
   assert.match(missing.problems.join(' '), /gone\.js/);
   assert.match(missing.problems.join(' '), /style\.css/);
-  const outside = await apps.check([file('index.html', '<script src="http://cdn.example/lib.js"></script><img src="//x.example/a.png"><iframe src="https://y.example/"></iframe>'), file('a.css', '@import url(http://fonts.example/x.css);')]);
+  const outside = await check([file('index.html', '<script src="http://cdn.example/lib.js"></script><img src="//x.example/a.png"><iframe src="https://y.example/"></iframe>'), file('a.css', '@import url(http://fonts.example/x.css);')]);
   assert.match(outside.problems.join(' '), /cdn\.example.*https/);
   assert.match(outside.problems.join(' '), /x\.example/);
   assert.match(outside.problems.join(' '), /fonts\.example/);
   assert.match(outside.problems.join(' '), /y\.example.*frame/, 'the sandbox frames nothing, from https or not');
-  const web = await apps.check([file('index.html', '<link rel="stylesheet" href="https://cdn.example/lib.css"><script src="https://cdn.example/lib.js"></script><img src="https://img.example/a.png"><script src="app.js"></script>'), file('app.js', 'new Chart(document.body, {}); botdot.save({})'), file('a.css', '@import url(https://fonts.example/x.css);')]);
+  const web = await check([file('index.html', '<link rel="stylesheet" href="https://cdn.example/lib.css"><script src="https://cdn.example/lib.js"></script><img src="https://img.example/a.png"><script src="app.js"></script>'), file('app.js', 'new Chart(document.body, {}); botdot.save({})'), file('a.css', '@import url(https://fonts.example/x.css);')]);
   assert.deepEqual(web.problems, [], 'a library, a style, a font and a picture from https load (ADR 363)');
   assert.match(web.notes.join(' '), /Chart.*internet/, "what a script from the internet defines is missing here: a note, not a problem");
-  const typo = await apps.check([file('index.html', '<script src="https://cdn.example/lib.js"></script><script src="app.js"></script>'), file('app.js', 'function render() {} rendr()')]);
+  const typo = await check([file('index.html', '<script src="https://cdn.example/lib.js"></script><script src="app.js"></script>'), file('app.js', 'function render() {} rendr()')]);
   assert.match(typo.problems.join(' '), /rendr is not defined/, "a lowercase name of the page's own, missing, is still a problem");
-  const own = await apps.check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'new Chart(document.body, {})')]);
+  const own = await check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'new Chart(document.body, {})')]);
   assert.match(own.problems.join(' '), /Chart is not defined/, 'without a script from the internet, a missing name is a problem as before');
-  assert.deepEqual((await apps.check([file('index.html', '<a href="https://example.com">out</a>')])).problems, [], 'a link a person follows is fine');
+  assert.deepEqual((await check([file('index.html', '<a href="https://example.com">out</a>')])).problems, [], 'a link a person follows is fine');
 });
 
 test('a script that does not parse, one that touches storage, plain http, a window or a key, are problems with where', async () => {
-  const syntax = await apps.check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'function (')]);
+  const syntax = await check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'function (')]);
   assert.match(syntax.problems.join(' '), /app\.js/);
   assert.match(syntax.problems.join(' '), /Unexpected|syntax/i);
-  const storage = await apps.check([file('index.html', '<script>localStorage.setItem("a", "b")</script>')]);
+  const storage = await check([file('index.html', '<script>localStorage.setItem("a", "b")</script>')]);
   assert.match(storage.problems.join(' '), /localStorage|storage/i);
   assert.match(storage.problems.join(' '), /botdot\.save/);
-  const net = await apps.check([file('index.html', '<script>fetch("http://api.example/x"); new WebSocket("ws://live.example/")</script>')]);
+  const net = await check([file('index.html', '<script>fetch("http://api.example/x"); new WebSocket("ws://live.example/")</script>')]);
   assert.match(net.problems.join(' '), /not https/i);
-  const api = await apps.check([file('index.html', '<script>fetch("https://api.open-meteo.com/v1/forecast?latitude=52.2&longitude=21&current=temperature_2m").then((r) => r.json()).then((d) => document.title = d.current.temperature_2m); new WebSocket("wss://live.example/"); botdot.open("https://example.com"); botdot.save({})</script>')]);
+  const api = await check([file('index.html', '<script>fetch("https://api.open-meteo.com/v1/forecast?latitude=52.2&longitude=21&current=temperature_2m").then((r) => r.json()).then((d) => document.title = d.current.temperature_2m); new WebSocket("wss://live.example/"); botdot.open("https://example.com"); botdot.save({})</script>')]);
   assert.deepEqual(api.problems, [], 'a public https API, wss and a link out are fine; the request waits in the check');
-  const byUrl = await apps.check([file('index.html', '<script>fetch(new URL("https://api.example/w")).then((r) => r.json()).then((d) => d.current.x)</script>')]);
+  const byUrl = await check([file('index.html', '<script>fetch(new URL("https://api.example/w")).then((r) => r.json()).then((d) => d.current.x)</script>')]);
   assert.deepEqual(byUrl.problems.filter((x) => /threw/.test(x)), [], 'a request by a URL object waits too');
-  const win = await apps.check([file('index.html', '<script>window.open("https://example.com")</script>')]);
+  const win = await check([file('index.html', '<script>window.open("https://example.com")</script>')]);
   assert.match(win.problems.join(' '), /botdot\.open/);
   for (const code of ['fetch("https://api.example/w?q=x&appid=0123456789abcdef0123")', 'fetch("https://api.example/w", { headers: { Authorization: "Bearer abcdefghijklmnop1234" } })']) {
-    assert.match((await apps.check([file('index.html', `<script>${code}</script>`)])).problems.join(' '), /key or a password/, code);
+    assert.match((await check([file('index.html', `<script>${code}</script>`)])).problems.join(' '), /key or a password/, code);
   }
 });
 
 test('the page starts in a process of its own with no files, no processes and no environment, and an endless promise loop is cut off', async () => {
-  const escape = await apps.check([file('index.html', `<script>
+  const escape = await check([file('index.html', `<script>
     const p = (function () { return this; })().__proto__.constructor.constructor('return process')();
     let seen = 'env=' + Object.keys(p.env).filter((k) => !/^(__CF|NoDefault)/.test(k)).length;
     try { p.mainModule.require('fs').readFileSync('/etc/hosts'); seen += ' read'; } catch (e) { seen += ' ' + e.code; }
@@ -267,14 +270,28 @@ test('the page starts in a process of its own with no files, no processes and no
     throw new Error(seen);
   </script>`)]);
   assert.match(escape.problems.join(' '), /env=0 ERR_ACCESS_DENIED ERR_ACCESS_DENIED/);
-  const loop = await apps.check([file('index.html', '<script>(async function again() { for (;;) await null; })();</script>')]);
+  const loop = await check([file('index.html', '<script>(async function again() { for (;;) await null; })();</script>')]);
   assert.match(loop.problems.join(' '), /too long|never|endless/i);
 });
 
+test('without the privilege broker a script is read and not started, and the check says so', async () => {
+  const files = [file('index.html', '<script src="app.js"></script>'), file('app.js', 'botdot.save(state.items);')];
+  const kept = process.env.BOT_DOT_PRIVILEGE_SOCKET;
+  delete process.env.BOT_DOT_PRIVILEGE_SOCKET;
+  try {
+    const r = await apps.check(files);
+    assert.deepEqual(r.problems, [], 'nothing was started, so nothing threw');
+    assert.equal(r.started, false);
+    assert.match(r.notes.join(' '), /whether they start is not known/);
+    assert.match((await apps.check([files[0], file('app.js', 'function (')])).problems.join(' '), /doesn't parse/, 'what reading finds is still found');
+  } finally { if (kept !== undefined) process.env.BOT_DOT_PRIVILEGE_SOCKET = kept; }
+  assert.equal((await check(files)).started, true);
+});
+
 test('an app that throws when it starts, with an empty page, is told what threw', async () => {
-  const r = await apps.check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'const items = state.items; botdot.save(items);')]);
+  const r = await check([file('index.html', '<script src="app.js"></script>'), file('app.js', 'const items = state.items; botdot.save(items);')]);
   assert.match(r.problems.join(' '), /state is not defined/);
   assert.match(r.problems.join(' '), /app\.js/);
-  const never = await apps.check([file('index.html', '<script>while (true) {}</script>')]);
+  const never = await check([file('index.html', '<script>while (true) {}</script>')]);
   assert.match(never.problems.join(' '), /too long|never|endless|timed out/i);
 });

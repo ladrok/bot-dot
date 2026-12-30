@@ -171,12 +171,15 @@ test('the Antigravity CLI is started with its own two settings and none of the s
     client.on('data', (chunk) => { data += chunk; }); client.on('error', reject);
     client.on('end', () => resolve(data.trim().split('\n').map((line) => JSON.parse(line))));
   });
-  const prepared = (await ask({ operation: 'prepare', principal: 'bot1' }))[0].value;
+  const bot = (await ask({ operation: 'prepare', principal: 'bot1' }))[0].value;
+  const prepared = (await ask({ operation: 'prepare', principal: 'agy:bot1' }))[0].value;
+  assert.deepEqual([prepared.uid, prepared.home], [bot.uid + 1000, path.join(dir, 'agy-runs', 'bot1')], 'a user of its own beside the bot\'s (ADR 380)');
+  assert.equal((await ask({ operation: 'prepare', principal: 'agy:chief' }))[0].value.uid, 60700);
   const home = path.join(prepared.home, `botdot-agy-${'a'.repeat(32)}`);
   fs.mkdirSync(path.join(home, 'work'), { recursive: true });
   for (const folder of [home, path.join(home, 'work')]) fs.chownSync(folder, prepared.uid, prepared.uid);
-  const frames = await ask({
-    operation: 'spawn', principal: 'bot1', command: stub, cwd: path.join(home, 'work'),
+  const start = (principal) => ask({
+    operation: 'spawn', principal, command: stub, cwd: path.join(home, 'work'),
     args: ['acp', `--gemini-dir=${path.join(home, 'gemini')}`, '--app-data-dir=antigravity-cli', '--disable-telemetry', '--agent=botdot'],
     env: {
       BOTDOT_AGY_HOME: home, HOME: '/root', AGY_CLI_DISABLE_AUTO_UPDATE: '1', AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
@@ -184,11 +187,19 @@ test('the Antigravity CLI is started with its own two settings and none of the s
       AGY_CLI_OTHER_TOKEN: 'other-token', NODE_OPTIONS: '--require=/evil.js', LD_PRELOAD: '/evil.so',
     },
   });
+  const frames = await start('agy:bot1');
   assert.equal(frames.find((frame) => frame.exit !== undefined)?.exit, 0, JSON.stringify(frames));
+  // Only its own user starts it, only for its own bot, and that user starts nothing else.
+  for (const other of ['bot1', 'agy:bot2', 'agy:', 'agy:agy:bot1', 'agy:../bot1']) assert.ok((await start(other))[0].error, `${other} must not start this run`);
+  assert.ok((await ask({ operation: 'spawn', principal: 'agy:bot1', command: '/bin/bash', cwd: path.join(dir, 'workspaces', 'agy:bot1'), args: ['-c', 'true'] }))[0].error);
+  const read = async (principal, file) => (await ask({ operation: 'files', principal, request: { op: 'readdirSync', args: [file] } }))[0].value;
+  assert.deepEqual((await read('agy:bot1', home)).value, ['work']);
+  for (const [who, file] of [['bot1', home], ['agy:bot2', home], ['agy:bot1', bot.home], ['agy:bot1', bot.cwd]]) assert.equal((await read(who, file)).error?.code, 'EACCES', `${who} must not list ${file}`);
   const seen = Object.fromEntries(frames.filter((frame) => frame.stdout).map((frame) => Buffer.from(frame.stdout, 'base64').toString()).join('').split('\n').filter(Boolean).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
   assert.equal(seen.AGY_CLI_DISABLE_AUTO_UPDATE, '1');
   assert.equal(seen.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1', 'agy signs in by the run folder\'s token file, not the keyring');
   assert.equal(seen.HOME, home);
+  assert.match(seen.ANTIGRAVITY_SERVER_CSRF_TOKEN, /^[0-9a-f]{64}$/, 'its own service asks for a key');
   for (const key of ['SERVER_API_TOKEN', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'BOT_DOT_SESSION_SECRET', 'AGY_CLI_OTHER_TOKEN', 'NODE_OPTIONS', 'LD_PRELOAD']) assert.equal(key in seen, false, `${key} must not reach agy`);
 });
 
@@ -351,9 +362,9 @@ test('a tools operation is asked without holding up the server, and is dropped w
 });
 
 // ADR 007 has a separate user for the installer so that what it unpacks from the internet is nobody botdot
-// answers. A connection from this machine by a user that is neither the Chief nor a bot is the owner's
+// answers. A connection from this machine by a user that is none of botdot's own is the owner's
 // (identity.js); the tools user must not be among those.
-test('the tools user is never the owner: a connection from it gets what a stranger gets', () => {
+test('of botdot\'s own users only the server, the Chief and the bots are answered: any other gets what a stranger gets', () => {
   const identity = require('../lib/identity');
   const { TOOLS_UID, CHIEF_UID } = require('../lib/privilege-broker');
   assert.equal(identity.TOOLS_UID, TOOLS_UID, "the broker's tools user is the one identity.js knows");
@@ -366,6 +377,10 @@ test('the tools user is never the owner: a connection from it gets what a strang
   assert.deepEqual(identity.whoHas(61000, bots), { bot: 'bot1' });
   assert.deepEqual(identity.whoHas(61001, bots), { bot: '?' });
   assert.equal(identity.whoHas(1000, bots), 'owner', "the owner's own programs on the machine");
+  assert.equal(identity.whoHas(60000, bots), 'owner', 'the server, which calls itself for the tools it serves');
+  // Google's `agy`, beside a bot or the Chief (ADR 380): never the bot, the Chief or the owner.
+  assert.deepEqual([62000, 62001, 60700].map((uid) => identity.whoHas(uid, bots)), [{ agy: 'bot1' }, { agy: '?' }, { agy: 'chief' }]);
+  for (const uid of [60600, 60001, 60800]) assert.equal(identity.whoHas(uid, bots), 'unknown', `${uid}: a number of botdot's own that is nobody it answers`);
 });
 
 test("the tools user installs a bot's tool; the bot runs it and cannot change it; no other bot gets in", { skip: !ROOT_LINUX && 'needs isolated Linux root', timeout: 30000 }, async (t) => {

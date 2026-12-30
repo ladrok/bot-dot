@@ -59,7 +59,8 @@ fixes. botdot updates itself from Settings → Updates.
   account's botdot server, and the job's key alone lets it in, from the internet too when the front door
   is public. The front door slows down repeated wrong keys. Treat a call key like a password.
 - In the Docker image (Linux), with separate users on (the default there): the Chief and each bot run
-  as their own Linux user on the botdot server, and botdot refuses owner controls to them. On the
+  as their own Linux user on the botdot server, Google's `agy` as another beside each, and botdot
+  refuses owner controls to them. On the
   account's computer they are not separate: see [The account's computer](#the-accounts-computer). With
   `BOT_DOT_SEPARATE_USERS=0`, everything runs as you, and a bot with shell access can do what
   you can.

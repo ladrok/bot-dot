@@ -10,7 +10,10 @@ const { startServer } = require('./helpers');
 const CAN = process.platform === 'linux' && process.getuid?.() === 0;
 const BOT_UID = 61000;
 const CHIEF_UID = 60500;
-const { TOOLS_UID } = require('../lib/identity'); // the installer's user (ADR 007)
+const TOOLS_UID = 60400; // the installer's user (ADR 007)
+const TRY_UID = 60600; // what a Board app's scripts are started as (ADR 379)
+const AGY_UIDS = [60700, 62000]; // Google's `agy` for the Chief and for a bot (ADR 380)
+const UNNAMED_UID = 60800; // of botdot's own numbers, one it has no user for
 let srv;
 
 before(async () => {
@@ -63,14 +66,27 @@ test("the Chief's user gets only its own tools, and its script jobs wait for the
   assert.equal(JSON.parse(r.body).jobs[0].approved, false);
 });
 
-// The tools user is neither the Chief nor a bot, and every other user of this machine is the owner. It must not be.
-test("the tools user reaches nothing: it is a stranger, never the owner", { skip: !CAN && 'needs Linux and root' }, async () => {
-  for (const from of sources()) {
-    for (const headers of [{}, FORGED]) {
-      for (const path of ['/api/settings', '/api/bots', '/api/backups', '/api/vault', '/api/tools', '/api/self/session/tool']) {
-        const r = await requestAs(TOOLS_UID, from, { path, headers });
-        assert.equal(r.status, 403, `the tools user GET ${path} from ${from}: ${r.body}`);
+// These are neither the Chief nor a bot, and every user of this machine that is not botdot's is the owner. They must not be.
+test("the tools user, the app try's and one botdot has no name for reach nothing: strangers, never the owner", { skip: !CAN && 'needs Linux and root' }, async () => {
+  for (const uid of [TOOLS_UID, TRY_UID, UNNAMED_UID]) {
+    for (const from of sources()) {
+      for (const headers of [{}, FORGED, { 'X-Chief-Key': srv.chiefKey }]) {
+        for (const path of ['/api/version', '/api/settings', '/api/bots', '/api/backups', '/api/vault', '/api/tools', '/api/self/session/tool']) {
+          const r = await requestAs(uid, from, { path, headers });
+          assert.equal(r.status, 403, `uid ${uid} GET ${path} from ${from}: ${r.body}`);
+        }
       }
+    }
+  }
+});
+
+test("the users of Google's agy get nowhere but a run's tools, and there only with that run's token", { skip: !CAN && 'needs Linux and root' }, async () => {
+  for (const uid of AGY_UIDS) {
+    for (const headers of [{}, FORGED, { 'X-Chief-Key': srv.chiefKey }]) {
+      for (const path of ['/api/version', '/api/settings', '/api/bots', '/api/vault', '/api/self/session/tool', '/api/connectors/session', '/api/vault/session/logins']) {
+        assert.equal((await requestAs(uid, '127.0.0.1', { path, headers })).status, 403, `uid ${uid} GET ${path}`);
+      }
+      assert.equal((await requestAs(uid, '127.0.0.1', { method: 'POST', path: '/api/mcp/self', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, headers })).status, 401);
     }
   }
 });

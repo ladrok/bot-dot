@@ -1,6 +1,6 @@
 # ADR-355: agy uses the tools granted to its run
 
-- **Status:** Accepted (2026-12-11).
+- **Status:** Accepted (2026-12-11). Who may call the tools of such a run is changed by [ADR 380](380-googles-agy-runs-as-a-user-of-its-own-beside-each-bot.md): the user of `agy`, not the bot's.
 - **Owning task:** [#2218](https://github.com/ladrok/bot-dot/issues/2218), part of [#2215](https://github.com/ladrok/bot-dot/issues/2215).
 - **Builds on:** [ADR 352](352-one-installed-bot-can-reply-through-the-antigravity-cli.md), [ADR 349](349-vibe-uses-the-tools-granted-to-its-run.md), [ADR 342](342-codex-uses-botdots-run-scoped-tools.md), [ADR 270](270-a-runs-tools-are-served-by-botdot-itself-over-mcps-streamable-http.md), [ADR 010](010-a-connected-app-action-waits-in-its-run.md), [ADR 040](040-a-waiting-message-is-steered-into-the-run-at-its-next-tool-call.md) and [ADR 166](166-a-run-that-carries-on-goes-on-in-the-stopped-runs-session.md).
 

@@ -9,7 +9,7 @@ const { spawnSync, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { startServer, makeBot, waitFor } = require('./helpers');
 const { agyBinary } = require('./fixtures/agy-binary');
-const { BROKER, MODEL, ANSWER, INERT, textOf, pilot, tokenOf } = require('./fixtures/agy-pilot');
+const { agyUid, BROKER, MODEL, ANSWER, INERT, textOf, pilot, tokenOf } = require('./fixtures/agy-pilot');
 
 // The model asks for botdot's tool, then answers from what it got.
 const listJobsThenAnswer = (answer = ANSWER) => async (call) => {
@@ -96,7 +96,7 @@ test('no instruction file, rule, skill or setting of the sign-in folder reaches 
   await waitFor(() => folders().length === 0, { what: 'the run folder to be removed' });
 });
 
-// A call to botdot's tool route with a run's token. Under the broker the token is for its bot's own user alone (a caller that
+// A call to botdot's tool route with a run's token. Under the broker the token is for the user `agy` runs as for its bot alone (a caller that
 // is the owner's gets a 401 whatever the token), so the call is made as that user, as agy's process makes it.
 const botUid = (srv, bot) => JSON.parse(fs.readFileSync(path.join(srv.data, 'identities.json'), 'utf8')).bots[bot.id];
 const callTool = async (srv, token, bot) => {
@@ -104,8 +104,8 @@ const callTool = async (srv, token, bot) => {
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'X-Bot-Dot': '1', Authorization: `Bearer ${token}` };
   const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   if (!BROKER) return fetch(url, { method: 'POST', headers, body });
-  const uid = botUid(srv, bot);
-  assert.ok(Number.isInteger(uid), 'the bot has its own user');
+  const uid = agyUid(srv, bot);
+  assert.ok(Number.isInteger(uid), 'the bot has a user for agy');
   const script = 'fetch(process.argv[1],{method:"POST",headers:JSON.parse(process.argv[2]),body:process.argv[3]}).then((r)=>process.stdout.write(String(r.status)),()=>process.stdout.write("0"))';
   const { stdout } = await promisify(execFile)(process.execPath, ['-e', script, url, JSON.stringify(headers), body], { uid, gid: uid, cwd: '/' });
   return { status: Number(stdout) };
@@ -340,9 +340,17 @@ test('a folder a stopped botdot left is removed when it starts again', { timeout
     assert.ok(Number.isInteger(uid), 'the bot has its own user');
     for (const entry of [left, path.join(left, 'gemini'), path.join(left, 'gemini', 'config'), path.join(left, 'gemini', 'config', 'mcp_config.json')]) fs.chownSync(entry, uid, uid);
   }
+  // The same, left by a run of agy's own user (ADR 380).
+  const leftByAgy = path.join(setup.data, 'agy-runs', bot.id, path.basename(left));
+  if (BROKER) {
+    fs.mkdirSync(leftByAgy, { recursive: true });
+    fs.writeFileSync(path.join(leftByAgy, 'token'), 'left over');
+    for (const entry of [path.dirname(leftByAgy), leftByAgy, path.join(leftByAgy, 'token')]) fs.chownSync(entry, agyUid(setup, bot), agyUid(setup, bot));
+  }
   const srv = await startServer({ dir: setup.dir, broker: BROKER, env: { BOT_DOT_AGY_PILOT_BOT: bot.id, BOT_DOT_AGY_MODEL: MODEL, AGY_BIN: found.bin } });
   t.after(() => srv.stop());
-  await waitFor(() => !fs.existsSync(left), { what: 'the left-over folder to be removed' });
+  if (BROKER) assert.deepEqual([fs.existsSync(left), fs.existsSync(leftByAgy)], [false, false], 'gone before a bot\'s command can start');
+  await waitFor(() => !fs.existsSync(left) && !fs.existsSync(leftByAgy), { what: 'the left-over folders to be removed' });
 });
 
 test('a reply that starts with a warning sign is a reply, not a failure', { timeout: 120_000 }, async (t) => {

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 // The app's data layer (docs/adr/242-…): the API, the store and every rule, in Kotlin Multiplatform, so the Android app
@@ -19,14 +20,16 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
         withHostTest { isReturnDefaultValues = true } // android.util.Log and the like do nothing in unit tests
     }
-    // BotdotShared.xcframework, for the iPhone and its simulator: ./gradlew :shared:assembleBotdotSharedDebugXCFramework
-    // (or Release, for an archive: #1409), in build/XCFrameworks; ios/project.yml links the Debug one.
+    // BotdotShared.xcframework, in build/XCFrameworks: ./gradlew :shared:assembleBotdotSharedDebugXCFramework for the
+    // iPhone and its simulator, which ios/project.yml links, or Release for an archive (#1409). An archive is for a
+    // device only, so the Release one leaves out the simulator, whose slow Release link nothing uses (#2666).
     val xcf = XCFramework("BotdotShared")
-    listOf(iosArm64(), iosSimulatorArm64()).forEach {
-        it.binaries.framework {
+    val device = iosArm64()
+    listOf(device, iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
             baseName = "BotdotShared"
             isStatic = true
-            xcf.add(this)
+            if (target == device || buildType == NativeBuildType.DEBUG) xcf.add(this)
         }
     }
 

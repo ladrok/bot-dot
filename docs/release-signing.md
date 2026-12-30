@@ -75,7 +75,8 @@ team with registered devices, and this team has none (TestFlight is the way to p
 
 Only the release job of `.github/workflows/ios-release.yml` reads them. It puts the certificate in a keychain of its
 own run, with a random password, and the key in a mode-0600 file, and deletes both at the end. Then
-`scripts/ios-archive.sh --upload` asks `scripts/ios-profiles.js` for the profiles: for each app and extension target of
+`scripts/ios-archive.sh --upload`, which links the framework a job without secrets built in the same run (#2666), asks
+`scripts/ios-profiles.js` for the profiles: for each app and extension target of
 `ios/project.yml` (a widget target added later included), a profile named `botdot App Store <bundle id>` of type
 `IOS_APP_STORE` with this certificate, found or made with the API key and installed where Xcode looks; a botdot profile
 of the bundle id that is expired, invalid, ends within a week or has another certificate is deleted rather than kept.

@@ -4,7 +4,7 @@
 # simulator nor these builds need an Apple account. The JDK is the one on the runner image (.github/actions/jdk21), and
 # Xcode the newest 27 or later on it (.github/actions/xcode27, #2376).
 # Pull requests keep the Linux checks in tests.yml. Run this workflow on a branch by hand to test it before merging.
-# ios-release.yml calls it for the tests and makes its own signed archive.
+# ios-release.yml calls it for the tests and the Release framework, and makes its own signed archive from that.
 name: iOS
 
 on:
@@ -43,14 +43,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Before anything runs simctl or xcodebuild: the simulator, Kotlin/Native and make ios all use this Xcode.
       - uses: ./.github/actions/xcode27
-      # The simulator boots while Gradle builds (a cold boot is about two minutes on GitHub's Mac); make ios and the
-      # screenshot use the same one.
-      - name: Boot the simulator
-        run: |
-          sim="$(bash scripts/ios-simulator.sh)"
-          [ -n "$sim" ] || { echo "No iPhone simulator on iOS 26 or later" >&2; exit 1; }
-          echo "IOS_SIMULATOR=$sim" >> "$GITHUB_ENV"
-          nohup xcrun simctl boot "$sim" >"$RUNNER_TEMP/simctl-boot.log" 2>&1 &
       - uses: ./.github/actions/jdk21 # the image's Temurin 21, no download
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       # Kotlin/Native's compiler, LLVM and sysroot (about a minute to download and unpack), which setup-gradle leaves out,
@@ -66,12 +58,24 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       - name: XcodeGen
         run: brew install xcodegen && xcodegen --version
+      # The device slice and the simulator's compiled, both linked into the Debug framework make ios uses, and the shared
+      # tests linked, in one Gradle run.
+      - name: Link the shared data layer
+        working-directory: android
+        run: ./gradlew :shared:compileKotlinIosArm64 :shared:linkDebugTestIosSimulatorArm64 :shared:assembleBotdotSharedDebugXCFramework --console=plain
+      # Only now: the first minutes of a simulator take most of this Mac's three cores from whatever runs beside them
+      # (#2666). It goes on booting in the background; make ios and the screenshot use the same one.
+      - name: Boot the simulator
+        run: |
+          sim="$(bash scripts/ios-simulator.sh)"
+          [ -n "$sim" ] || { echo "No iPhone simulator on iOS 26 or later" >&2; exit 1; }
+          echo "IOS_SIMULATOR=$sim" >> "$GITHUB_ENV"
+          nohup xcrun simctl boot "$sim" >"$RUNNER_TEMP/simctl-boot.log" 2>&1 &
       # The shared fixtures' tests in the simulator (the iOS side of every rule, against the files the web page and
-      # Android are tested with), the device slice compiled, and both slices linked into the framework make ios uses,
-      # in one Gradle run.
+      # Android are tested with), as linked above.
       - name: Shared data layer in the simulator
         working-directory: android
-        run: ./gradlew :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test :shared:assembleBotdotSharedDebugXCFramework --console=plain
+        run: ./gradlew :shared:iosSimulatorArm64Test --console=plain
       - name: Save Kotlin/Native
         if: github.event_name == 'push' && steps.konan.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -96,11 +100,13 @@ jobs:
           path: ios-skeleton.png
           if-no-files-found: error
 
-  # Check the unsigned archive on demand and when its inputs change on main. TestFlight signs its own archive.
+  # Check the unsigned archive on demand and when its inputs change on main. TestFlight signs its own archive, from the
+  # framework built here.
   changes:
     runs-on: ubuntu-latest
     outputs:
       archive: ${{ steps.which.outputs.archive }}
+      framework: ${{ steps.which.outputs.framework }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,19 +121,24 @@ jobs:
           elif git diff --name-only HEAD^1 HEAD | grep -qE '^(scripts/ios-archive\.sh|ios/project\.yml|\.github/workflows/ios(-release)?\.yml|\.github/actions/(jdk21|xcode27)/action\.yml|android/shared/build\.gradle\.kts|android/gradle/libs\.versions\.toml)$'; then A=true
           else A=false
           fi
-          echo "Release archive: $A"
+          # The Release framework is for an archive: this workflow's own, or the caller's.
+          F=$A
+          if [ "$ARCHIVE" = no ]; then F=true; fi
+          echo "Release archive: $A, Release framework: $F"
           echo "archive=$A" >> "$GITHUB_OUTPUT"
+          echo "framework=$F" >> "$GITHUB_OUTPUT"
 
-  # The Release configuration with the Release framework, as TestFlight gets it, unsigned (#1409): Kotlin/Native's
-  # Release-only problems (the optimiser, dead-code removal) show here, not first in a release.
-  release-build:
-    # A push that needs only the simulator must leave the previous archive running.
+  # The shared data layer's Release framework, beside the tests, for the job that archives (#2666): release-build here,
+  # or the release job of ios-release.yml, which holds the secrets this one does without. Kept a week, so a release
+  # approved or run again some days later still finds it.
+  framework:
+    # A push that needs only the simulator must leave the previous framework running, as it does the archive.
     concurrency:
-      group: ios-archive-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      group: ios-framework-${{ github.event_name == 'push' && 'main' || github.run_id }}
       cancel-in-progress: true
     needs: changes
-    if: needs.changes.outputs.archive == 'true'
-    runs-on: xcode-27 # as TestFlight gets it: built with Xcode 27 (#2376)
+    if: needs.changes.outputs.framework == 'true'
+    runs-on: xcode-27 # linked with the Xcode that archives it (#2376)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,9 +155,38 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+      - name: Release framework
+        working-directory: android
+        run: ./gradlew :shared:assembleBotdotSharedReleaseXCFramework --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-release-framework-${{ github.sha }}
+          path: android/shared/build/XCFrameworks/release/BotdotShared.xcframework
+          if-no-files-found: error
+          retention-days: 7
+
+  # The Release configuration with the Release framework, as TestFlight gets it, unsigned (#1409): Kotlin/Native's
+  # Release-only problems (the optimiser, dead-code removal) show here, not first in a release.
+  release-build:
+    # A push that needs only the simulator must leave the previous archive running.
+    concurrency:
+      group: ios-archive-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      cancel-in-progress: true
+    needs: [changes, framework]
+    if: needs.changes.outputs.archive == 'true'
+    runs-on: xcode-27 # as TestFlight gets it: built with Xcode 27 (#2376)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/xcode27
       - name: XcodeGen
         run: brew install xcodegen && xcodegen --version
+      # Into the folder the archive links it from: an artifact holds the folder's content, not the folder.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-release-framework-${{ github.sha }}
+          path: android/shared/build/XCFrameworks/release/BotdotShared.xcframework
       - name: Release archive, unsigned
         # Not XcodeGen's default 1.0 (1): the archive's version check then fails on a target whose Info.plist names
         # its own versions (#2456).
-        run: IOS_VERSION=0.9 IOS_BUILD=2 scripts/ios-archive.sh --unsigned
+        run: IOS_VERSION=0.9 IOS_BUILD=2 scripts/ios-archive.sh --unsigned --prebuilt-framework

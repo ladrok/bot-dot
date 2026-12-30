@@ -199,7 +199,7 @@ To request a [specific release](adr/155-an-update-can-name-its-version-and-keeps
 
 Releases older than the front door or signed before 5 November 2026 are ineligible. Check `front-door/status/update.json` for the requested version (`named`), phase and errors. The full log is `/var/lib/botdot/update.log`.
 
-Before switching, botdot snapshots the account's data, Compose file and `.env` if at least 20% of its disk can remain free. A failed start restores that snapshot. A successful start deletes it.
+Before switching, botdot snapshots the account's data, Compose file and `.env` if at least 20% of its disk can remain free. A failed start restores that snapshot. A successful start deletes it. If the machine stops during a switch or while a snapshot is being put back, the account's next start or update puts the snapshot back, unless the account's server has answered since or the update is to the version the interrupted switch was to.
 
 **Rollback discards changes since the switch.** Only an interrupted switch can leave a snapshot. To use it for `ann`, run `sudo touch /var/lib/botdot/front-door/requests/ROLLBACK-ann`. Check `front-door/status/account-ann.json` for `rolledback`, `kept` or `failed`.
 

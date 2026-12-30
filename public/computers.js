@@ -288,7 +288,7 @@ const ENDED_BY = {
   limit: tr('I stopped after 4 hours: this took too long. Send it again, or break it into smaller pieces.'),
 };
 function friendlyProblem(meta, resultText) {
-  const text = `${resultText || ''} ${meta.error || ''}`;
+  const text = meta.kind === 'script' ? String(meta.error || '') : `${resultText || ''} ${meta.error || ''}`; // a script's output is not Claude's words (#2623)
   if (Object.hasOwn(ENDED_BY, meta.endedBy)) return ENDED_BY[meta.endedBy];
   // Stopped, and the server names nobody (a server from before `endedBy`): the owner did. With a name the page does not know, nobody is named.
   if (meta.status === 'stopped') return meta.endedBy ? tr('This run was stopped before it finished.') : ENDED_BY.owner;
@@ -304,8 +304,8 @@ function friendlyProblem(meta, resultText) {
   }
   // #1090; on a provider, its name (#1668)
   if (meta.carriesOnAfterLimit) return meta.limitOf ? tr("{name}'s usage limit was reached, so I stopped. I'll carry on by myself once it resets.", { name: meta.limitOf }) : tr("Claude's usage limit was reached, so I stopped. I'll carry on by myself once it resets.");
-  if (/usage limit|hit your (usage )?limit|limit will reset/i.test(text)) return meta.limitOf ? tr("{name}'s usage limit was reached, so I stopped. Try again once it resets.", { name: meta.limitOf }) : tr("Claude's usage limit was reached, so I stopped. Try again once it resets.");
-  if (/overloaded|529|rate.?limit|429/i.test(text)) return tr("Claude's servers were busy, so I stopped. Try again in a little while.");
+  if (/^(?![^]*not your usage limit)[^]*(?:usage limit|hit your (?:[^\s·]+ ){0,4}limit|limit will reset|(?:\d-hour|session|weekly|opus|sonnet) limit reached|out of (?:extra usage|usage credits))/i.test(text)) return meta.limitOf ? tr("{name}'s usage limit was reached, so I stopped. Try again once it resets.", { name: meta.limitOf }) : tr("Claude's usage limit was reached, so I stopped. Try again once it resets.");
+  if (/overloaded|529|rate.?limit|429|temporarily limiting requests/i.test(text)) return tr("Claude's servers were busy, so I stopped. Try again in a little while.");
   // Something else: say what it was, briefly.
   const why = String(meta.error || resultText || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   return why ? tr("Something went wrong and I couldn't finish. It said: “{why}”. The details show everything that happened.", { why }) : tr("Something went wrong and I couldn't finish. The details show everything that happened.");

@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
+const { writeData } = require('./helpers');
 const { startFrontDoor, standIn, seenOf, ownSeen } = require('./front-door-helpers');
 
 const DAY = 24 * 3600_000;
@@ -121,21 +122,21 @@ test('what an older front door kept reads as the new "when": autoUpdate false is
   const b = await bob();
   const file = path.join(door.data, 'front-door.json');
   const doc = kept();
-  const original = fs.readFileSync(file, 'utf8');
+  const original = kept();
   try {
     delete doc.accounts.bob.updateWhen;
     doc.accounts.bob.autoUpdate = false;
-    fs.writeFileSync(file, JSON.stringify(doc));
+    writeData(file, doc);
     assert.equal((await b.get('/front-door/update')).data.when, 'manual');
     delete doc.accounts.bob.autoUpdate;
-    fs.writeFileSync(file, JSON.stringify(doc));
+    writeData(file, doc);
     const u = (await b.get('/front-door/update')).data;
     assert.deepEqual([u.when, u.autoUpdate], ['night', true]);
     doc.accounts.bob.updateWhen = 'sometime';
-    fs.writeFileSync(file, JSON.stringify(doc));
+    writeData(file, doc);
     assert.equal((await b.get('/front-door/update')).data.when, 'night', 'a value it does not know is the default');
   } finally {
-    fs.writeFileSync(file, original);
+    writeData(file, original);
   }
 });
 

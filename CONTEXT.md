@@ -62,6 +62,10 @@ _Avoid_: cron, task, schedule
 Something outside a bot or the Chief waits for (a pull request, a page, a mail), read by botdot without AI until it happens or its deadline passes; its end starts whoever set it, once, and it is gone.
 _Avoid_: monitor, poll, subscription
 
+**Pursuit**:
+What the owner wants and has not got yet, that a bot goes on with by itself in the background, one step a run: what is known, what is missing, what was tried. A running project's open goals are one, its bots taking turns. The owner hears of it only when something was found. In the product's words: what a bot "keeps after" or "goes on looking for".
+_Avoid_: goal (a project's), job, watch, background task
+
 **Call**:
 A request from a device or service with the job's key, that runs a job now: from wherever the front door can be reached, the internet included on a public install. A run it starts has the trigger `call`. "Webhook" appears only in `docs/api.md`.
 _Avoid_: webhook, trigger, ping

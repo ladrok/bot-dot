@@ -211,8 +211,9 @@ const projectsForDispatch = require('./lib/routes/company');
 const dispatchHasApproval = (id) => asks.list().some((a) => a.runId === id || (a.runs || []).some((r) => r.id === id)) ||
   loginRequests.pending().some((r) => r.runId === id);
 projectsForDispatch.dispatchBlockedBy(dispatchHasApproval);
-B.onRunStarted((meta, carried) => { connectorApprovals.runStarted(meta, carried); irreversibleSteps.runStarted(meta); if (meta.dispatchRun) projectsForDispatch.dispatchSoon(); });
+B.onRunStarted((meta, carried) => { if (meta.pursuit) pursuits.started(meta); connectorApprovals.runStarted(meta, carried); irreversibleSteps.runStarted(meta); if (meta.dispatchRun) projectsForDispatch.dispatchSoon(); });
 B.onRunEnded((meta) => {
+  if (meta.pursuit) try { pursuits.ended(meta, { asked: require('./lib/choices').holds(meta) ? require('./lib/choices').line(meta) || '?' : '', told: !!meta.ownerReport && ['delivered', 'held'].includes(meta.reporting) }); } catch (e) { console.error(`[pursuits] ${e.message}`); }
   // Save a blocked step while its approval is still visible; some short-lived cards vanish when a run ends.
   try { if (meta.dispatchRun && dispatchHasApproval(meta.id)) projectsForDispatch.resumeDispatch(meta.dispatchProject); }
   finally { connectorApprovals.runEnded(meta); irreversibleSteps.runEnded(meta); roomRuns.runEnded(meta); }
@@ -840,7 +841,7 @@ function chiefChatOf(req, by) {
 // it, in a turn the owner started (#694), and reads its calendar and adds, moves and deletes its events (#695);
 // and sets and starts the morning standup (#698), and has a card of its board refreshed, once an hour (#1886); making, deleting, deleting a to-do item or a decision, the check-ins, Approve and Add stay the owner's.
 const CHIEF_ROUTES = [
-  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/watches|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|vault|dashboard|tools|tools\/find|group-chats)$/],
+  ['GET', /^(company|company\/list|company\/card-files|company\/calendar|company\/(todos|cards)|bots|skills|connectors|connectors\/servers|runs|memory|chief\/jobs|chief\/reminders|chief\/watches|chief\/memory|chief\/connector-actions|chief\/after-web|chief\/files|chief\/pursuits|vault|dashboard|tools|tools\/find|group-chats)$/],
   ['GET', /^(bots|skills|runs|memory\/runs|group-chats)\/[^/]+$/],
   ['GET', /^runs\/[^/]+\/wait$/],
   ['GET', /^bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)$/],
@@ -852,7 +853,7 @@ const CHIEF_ROUTES = [
   ['PUT', /^proxies\/default$/],
   ['GET', /^(connectors\/catalog|memory\/search|memory\/semantic|vault\/requests\/[^/]+\/wait|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/models-in-use|chief\/checkup)$/],
   ['POST', /^(bots|skills|asks|chief\/pages|chief\/memory|chief\/steer(-stop)?|memory\/semantic\/pull|chief\/reminders|chief\/watches|chief\/jobs|chief\/jobs\/[^/]+\/run|vault\/requests|vault\/ssh-keys|vault\/remove|dashboard\/tiles|dashboard\/test|group-chats|computer\/(reset|restart)|storage\/check|connectors\/session\/(actions|run|wait|custom-tools|custom-run))$/],
-  ['POST', /^(bots\/[^/]+\/(run|jobs|duplicate|computer\/restart)|bots\/[^/]+\/jobs\/[^/]+\/(run|run-again|call\/setup|notify\/setup|shadow|back-to-ai)|memory\/review\/[^/]+|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/],
+  ['POST', /^(bots\/[^/]+\/(run|jobs|pursuits|duplicate|computer\/restart)|bots\/[^/]+\/jobs\/[^/]+\/(run|run-again|call\/setup|notify\/setup|shadow|back-to-ai)|memory\/review\/[^/]+|runs\/[^/]+\/stop|chief\/checkup\/(proposals|outcome))$/],
   ['POST', /^company\/(teams|todos|decisions|events|cards|card-request)$/],
   // The apps it builds onto the Board (#2226): ask one, answer its questions in words, change one (in a turn the owner started,
   // which the route checks), and, with the key of a build's own run, that run's folder (app-builds/run). Held after the web.
@@ -861,7 +862,7 @@ const CHIEF_ROUTES = [
   // The Project Manager (ADR 217): it writes in a team's chat and reads it.
   ['POST', /^company\/teams\/[^/]+\/message$/],
   ['GET', /^company\/teams\/[^/]+\/chat$/],
-  ['PUT', /^(company\/(dispatch|plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/chief-name|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
+  ['PUT', /^(company\/(dispatch|plan|suggestion|standup|updates|layout|dates|goal|bots)|company\/(teams|objectives|todos|events|cards)\/[^/]+|chief\/files\/[^/]+|chief\/jobs\/[^/]+|bots\/[^/]+|skills\/[^/]+|group-chats\/[^/]+|vault\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|memory\/settings|memory\/semantic|settings\/quiet-hours|settings\/writing-first|settings\/standing-orders|settings\/checkup|settings\/chief-name|chief\/pursuits|bots\/[^/]+\/pursuits\/[^/]+|dashboard\/layout|dashboard\/tiles\/[^/]+|dashboard\/tiles\/[^/]+\/value)$/],
   ['DELETE', /^(company\/(events|cards|objectives)\/[^/]+|chief\/jobs\/[^/]+|chief\/connector-actions|chief\/after-web|bots\/[^/]+|bots\/[^/]+\/files\/[^/]+|bots\/[^/]+\/jobs\/[^/]+|bots\/[^/]+\/jobs\/[^/]+\/((call|notify)\/setup|shadow)|chief\/reminders\/[^/]+|chief\/watches\/[^/]+|dashboard\/tiles\/[^/]+|tools\/[^/]+\/[^/]+|settings\/standing-orders\/[^/]+)$/],
 ];
 require('./lib/project-manager').install(); // a team's answer to the Project Manager reaches its chat (ADR 217)
@@ -1031,9 +1032,28 @@ const watches = (() => {
   });
 })();
 watches.start();
+// What bots keep after for the owner in the background, and the running projects' goals (lib/pursuits.js, ADR 381).
+const pursuits = (() => {
+  const pursuitsLib = require('./lib/pursuits');
+  return pursuitsLib.create({
+    dataDir: B.DATA_DIR,
+    start: (p, prompt) => B.startForPursuit(p.botId, p, prompt),
+    busy: B.pursuitBusy,
+    waits: B.pursuitWaits,
+    halt: (runId) => B.stopRun(runId),
+    alive: (botId) => !!B.bots.get(botId),
+    left: (runId) => B.leftOut(runId),
+    projects: () => pursuitsLib.projectsOf(require('./lib/routes/company').store.list()),
+    lastMessageAt: () => activity.lastMessageAt(),
+    today: (d) => require('./lib/look').localTime(d, B.settings.get().quietHours.timeZone).day,
+    changed: (botId) => feed.emit('watches', { botId }),
+  });
+})();
+B.setPursuits(pursuits);
+pursuits.start();
 // A prepared mail that the owner's tap sent is watched for its answer, 3 days (ADR 311).
 chief.mailSentWith({ sent: (sent) => require('./lib/no-reply').watchAnswer(watches, sent) });
-const ctx = { ACCOUNT, audit, watches, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
+const ctx = { ACCOUNT, audit, watches, pursuits, storage, secretFiles, callKeys, callRefusals, keys, vault, bitwarden, store, readyForSecrets, setup, updates,
   UPDATES_BY_ADMIN, BY_ADMIN, board: dashboard.valueOf(), asks, connectorApprovals, irreversibleSteps,
   withdrawCards: require('./lib/withdraw-cards').create({ asks, loginRequests, connectorApprovals, irreversibleSteps, roomRuns }), roomRuns,
   // A bot whose proxy doesn't answer asks to go on without it (ADR 367).

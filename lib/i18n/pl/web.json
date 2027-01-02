@@ -1308,6 +1308,8 @@
   "Couldn't send: can't reach botdot. Your text is still here.": "Nie udało się wysłać: brak połączenia z botdot. Twój tekst nadal tu jest.",
   "Sent": "Wysłano",
   "Couldn't send ({status}). Your text and screenshots are still here.": "Nie udało się wysłać ({status}). Twój tekst i zrzuty ekranu nadal tu są.",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "Jeszcze nie wysłano: opinie trafiają teraz do twórców botdot. Jeśli ci to odpowiada, wyślij jeszcze raz.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "Jeszcze nie wysłano: opinie trafiają teraz do administratora tej maszyny. Jeśli ci to odpowiada, wyślij jeszcze raz.",
   "Couldn't send ({status}). Your text is still here.": "Nie udało się wysłać ({status}). Twój tekst nadal tu jest.",
   "Your bots, chats, memory, vault and settings come back. Afterwards, sign in to Claude (and Bitwarden) again. What's here now is kept aside, not deleted.": "Wrócą twoje boty, czaty, pamięć, hasła i ustawienia. Potem zaloguj się ponownie do Claude (i Bitwarden). To, co jest tu teraz, zostanie odłożone, nie usunięte.",
   "Backup file": "Plik kopii",

@@ -480,6 +480,10 @@ const toDevelopers = () => !!feedbackRelay && feedbackRelay.on() === true && !fe
 // A managed machine's owner answers for themselves (#1571): yes sends their Feedback to the developers through the console's
 // outbox (ADR 164), no or not answered yet shows no Feedback and writes nothing to the outbox. `account` is the session's.
 const feedbackTo = (account) => (MANAGED ? (doors.feedbackAnswerOf(account) === true ? 'developers' : null) : feedbackRelay?.on() === true ? (toDevelopers() ? 'developers' : null) : (!ONE_ACCOUNT && !!ADMIN) ? 'admin' : null);
+const FEEDBACK_MOVED = {
+  developers: "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.",
+  admin: 'Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.',
+};
 const FEEDBACK_WAITS = 'Feedback can\'t be sent right now. Try again later.';
 const feedbackSwitch = () => ({ on: feedbackRelay.on(), relay: feedbackRelay.url, registered: !!feedbackRelay.token(), revoked: feedbackRelay.revoked() });
 
@@ -1345,12 +1349,17 @@ async function signInRoutes(req, res, p) {
     const session = sessionOf(req);
     const account = doors.sessionAccount(session);
     if (!account) return send(res, 401, { error: 'Sign in first.', signIn: '/sign-in' });
-    const to = feedbackTo(account);
-    if (!to) return send(res, 404, { error: 'Not found' });
+    if (!feedbackTo(account)) return send(res, 404, { error: 'Not found' });
     if (doors.isSuspended(account)) { req.resume(); return send(res, 503, { error: PAUSED, paused: true }); }
     // A managed machine whose console has been away long enough that 100 reports wait for it (ADR 164).
     if (outbox?.full()) { req.resume(); return send(res, 503, { error: FEEDBACK_WAITS }); }
-    const { kind, text, screenshots } = (await readJson(req, { max: FEEDBACK_BODY_MAX, tooLarge: FEEDBACK_TOO_LARGE })) || {};
+    const { kind, text, screenshots, feedbackTo: shown } = (await readJson(req, { max: FEEDBACK_BODY_MAX, tooLarge: FEEDBACK_TOO_LARGE })) || {};
+    // Where it goes is read once the whole report is here: the switch may have been turned while it was written or sent.
+    // `feedbackTo` is the reader the form named. Another one now: nothing is kept or sent, and the form says who reads it
+    // before the owner sends it again. An older app doesn't say what it showed, and its report goes where Feedback goes.
+    const to = feedbackTo(account);
+    if (!to) return send(res, 404, { error: 'Not found' });
+    if (shown !== undefined && shown !== to) return send(res, 409, { error: FEEDBACK_MOVED[to], feedbackTo: to });
     const report = doors.addFeedback({ account, kind, text, screenshots, app: doors.sessionApp(session), version: short(readStatus('version.json')?.version), to: MANAGED ? null : to });
     // On a managed machine a report is kept only with its file in the outbox, so the console never misses one the
     // owner was told went (ADR 164).

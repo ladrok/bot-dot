@@ -43,7 +43,7 @@ object Feedback {
      * form says they read it. An older front door leaves the field out, and the form says what it said before.
      */
     fun toDevelopers(session: JsonObject?): Boolean =
-        (session?.get("feedbackTo") as? JsonPrimitive)?.let { it.isString && it.content == "developers" } == true
+        (session?.get("feedbackTo") as? JsonPrimitive)?.let { it.isString && it.content == DEVELOPERS } == true
 
     /**
      * Whether the front door lists this owner's reports, My reports (#1568, ADR 259), its session's `feedbackReports`.
@@ -123,10 +123,22 @@ object Feedback {
     private fun flag(session: JsonObject?, name: String) =
         (session?.get(name) as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
 
-    /** What the form says when a send failed: the front door's own sentence, or that it wasn't reached; the text stays. */
-    fun failed(e: Throwable, shots: Int = 0): String =
-        if (e is ApiException && e.said) e.message.orEmpty()
+    /**
+     * Who reads Feedback now, when [e] is the front door's refusal of a report whose form named another reader: true for
+     * botdot's developers, false for the admin. Nothing was sent; the form names the right one and the owner sends it again
+     * or not. Null for any other failure.
+     */
+    fun movedTo(e: Throwable): Boolean? = (e as? ApiException)?.takeIf { it.status == 409 }?.let {
+        when (it.feedbackTo) { DEVELOPERS -> true; ADMIN -> false; else -> null }
+    }
+
+    /** What the form says when a send failed: who reads it now ([movedTo]), the front door's own sentence, or that it wasn't reached; the text stays. */
+    fun failed(e: Throwable, shots: Int = 0): String = when (movedTo(e)) {
+        true -> tr("Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.")
+        false -> tr("Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.")
+        null -> if (e is ApiException && e.said) e.message.orEmpty()
         else if (shots > 0) tr("Couldn't send: {why}. Your text and screenshots are still here.", "why" to (e.message ?: tr("can't reach botdot"))) else tr("Couldn't send: {why}. Your text is still here.", "why" to (e.message ?: tr("can't reach botdot")))
+    }
 
     /** The picture's type from its first bytes (`image/png`, `image/jpeg` or `image/webp`), or null for anything else. */
     fun pictureType(b: ByteArray): String? = when {
@@ -152,9 +164,14 @@ object Feedback {
 
     private fun latin1(b: ByteArray, from: Int, n: Int) = CharArray(n) { (b[from + it].toInt() and 0xff).toChar() }.concatToString()
 
-    fun body(kind: Kind, text: String, shots: List<ByteArray> = emptyList()): JsonObject = buildJsonObject {
+    private const val DEVELOPERS = "developers"
+    private const val ADMIN = "admin"
+
+    /** A report as it is sent, with the reader its form named ([developers], else the admin). */
+    fun body(kind: Kind, text: String, developers: Boolean, shots: List<ByteArray> = emptyList()): JsonObject = buildJsonObject {
         put("kind", kind.wire)
         put("text", text)
+        put("feedbackTo", if (developers) DEVELOPERS else ADMIN)
         if (shots.isNotEmpty()) putJsonArray("screenshots") { for (s in shots) addJsonObject { put("data", Base64.encode(s)) } }
     }
 }

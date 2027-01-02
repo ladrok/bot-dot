@@ -1463,14 +1463,18 @@ let feedbackDevelopers = false; // whether it goes to botdot's developers (its s
 let feedbackShots = false; // whether the front door takes screenshots (its session's feedbackScreenshots)
 let feedbackReports = false; // whether it lists the owner's reports, My reports (its session's feedbackReports, #1568)
 let feedbackDraft = null; // what was typed when the owner went to My reports: the form comes back with it
+// Who reads it, as the form says it.
+const feedbackReader = () => (feedbackDevelopers ? tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Only what you write and add here is sent.")
+  : feedbackShots ? tr('The admin of this machine reads it and sees each screenshot whole, as it is. Only what you write and add here is sent.')
+  : tr('The admin of this machine reads it. Only what you write here is sent.'));
 function openFeedback() {
   const draft = feedbackDraft;
   feedbackDraft = null;
   const m = openModal(`
     <form id="feedback-form" autocomplete="off">
-      <div class="modal-head"><h2${feedbackDevelopers ? '' : ` title="${esc(feedbackShots ? tr('The admin of this machine reads it and sees each screenshot whole, as it is. Only what you write and add here is sent.') : tr('The admin of this machine reads it. Only what you write here is sent.'))}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
+      <div class="modal-head"><h2 id="feedback-title"${feedbackDevelopers ? '' : ` title="${esc(feedbackReader())}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
       <div class="modal-body">
-        ${feedbackDevelopers ? `<p class="muted" id="feedback-to">${tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Only what you write and add here is sent.")}</p>` : ''}
+        <p class="muted${feedbackDevelopers ? '' : ' hidden'}" id="feedback-to">${feedbackDevelopers ? feedbackReader() : ''}</p>
         <div class="feedback-kinds">${FEEDBACK_KINDS.map(([v, label], i) => `<label><input type="radio" name="kind" value="${v}"${i ? '' : ' checked'}> ${label}</label>`).join('')}</div>
         <label class="field">${tr('What happened, or what you would like')}<textarea name="text" rows="6" required></textarea></label>
         ${feedbackShots ? `<div class="feedback-shots hidden" id="feedback-shots"></div>
@@ -1484,6 +1488,7 @@ function openFeedback() {
       </div>
     </form>`);
   m._shots = [];
+  m._feedbackTo = feedbackDevelopers ? 'developers' : 'admin'; // the reader this form names, sent with the report
   const f = $('#feedback-form', m);
   if (draft) { f.text.value = draft.text; for (const r of $$('input[name="kind"]', m)) r.checked = r.value === draft.kind; }
   const mine = $('#feedback-mine', m);
@@ -1627,7 +1632,7 @@ async function sendFeedback(m) {
   go.disabled = true;
   said.classList.add('hidden');
   try {
-    const body = { kind: f.kind.value, text: f.text.value };
+    const body = { kind: f.kind.value, text: f.text.value, feedbackTo: m._feedbackTo };
     if (m._shots?.length) {
       try { body.screenshots = await Promise.all(m._shots.map(async (s) => ({ data: await fileBase64(s.file) }))); } catch { return fail(tr("Couldn't read a screenshot. Remove it and add it again.")); }
     }
@@ -1637,6 +1642,19 @@ async function sendFeedback(m) {
     } catch { return fail(kept ? tr("Couldn't send: can't reach botdot. Your text and screenshots are still here.") : tr("Couldn't send: can't reach botdot. Your text is still here.")); }
     if (res.ok) { if (shown()) m.close(); toast(tr('Sent')); return; }
     const data = await res.json().catch(() => ({}));
+    // Feedback goes to another reader than the form named: nothing was sent. The form names the right one, and the owner
+    // sends it again or not.
+    if (res.status === 409 && ['developers', 'admin'].includes(data.feedbackTo)) {
+      feedbackDevelopers = data.feedbackTo === 'developers';
+      if (shown()) {
+        m._feedbackTo = data.feedbackTo;
+        $('#feedback-title', m).title = '';
+        const reader = $('#feedback-to', m);
+        reader.textContent = feedbackReader();
+        reader.classList.remove('hidden');
+      }
+      return fail(feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.") : tr('Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.'));
+    }
     fail(typeof data.error === 'string' && data.error.trim() ? data.error : kept ? tr("Couldn't send ({status}). Your text and screenshots are still here.", { status: res.status }) : tr("Couldn't send ({status}). Your text is still here.", { status: res.status }));
   } finally { go.disabled = false; }
 }

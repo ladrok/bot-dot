@@ -76,6 +76,18 @@ class FirstRunDeskTest {
         assertEquals(2, doorAsks(), "read: not asked again")
     }
 
+    @Test fun feedbackThatGoesToAnotherReaderNowIsNamedByTheFormFromThenOn() = runTest {
+        val desk = FirstRunDesk(botdot().api, backgroundScope, "Europe/Warsaw")
+        desk.saw(features)
+        until("the first reads are in") { desk.state.value.offers != null }
+        assertFalse(desk.state.value.offers!!.developers)
+        desk.feedbackGoesTo(developers = true)
+        assertTrue(desk.state.value.offers!!.developers)
+        assertTrue(desk.state.value.offers!!.feedback, "the rest stays")
+        desk.feedbackGoesTo(developers = false)
+        assertFalse(desk.state.value.offers!!.developers)
+    }
+
     // The Fixed notice (#1569): a report fixed in the version this account runs, said once after What's new, in every app.
     private val fixedId = "0123456789abcdef0123456789abcdef"
 

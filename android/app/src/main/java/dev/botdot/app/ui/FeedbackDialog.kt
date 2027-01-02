@@ -61,12 +61,14 @@ import java.io.InputStream
 /**
  * Feedback (#216, ADR 048), opened beside Settings: Bug or Feature request, and the text, for the admin of this
  * machine, and when the front door takes them ([shotsOn], #223, ADR 048) up to three screenshots, each previewed with a
- * remove button. [developers] (#1566): the front door sends it to botdot's developers, and the form says so. [send] posts it to the front door and throws its sentence on a refusal. A send that fails keeps the
- * form, its text and its screenshots, and says why; one that went says "Sent" and closes. [reports] (#1568): the front door
+ * remove button. [developers] (#1566): the front door sends it to botdot's developers, and the form says so.
+ * [send] posts it to the front door with the reader the form named when Send was pressed, and throws its sentence on a
+ * refusal. [onMoved]: it was refused because someone else reads Feedback now, whom the form then names. A send that fails
+ * keeps the form, its text and its screenshots, and says why; one that went says "Sent" and closes. [reports] (#1568): the front door
  * lists the owner's reports, so "My reports" opens them above the form, which keeps what was typed.
  */
 @Composable
-fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, reports: (suspend () -> Feedback.MyReports)? = null, send: suspend (Feedback.Kind, String, List<ByteArray>) -> Unit, onClose: () -> Unit) {
+fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, reports: (suspend () -> Feedback.MyReports)? = null, send: suspend (kind: Feedback.Kind, text: String, developers: Boolean, shots: List<ByteArray>) -> Unit, onMoved: (developers: Boolean) -> Unit, onClose: () -> Unit) {
     val p = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -77,6 +79,8 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
     var picked by rememberSaveable { mutableStateOf("") }
     val shots = picked.lines().filter { it.isNotBlank() }
     var sending by remember { mutableStateOf(false) } // not saved: a send cut off by a restart is no send
+    // The reader this form names, from when it was opened: only a refusal changes it, never a read behind the form.
+    var named by rememberSaveable { mutableStateOf(developers) }
     var showReports by rememberSaveable { mutableStateOf(false) }
     // While picked files are read (and a large photo scaled down), the screenshots can't change: no add, no remove.
     var reading by remember { mutableStateOf(false) }
@@ -105,7 +109,7 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
         title = { Text(Feedback.TITLE) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-                Text(Feedback.intro(shotsOn, developers))
+                Text(Feedback.intro(shotsOn, named))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s16)) {
                     for (k in Feedback.Kind.entries) Row(
                         Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
@@ -141,14 +145,15 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
         confirmButton = {
             TextButton(enabled = !sending && !reading && text.isNotBlank(), onClick = {
                 sending = true
+                val shown = named
                 scope.launch {
                     runCatching {
                         val read = withContext(Dispatchers.IO) { shots.map { u -> ready[u]?.let { "" to it } ?: readShot(context, Uri.parse(u)) } }
                         read.firstNotNullOfOrNull { (name, bytes) -> Feedback.refusal(name, bytes) }?.let { throw Refused(it) }
-                        send(kind, text, read.map { it.second!! })
+                        send(kind, text, shown, read.map { it.second!! })
                     }
                         .onSuccess { Toast.makeText(context, tr("Sent"), Toast.LENGTH_SHORT).show(); onClose() }
-                        .onError { error = if (it is Refused) it.message else Feedback.failed(it, shots.size) }
+                        .onError { Feedback.movedTo(it)?.let { now -> named = now; onMoved(now) }; error = if (it is Refused) it.message else Feedback.failed(it, shots.size) }
                     sending = false
                 }
             }) { Text(tr("Send"), color = p.text) }

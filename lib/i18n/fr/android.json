@@ -464,6 +464,8 @@
   "At most {max} screenshots go in one report.": "Un signalement peut contenir au plus {max} captures d'écran.",
   "Couldn't send: {why}. Your text and screenshots are still here.": "Envoi impossible : {why}. Ton texte et tes captures d'écran sont toujours là.",
   "can't reach botdot": "botdot est injoignable",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "Pas encore envoyé : les avis vont maintenant aux développeurs de botdot. Renvoie le tien si cela te convient.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "Pas encore envoyé : les avis vont maintenant à l'admin de cette machine. Renvoie le tien si cela te convient.",
   "Couldn't send: {why}. Your text is still here.": "Envoi impossible : {why}. Ton texte est toujours là.",
   "Couldn't read {name}.": "Impossible de lire {name}.",
   "Couldn't load it": "Chargement impossible",

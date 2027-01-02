@@ -73,16 +73,19 @@ class FrontDoorDesk(private val api: Api) {
         for (r in reports) try { api.feedbackFixedSeen(r.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
-    /** Sends a report: null once it went, else the form's sentence ([Feedback.failed]); what was typed stays. */
+    /** A report that did not go: why, as the form says it ([said]), and whether the developers read Feedback now ([developers], else the admin). */
+    data class FeedbackNotSent(val said: String, val developers: Boolean)
+
+    /** Sends a report whose form named this reader ([developers], else the admin): null once it went, else why not ([Feedback.failed]); what was typed stays. */
     @Throws(Exception::class)
-    suspend fun sendFeedback(kind: Feedback.Kind, text: String, shots: List<ByteArray> = emptyList()): String? {
+    suspend fun sendFeedback(kind: Feedback.Kind, text: String, developers: Boolean, shots: List<ByteArray> = emptyList()): FeedbackNotSent? {
         return try {
-            api.sendFeedback(kind, text, shots.take(Feedback.SHOTS_MAX))
+            api.sendFeedback(kind, text, developers, shots.take(Feedback.SHOTS_MAX))
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Feedback.failed(e, shots.size)
+            FeedbackNotSent(Feedback.failed(e, shots.size), Feedback.movedTo(e) ?: developers)
         }
     }
 }

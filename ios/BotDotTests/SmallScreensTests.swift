@@ -50,7 +50,7 @@ final class SmallScreensShots: XCTestCase {
             })
         }
         needs.stop()
-        try await shot(dir, "feedback", FeedbackView(api: api, shotsOn: false, developers: true, reports: true, sent: {}))
+        try await shot(dir, "feedback", FeedbackView(api: api, shotsOn: false, developers: true, reports: true, moved: { _ in }, sent: {}))
         try await shot(dir, "my-reports", MyReportsView(api: api))
         let fixed = try await FrontDoorDesk(api: api).fixedNotices()
         try await shot(dir, "fixed", FixedNoticeSheet(reports: fixed, close: {}))

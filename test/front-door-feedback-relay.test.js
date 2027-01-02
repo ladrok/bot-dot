@@ -129,6 +129,59 @@ test('the admin turns it on: one registration, the token kept at mode 600, and t
   assert.equal(m.relay.registered, 1);
 });
 
+test('a form that showed another reader than the one Feedback goes to now is refused, both ways, and nothing is kept or sent', async () => {
+  const m = await withAdmin();
+  const bea = await m.owner('bea');
+  const send = (feedbackTo, text) => bea.post('/front-door/feedback', { kind: 'bug', text, screenshots: [{ data: PNG.toString('base64') }], feedbackTo });
+  // The form was opened while the admin read it, and the admin turned the switch on before Send.
+  await flip(m, true);
+  const toAdmin = await send('admin', 'Written for the admin');
+  assert.equal(toAdmin.status, 409, toAdmin.text);
+  assert.equal(toAdmin.data.feedbackTo, 'developers', 'the answer names who reads it now');
+  assert.match(toAdmin.data.error, /botdot's developers/);
+  // And the other way.
+  await flip(m, false);
+  const toDevelopers = await send('developers', 'Written for the developers');
+  assert.equal(toDevelopers.status, 409, toDevelopers.text);
+  assert.equal(toDevelopers.data.feedbackTo, 'admin');
+  assert.match(toDevelopers.data.error, /the admin of this machine/);
+  assert.equal((await send('nobody', 'An odd word')).status, 409);
+  assert.deepEqual(keptFile(m.door), [], 'nothing was kept');
+  assert.deepEqual((await m.ann.get('/admin/feedback')).data.reports, []);
+  // Sent again with the right reader, it goes there.
+  assert.equal((await send('admin', 'Right for the admin')).status, 201);
+  await flip(m, true);
+  assert.equal((await send('developers', 'Right for the developers')).status, 201);
+  await waitFor(() => m.relay.reports().length > 0, { what: 'the report to reach the relay' });
+  assert.deepEqual(m.relay.reports().map((r) => r.body.text), ['Right for the developers']);
+  assert.deepEqual((await m.ann.get('/admin/feedback')).data.reports.map((r) => r.text), ['Right for the admin']);
+});
+
+test('a switch turned while a report is on its way counts: the reader is the one when the whole report has come', async () => {
+  const m = await withAdmin();
+  const bea = await m.owner('bea');
+  const body = JSON.stringify({ kind: 'bug', text: 'A slow upload', feedbackTo: 'admin' });
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: m.door.port, method: 'POST', path: '/front-door/feedback', headers: {
+      Host: new URL(m.door.origin).host, Cookie: bea.cookie(), 'X-Bot-Dot': '1', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Expect: '100-continue',
+    } }, (res) => { res.resume(); resolve(res.statusCode); });
+    req.on('error', reject);
+    // The front door has the headers and waits for the body: now the admin turns the switch on.
+    req.on('continue', async () => { try { await flip(m, true); req.end(body); } catch (e) { reject(e); } });
+    req.flushHeaders();
+  });
+  assert.equal(status, 409);
+  assert.deepEqual(keptFile(m.door), []);
+});
+
+test('an older app, which does not say which reader it showed, still sends', async () => {
+  const m = await withAdmin();
+  const bea = await m.owner('bea');
+  assert.equal((await bea.post('/front-door/feedback', { kind: 'bug', text: 'To the admin' })).status, 201);
+  await flip(m, true);
+  assert.equal((await bea.post('/front-door/feedback', { kind: 'bug', text: 'To the developers' })).status, 201);
+});
+
 test('a report goes to the relay with only its kind, text, app, version and screenshots, the names replaced, and is not on the admin page', async () => {
   const m = await withAdmin();
   const earlier = await m.owner('cal', ['Mailer', 'Tax Helper']);

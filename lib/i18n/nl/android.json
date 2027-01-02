@@ -454,6 +454,8 @@
   "At most {max} screenshots go in one report.": "Er passen maximaal {max} schermafbeeldingen in één melding.",
   "Couldn't send: {why}. Your text and screenshots are still here.": "Kon niet versturen: {why}. Je tekst en schermafbeeldingen staan er nog.",
   "can't reach botdot": "botdot is niet bereikbaar",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "Nog niet verstuurd: feedback gaat nu naar de ontwikkelaars van botdot. Verstuur het opnieuw als je dat goed vindt.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "Nog niet verstuurd: feedback gaat nu naar de beheerder van deze machine. Verstuur het opnieuw als je dat goed vindt.",
   "Couldn't send: {why}. Your text is still here.": "Kon niet versturen: {why}. Je tekst staat er nog.",
   "Couldn't read {name}.": "Kon {name} niet lezen.",
   "Couldn't load it": "Kon het niet laden",

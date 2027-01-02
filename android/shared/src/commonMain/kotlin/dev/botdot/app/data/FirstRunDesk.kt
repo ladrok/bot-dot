@@ -96,6 +96,11 @@ class FirstRunDesk(
         scope.launch { quiet { WhatsNew.seen(api, shown) } }
     }
 
+    /** A report was refused because Feedback goes to another reader now ([FrontDoorDesk.FeedbackNotSent]): the form names that one. */
+    fun feedbackGoesTo(developers: Boolean) {
+        _state.update { s -> s.copy(offers = s.offers?.copy(developers = developers)) }
+    }
+
     /** The Fixed notices still to say, asked only where the front door keeps the owner's reports. */
     private suspend fun fixedOf(offers: FrontDoorOffers?): List<Feedback.Report> =
         if (offers?.reports == true) FrontDoorDesk(api).fixedNotices() else emptyList()

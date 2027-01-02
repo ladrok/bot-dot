@@ -1386,6 +1386,8 @@
   "Fixed: your report from {date}": "Solucionado: tu informe del {date}",
   "Couldn't send: {why}. Your text and screenshots are still here.": "No se pudo enviar: {why}. Tu texto y tus capturas siguen aquí.",
   "can't reach botdot": "no se puede conectar con botdot",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "Aún no se ha enviado: los comentarios llegan ahora a los desarrolladores de botdot. Envía el tuyo otra vez si te parece bien.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "Aún no se ha enviado: los comentarios llegan ahora al administrador de esta máquina. Envía el tuyo otra vez si te parece bien.",
   "Couldn't send: {why}. Your text is still here.": "No se pudo enviar: {why}. Tu texto sigue aquí.",
   "Couldn't read {name}.": "No se pudo leer {name}.",
   "{name} isn't a PNG, JPEG or WebP picture.": "{name} no es una imagen PNG, JPEG ni WebP.",

@@ -136,6 +136,9 @@ final class HomeModel {
     /// The Fixed notice closed, any way: its reports are seen, here and in every other app.
     func fixedClosed() { firstRunDesk.fixedClosed() }
 
+    /// A report was refused because Feedback goes to another reader now: the form names that one (the developers, else the admin).
+    func feedbackGoesTo(developers: Bool) { firstRunDesk.feedbackGoesTo(developers: developers) }
+
     /// Allow or No on a Needs you row that asks for a permission; why not, when it didn't go.
     func answer(_ permission: String, yes: Bool) async {
         do {

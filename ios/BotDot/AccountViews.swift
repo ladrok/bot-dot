@@ -72,6 +72,8 @@ struct FeedbackView: View {
     let shotsOn: Bool
     let developers: Bool
     let reports: Bool
+    /// Refused because Feedback goes to another reader now (the developers, else the admin): the form then names that one.
+    let moved: (Bool) -> Void
     let sent: () -> Void
     @State private var showReports = false
     @State private var kind = Feedback.Kind.bug
@@ -158,9 +160,14 @@ struct FeedbackView: View {
     private func send() {
         sending = true
         let all = shots.map(bytes)
+        let named = developers // the reader the form names as Send is tapped
         Task {
             let failed: String?
-            do { failed = try await FrontDoorDesk(api: api).sendFeedback(kind: kind, text: text, shots: all) } catch { failed = error.localizedDescription }
+            do {
+                let not = try await FrontDoorDesk(api: api).sendFeedback(kind: kind, text: text, developers: named, shots: all)
+                if let not, not.developers != named { moved(not.developers) }
+                failed = not?.said
+            } catch { failed = error.localizedDescription }
             sending = false
             if let failed { error = failed } else { dismiss(); sent() }
         }

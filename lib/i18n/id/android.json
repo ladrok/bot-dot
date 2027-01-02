@@ -444,6 +444,8 @@
   "At most {max} screenshots go in one report.": "Maksimal {max} tangkapan layar per laporan.",
   "Couldn't send: {why}. Your text and screenshots are still here.": "Gagal mengirim: {why}. Teks dan tangkapan layarmu masih ada di sini.",
   "can't reach botdot": "tidak bisa terhubung ke botdot",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "Belum terkirim: masukan sekarang dikirim ke developer botdot. Kirim lagi kalau kamu setuju.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "Belum terkirim: masukan sekarang dikirim ke admin mesin ini. Kirim lagi kalau kamu setuju.",
   "Couldn't send: {why}. Your text is still here.": "Gagal mengirim: {why}. Teksmu masih ada di sini.",
   "Couldn't read {name}.": "Gagal membaca {name}.",
   "Couldn't load it": "Gagal memuat",

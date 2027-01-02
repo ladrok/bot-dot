@@ -444,6 +444,8 @@
   "At most {max} screenshots go in one report.": "피드백 하나에 스크린샷은 최대 {max}장이에요.",
   "Couldn't send: {why}. Your text and screenshots are still here.": "보내지 못했어요: {why}. 쓴 내용과 스크린샷은 그대로 있어요.",
   "can't reach botdot": "botdot에 연결할 수 없음",
+  "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.": "아직 보내지 않았어요. 이제 피드백은 botdot 개발자에게 전달돼요. 괜찮다면 다시 보내 주세요.",
+  "Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.": "아직 보내지 않았어요. 이제 피드백은 이 컴퓨터의 관리자에게 전달돼요. 괜찮다면 다시 보내 주세요.",
   "Couldn't send: {why}. Your text is still here.": "보내지 못했어요: {why}. 쓴 내용은 그대로 있어요.",
   "Couldn't read {name}.": "{name}을(를) 읽지 못했어요.",
   "Couldn't load it": "불러오지 못했어요",

@@ -63,7 +63,7 @@ class FeedbackTest {
     @Test fun sendsTheKindAndTheTextToTheFrontDoor() = runBlocking {
         for ((kind, text) in listOf(Feedback.Kind.BUG to "Approve button does nothing on my phone", Feedback.Kind.FEATURE to "Add a dark theme")) {
             door.enqueue(json("""{"ok":true,"id":"${"a".repeat(32)}"}""", 201))
-            api.sendFeedback(kind, text)
+            api.sendFeedback(kind, text, developers = false)
             val r = door.takeRequest()
             assertEquals("POST" to "/front-door/feedback", r.method to r.target)
             assertEquals("1", r.headers["X-Bot-Dot"])
@@ -74,13 +74,28 @@ class FeedbackTest {
         assertEquals(listOf("Bug", "Feature request"), Feedback.Kind.entries.map { it.label })
     }
 
+    @Test fun sendsTheReaderTheFormNamedAndHearsWhoReadsItNow() = runBlocking {
+        for ((developers, named, now) in listOf(Triple(false, "admin", "developers"), Triple(true, "developers", "admin"))) {
+            door.enqueue(json("""{"error":"Not sent yet.","feedbackTo":"$now"}""", 409))
+            try { api.sendFeedback(Feedback.Kind.BUG, "Who reads it?", developers); fail("refused") } catch (e: ApiException) {
+                assertEquals(!developers, Feedback.movedTo(e))
+                assertTrue(Feedback.failed(e), Feedback.failed(e).startsWith(if (developers) "Not sent yet: Feedback now goes to the admin of this machine." else "Not sent yet: Feedback now goes to botdot's developers."))
+            }
+            assertEquals(named, Api.JSON.parseToJsonElement(door.takeRequest().body!!.utf8()).jsonObject["feedbackTo"]!!.jsonPrimitive.content)
+        }
+        for ((code, body) in listOf(409 to """{"error":"Busy."}""", 409 to """{"error":"Odd.","feedbackTo":"someone"}""", 503 to """{"error":"Later.","feedbackTo":"admin"}""")) {
+            door.enqueue(json(body, code))
+            try { api.sendFeedback(Feedback.Kind.BUG, "x", developers = false); fail("refused") } catch (e: ApiException) { assertEquals(body, null, Feedback.movedTo(e)) }
+        }
+    }
+
     @Test fun aRefusalSaysTheFrontDoorsSentenceAndAFailedSendSaysTheTextStays() = runBlocking {
         door.enqueue(json("""{"error":"You sent 10 reports in the last hour. Try again later."}""", 429))
-        try { api.sendFeedback(Feedback.Kind.BUG, "Again"); fail("refused") } catch (e: ApiException) {
+        try { api.sendFeedback(Feedback.Kind.BUG, "Again", developers = false); fail("refused") } catch (e: ApiException) {
             assertEquals("You sent 10 reports in the last hour. Try again later.", Feedback.failed(e))
         }
         door.close()
-        try { api.sendFeedback(Feedback.Kind.BUG, "Server down"); fail("no server") } catch (e: ApiException) {
+        try { api.sendFeedback(Feedback.Kind.BUG, "Server down", developers = false); fail("no server") } catch (e: ApiException) {
             val said = Feedback.failed(e)
             assertTrue(said, said.startsWith("Couldn't send: Can't reach botdot"))
             assertTrue(said, said.endsWith("Your text is still here."))
@@ -128,14 +143,14 @@ class FeedbackTest {
 
     @Test fun sendsTheScreenshotsAsBase64WithTheTextAndSaysTheyStayWhenItFails() = runBlocking {
         door.enqueue(json("""{"ok":true,"id":"${"b".repeat(32)}"}""", 201))
-        api.sendFeedback(Feedback.Kind.BUG, "Approve button does nothing", listOf(png, jpeg))
+        api.sendFeedback(Feedback.Kind.BUG, "Approve button does nothing", developers = false, shots = listOf(png, jpeg))
         val body = Api.JSON.parseToJsonElement(door.takeRequest().body!!.utf8()).jsonObject
         val shots = body["screenshots"]!!.jsonArray.map { java.util.Base64.getDecoder().decode(it.jsonObject["data"]!!.jsonPrimitive.content) }
         assertTrue(shots[0].contentEquals(png))
         assertTrue(shots[1].contentEquals(jpeg))
-        assertFalse("none: the body is as before", Feedback.body(Feedback.Kind.BUG, "x").containsKey("screenshots"))
+        assertFalse("none: the body is as before", Feedback.body(Feedback.Kind.BUG, "x", developers = false).containsKey("screenshots"))
         door.close()
-        try { api.sendFeedback(Feedback.Kind.BUG, "Down", listOf(png)); fail("no server") } catch (e: ApiException) {
+        try { api.sendFeedback(Feedback.Kind.BUG, "Down", developers = false, shots = listOf(png)); fail("no server") } catch (e: ApiException) {
             assertTrue(Feedback.failed(e, shots = 1).endsWith("Your text and screenshots are still here."))
         }
     }

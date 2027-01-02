@@ -62,9 +62,10 @@ import kotlinx.serialization.json.add
  * An error botdot explained in words ({ "error": "…" }), or a connection problem. [status]: the answer's, 0 without
  * one. [said]: the message is botdot's own sentence. [sent]: without an answer, whether the request had gone out
  * when the connection failed, so botdot may have taken it. [state]: the word botdot gave the error beside its words
- * ({ "state": "pc-away" }), or null.
+ * ({ "state": "pc-away" }), or null. [feedbackTo]: who reads Feedback now, on the front door's refusal of a report whose
+ * form named another reader ([Feedback.movedTo]).
  */
-class ApiException(message: String, val status: Int = 0, val said: Boolean = false, val sent: Boolean = false, val state: String? = null) : IOException(message) {
+class ApiException(message: String, val status: Int = 0, val said: Boolean = false, val sent: Boolean = false, val state: String? = null, val feedbackTo: String? = null) : IOException(message) {
     companion object {
         /** The `state` of a 409 while the owner's own PC is away (ADR 334): there is nothing to start from here. */
         const val PC_AWAY = "pc-away"
@@ -208,7 +209,8 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
             val code = res.status.value
             val msg = runCatching { json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()?.trim()?.ifEmpty { null }
             val state = runCatching { json.parseToJsonElement(body).jsonObject["state"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()?.ifEmpty { null }
-            throw ApiException(msg ?: statusWords(code), code, said = msg != null, state = state)
+            val feedbackTo = runCatching { json.parseToJsonElement(body).jsonObject["feedbackTo"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()
+            throw ApiException(msg ?: statusWords(code), code, said = msg != null, state = state, feedbackTo = feedbackTo)
         }
         return body
     }
@@ -268,9 +270,10 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
 
     /**
      * Feedback (#216): a bug or a feature request for the admin of this machine, with screenshots (#223) when the front
-     * door takes them. A refusal throws the front door's sentence.
+     * door takes them. [developers]: the reader the form named ([Feedback.intro]), which the front door checks. A refusal
+     * throws the front door's sentence, or that Feedback goes to another reader now ([Feedback.movedTo]).
      */
-    suspend fun sendFeedback(kind: Feedback.Kind, text: String, shots: List<ByteArray> = emptyList()) { door("/front-door/feedback", Feedback.body(kind, text, shots)) }
+    suspend fun sendFeedback(kind: Feedback.Kind, text: String, developers: Boolean, shots: List<ByteArray> = emptyList()) { door("/front-door/feedback", Feedback.body(kind, text, developers, shots)) }
 
     /** A managed machine's owner turns Feedback to the developers on or off for their account (#1571). A refusal throws the front door's sentence. */
     suspend fun setFeedbackToDevelopers(on: Boolean) { door("/front-door/feedback-to-developers", buildJsonObject { put("on", on) }) }

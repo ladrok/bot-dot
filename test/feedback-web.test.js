@@ -28,7 +28,9 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   const mineButton = element();
   const list = element({}, { innerHTML: '<li>Loading…</li>' });
   const newButton = element();
-  const modal = element({ '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
+  const reader = element(); // the form's line that says who reads it
+  const title = element();
+  const modal = element({ '#feedback-to': reader, '#feedback-title': title, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
     open: false, close() { modal.open = false; for (const fn of modal.listeners.close || []) fn(); modal.listeners.close = []; },
   });
   const ctx = vm.createContext({
@@ -47,7 +49,7 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   });
   vm.runInContext(`${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
     Object.assign(this, { showAdminLink, openFeedback, sendFeedback, addFeedbackShots, openMyReports, showFixedNotice });`, ctx);
-  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton };
+  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, title };
 }
 
 test('web: the Feedback icon shows when the front door says Feedback goes to an admin page, and only then', async () => {
@@ -74,7 +76,7 @@ test('web: the form sends the kind and the text to the front door, says Sent and
     assert.equal(url, '/front-door/feedback', "the front door's own route, not botdot's /api");
     assert.equal(opts.method, 'POST');
     assert.equal(opts.headers['X-Bot-Dot'], '1');
-    assert.deepEqual(JSON.parse(opts.body), { kind, text });
+    assert.deepEqual(JSON.parse(opts.body), { kind, text, feedbackTo: 'admin' }, 'with the reader the form named');
     assert.equal(p.modal.open, false);
     assert.deepEqual(p.toasts, [['Sent', false]]);
   }
@@ -202,6 +204,51 @@ test('web: when the front door sends Feedback to botdot\'s developers the form s
     assert.match(p.modal.html, /The admin of this machine reads it/);
     assert.doesNotMatch(p.modal.html, /developers read it/);
   }
+});
+
+test('web: Feedback that goes to another reader since the form was opened is not sent; the form keeps the text and the screenshots, names the right reader, and sends again', async () => {
+  const ADMIN = /^The admin of this machine reads it/, DEVELOPERS = /^botdot's developers read it\. Its text may be published/;
+  for (const [before, now, reads, says] of [['admin', 'developers', DEVELOPERS, /goes to botdot's developers/], ['developers', 'admin', ADMIN, /goes to the admin of this machine/]]) {
+    let moved = true;
+    const p = page({
+      session: answer(200, { feedback: true, feedbackTo: before, feedbackScreenshots: true }),
+      fetch: (...a) => (moved ? answer(409, { error: "The front door's own words", feedbackTo: now }) : answer(201, { ok: true }))(...a),
+    });
+    await p.ctx.showAdminLink();
+    p.ctx.openFeedback();
+    p.ctx.addFeedbackShots(p.modal, [file('a.png', 'image/png')]);
+    await p.ctx.sendFeedback(p.modal);
+    assert.equal(JSON.parse(p.calls.at(-1)[1].body).feedbackTo, before);
+    assert.equal(p.modal.open, true);
+    assert.equal(p.form.text.value, 'Approve button does nothing on my phone');
+    assert.equal(p.modal._shots.length, 1);
+    assert.match(p.reader.textContent, reads);
+    assert.equal(p.reader.classList.contains('hidden'), false);
+    assert.equal(p.title.title, '', 'the title no longer names the reader of before');
+    assert.match(p.said.textContent, says);
+    assert.equal(p.said.classList.contains('hidden'), false);
+    assert.deepEqual(p.toasts, []);
+    assert.equal(p.send.disabled, false);
+    // Sent again, it says the reader shown now; a form opened after that names it too.
+    moved = false;
+    await p.ctx.sendFeedback(p.modal);
+    const again = JSON.parse(p.calls.at(-1)[1].body);
+    assert.equal(again.feedbackTo, now);
+    assert.equal(again.screenshots.length, 1);
+    assert.equal(p.modal.open, false);
+    p.ctx.openFeedback();
+    assert.match(p.modal.html, now === 'developers' ? /developers read it/ : /The admin of this machine reads it/);
+  }
+});
+
+test('web: the form sends the reader it named, also when the page has heard of another one since', async () => {
+  const p = page();
+  p.ctx.openFeedback();
+  const later = page({ session: answer(200, { feedback: true, feedbackTo: 'developers' }) });
+  p.ctx.fetch = later.ctx.fetch;
+  await p.ctx.showAdminLink();
+  await p.ctx.sendFeedback(p.modal);
+  assert.equal(JSON.parse(later.calls.at(-1)[1].body).feedbackTo, 'admin');
 });
 
 // ---------- My reports (#1568) ----------

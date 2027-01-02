@@ -97,7 +97,12 @@ test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback t
 test('App Privacy declares the email address a saved login can hold', () => {
   const types = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/VaultTypes.kt'), 'utf8');
   assert.match(types, /Type\(LOGIN, tr\("Login"\), tr\("Username or email"\)/, 'the field that asks for it');
-  assert.match(read('connect-answers.md'), /\| Contact Info → Email Address [^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
+  // The labels from before the server kept types, in a login request's card and in the editor.
+  assert.match(types, /fun requestFields\([^\n]*\n\s*if \(!shows\(features\)\) return Fields\(tr\("Username or email"\)/, 'the card, with an older server');
+  assert.match(types, /fun editorFields\([^\n]*\n\s*if \(!shows\(features\)\) return Fields\(tr\("Username, email or token ID"\)/, 'the editor, with an older server');
+  const answers = read('connect-answers.md');
+  assert.doesNotMatch(answers, /Not collected: contact info/);
+  assert.match(answers, /\| Contact Info → Email Address [^\n]*"Username or email"[^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
   assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('EmailAddress'));
 });
 

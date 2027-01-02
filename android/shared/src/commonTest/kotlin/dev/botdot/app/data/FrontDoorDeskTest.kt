@@ -204,13 +204,39 @@ class FrontDoorDeskTest {
 
     @Test fun feedbackGoesToTheFrontDoorAndAFailureKeepsTheText() = runTest {
         val f = door("{}") { 200 to "{}" }
-        assertNull(FrontDoorDesk(f.api).sendFeedback(Feedback.Kind.FEATURE, "Dark mode"))
+        assertNull(FrontDoorDesk(f.api).sendFeedback(Feedback.Kind.FEATURE, "Dark mode", developers = false))
         val sent = f.posts().single()
         assertEquals("/front-door/feedback", sent.path)
-        assertEquals("""{"kind":"feature","text":"Dark mode"}""", sent.body)
+        assertEquals("""{"kind":"feature","text":"Dark mode","feedbackTo":"admin"}""", sent.body)
         val refused = door("{}") { 429 to """{"error":"Too many reports today."}""" }
-        assertEquals("Too many reports today.", FrontDoorDesk(refused.api).sendFeedback(Feedback.Kind.BUG, "It broke"))
+        assertEquals(FrontDoorDesk.FeedbackNotSent("Too many reports today.", developers = true), FrontDoorDesk(refused.api).sendFeedback(Feedback.Kind.BUG, "It broke", developers = true))
         val away = door("{}") { 502 to "" }
-        assertTrue(FrontDoorDesk(away.api).sendFeedback(Feedback.Kind.BUG, "It broke")!!.endsWith("Your text is still here."))
+        assertTrue(FrontDoorDesk(away.api).sendFeedback(Feedback.Kind.BUG, "It broke", developers = false)!!.said.endsWith("Your text is still here."))
+    }
+
+    @Test fun feedbackThatGoesToAnotherReaderNowIsNotSentAndTheFormHearsWhich() = runTest {
+        for (named in listOf(true, false)) {
+            val now = if (named) "admin" else "developers"
+            val f = door("{}") { 409 to """{"error":"Not sent yet.","feedbackTo":"$now"}""" }
+            val not = FrontDoorDesk(f.api).sendFeedback(Feedback.Kind.BUG, "It broke", developers = named)!!
+            assertEquals(!named, not.developers)
+            assertTrue(not.said.startsWith(if (named) "Not sent yet: Feedback now goes to the admin" else "Not sent yet: Feedback now goes to botdot's developers"), not.said)
+        }
+    }
+
+    @Test fun aNewReaderNeedsAYesOfItsOwnForThatReader() {
+        val form = Feedback.Reader(developers = false)
+        assertTrue(form.maySend)
+        val moved = form.moved(developers = true)
+        assertTrue(moved.asks && moved.developers)
+        assertFalse(moved.maySend, "Send waits")
+        assertEquals("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.", moved.notice)
+        assertEquals("Yes, send it to botdot's developers", moved.yes)
+        assertTrue(moved.agree(true).maySend)
+        assertFalse(moved.agree(true).agree(false).maySend)
+        val back = moved.agree(true).moved(developers = false)
+        assertFalse(back.maySend, "a yes to the one before is none to this one")
+        assertEquals("Not sent yet: Feedback now goes to the admin of this machine.", back.notice)
+        assertEquals("Yes, send it to the admin of this machine", back.yes)
     }
 }

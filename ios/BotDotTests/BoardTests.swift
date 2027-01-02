@@ -148,6 +148,31 @@ final class AccountTests: XCTestCase {
         XCTAssertNil(offers, "not read: Feedback and Delete account aren't hidden for good")
     }
 
+    /// The readers each send of a Feedback form named.
+    private final class Readers { var readers: [Bool] = [] }
+
+    func testFeedbackGoesToAReaderTheFormDidNotNameOnlyAfterAYesOfItsOwn() async throws {
+        for named in [false, true] {
+            let form = FeedbackSend(developers: named)
+            let heard = Readers()
+            let moved: @MainActor (Bool) async throws -> FrontDoorDesk.FeedbackNotSent? = { heard.readers.append($0); await Task.yield(); return FrontDoorDesk.FeedbackNotSent(said: "Not sent yet", developers: !named) }
+            // A double tap: the second while the first is on its way, a third after the refusal.
+            let first = Task { await form.send(moved) }, second = Task { await form.send(moved) }
+            let went = [await first.value, await second.value]
+            XCTAssertEqual(went, [false, false])
+            let third = await form.send(moved)
+            XCTAssertFalse(third)
+            XCTAssertEqual(heard.readers, [named], "only the refused one")
+            XCTAssertEqual(form.reader.developers, !named)
+            XCTAssertTrue(form.reader.asks)
+            XCTAssertFalse(form.canSend)
+            form.agree(true)
+            let yes = await form.send { heard.readers.append($0); return nil }
+            XCTAssertTrue(yes)
+            XCTAssertEqual(heard.readers, [named, !named])
+        }
+    }
+
     func testDeleteSendsNothingUntilTheNameIsTyped() async throws {
         let d = try await FrontDoorDesk(api: api).delete(account: "ann", typed: "an")
         XCTAssertFalse(d.done)

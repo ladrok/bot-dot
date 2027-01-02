@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, postHeld } = require('./front-door-helpers');
 
 const SETUP_KEY = crypto.randomBytes(32).toString('base64url');
 const TERMS = { FRONT_DOOR_TERMS_URL: 'https://botdot.example/terms', FRONT_DOOR_PRIVACY_URL: 'https://botdot.example/privacy', FRONT_DOOR_TERMS_VERSION: '2026-11' };
@@ -66,6 +66,24 @@ test("yes shows Feedback to the developers and sends reports through the outbox,
   assert.equal(answerOf(door, 'owner'), false);
   const audit = fs.readFileSync(path.join(door.data, 'audit.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.action === 'feedback-developers');
   assert.deepEqual(audit.map((e) => [e.account, e.detail]), [['owner', 'on · in Settings'], ['owner', 'off · in Settings']]);
+});
+
+test('a managed machine refuses a report whose form named another reader, or none, and one whose owner said no while it was on its way; nothing is written', async () => {
+  const { door } = await managed();
+  const { b } = await signUp(door, `/sign-up/${SETUP_KEY}`, { name: 'owner' });
+  assert.equal((await b.post('/front-door/feedback-to-developers', { on: true })).status, 200);
+  const kept = () => JSON.parse(fs.readFileSync(path.join(door.data, 'front-door.json'), 'utf8')).feedback;
+  for (const feedbackTo of ['admin', '', null, 0, false, ['developers']]) {
+    const r = await b.post('/front-door/feedback', { kind: 'bug', text: 'For someone else', feedbackTo });
+    assert.deepEqual([r.status, r.data.feedbackTo], [409, 'developers'], JSON.stringify(feedbackTo));
+  }
+  const late = await postHeld(door, b, '/front-door/feedback', { kind: 'bug', text: 'A slow upload', feedbackTo: 'developers' }, () => b.post('/front-door/feedback-to-developers', { on: false }));
+  assert.equal(late, 404, 'no reader by the time it came');
+  assert.deepEqual(kept(), []);
+  assert.deepEqual(outbox(door), []);
+  await b.post('/front-door/feedback-to-developers', { on: true });
+  assert.equal((await b.post('/front-door/feedback', { kind: 'bug', text: 'For the developers', feedbackTo: 'developers' })).status, 201);
+  assert.equal(outbox(door).length, 1);
 });
 
 test("the answer is the owner's own: no session, no header, no boolean, and an account's answer is not another's", async () => {

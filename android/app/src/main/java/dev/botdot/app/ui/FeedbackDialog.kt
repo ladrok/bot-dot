@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,12 +68,14 @@ import java.io.InputStream
 /**
  * Feedback (#216, ADR 048), opened beside Settings: Bug or Feature request, and the text, for the admin of this
  * machine, and when the front door takes them ([shotsOn], #223, ADR 048) up to three screenshots, each previewed with a
- * remove button. [developers] (#1566): the front door sends it to botdot's developers, and the form says so. [send] posts it to the front door and throws its sentence on a refusal. A send that fails keeps the
- * form, its text and its screenshots, and says why; one that went says "Sent" and closes. [reports] (#1568): the front door
+ * remove button. [developers] (#1566): the front door sends it to botdot's developers, and the form says so.
+ * [send] posts it to the front door with the reader the form named when Send was pressed, and throws its sentence on a
+ * refusal. [onMoved]: it was refused because someone else reads Feedback now, whom the form then names. A send that fails
+ * keeps the form, its text and its screenshots, and says why; one that went says "Sent" and closes. [reports] (#1568): the front door
  * lists the owner's reports, so "My reports" opens them above the form, which keeps what was typed.
  */
 @Composable
-fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, reports: (suspend () -> Feedback.MyReports)? = null, send: suspend (Feedback.Kind, String, List<ByteArray>) -> Unit, onClose: () -> Unit) {
+fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, reports: (suspend () -> Feedback.MyReports)? = null, send: suspend (kind: Feedback.Kind, text: String, developers: Boolean, shots: List<ByteArray>) -> Unit, onMoved: (developers: Boolean) -> Unit, onClose: () -> Unit) {
     val p = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -77,6 +86,12 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
     var picked by rememberSaveable { mutableStateOf("") }
     val shots = picked.lines().filter { it.isNotBlank() }
     var sending by remember { mutableStateOf(false) } // not saved: a send cut off by a restart is no send
+    // The reader this form names, from when it was opened: only a refusal changes it, never a read behind the form.
+    var reader by rememberSaveable(stateSaver = listSaver(save = { listOf(it.developers, it.asks, it.agreed) }, restore = { Feedback.Reader(it[0], it[1], it[2]) })) {
+        mutableStateOf(Feedback.Reader(developers))
+    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(reader.asks, reader.developers) { if (reader.asks) scroll.animateScrollTo(0) } // the question is at the top
     var showReports by rememberSaveable { mutableStateOf(false) }
     // While picked files are read (and a large photo scaled down), the screenshots can't change: no add, no remove.
     var reading by remember { mutableStateOf(false) }
@@ -104,8 +119,17 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
         onDismissRequest = { if (!sending) onClose() },
         title = { Text(Feedback.TITLE) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-                Text(Feedback.intro(shotsOn, developers))
+            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                // A pane: TalkBack reads its title when it comes up.
+                if (reader.asks) Column(Modifier.fillMaxWidth().semantics { paneTitle = reader.notice }) {
+                    Text(reader.notice, color = p.err)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(reader.agreed, enabled = !sending, role = Role.Checkbox) { reader = reader.agree(it) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s8)) {
+                        Checkbox(reader.agreed, null, enabled = !sending)
+                        Text(reader.yes)
+                    }
+                }
+                Text(Feedback.intro(shotsOn, reader.developers))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s16)) {
                     for (k in Feedback.Kind.entries) Row(
                         Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
@@ -134,21 +158,27 @@ fun FeedbackDialog(shotsOn: Boolean = false, developers: Boolean = false, report
                         Text(tr("Add screenshot"), color = p.text)
                     }
                 }
-                error?.let { Text(it, color = p.err) }
+                error?.let { Text(it, color = p.err, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 if (reports != null) TextButton(onClick = { showReports = true }) { Text(tr("My reports"), color = p.text) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !sending && !reading && text.isNotBlank(), onClick = {
+            TextButton(enabled = !sending && !reading && text.isNotBlank() && reader.maySend, onClick = {
+                if (sending || !reader.maySend) return@TextButton // a second tap before the button is drawn disabled
                 sending = true
+                val shown = reader.developers
                 scope.launch {
                     runCatching {
                         val read = withContext(Dispatchers.IO) { shots.map { u -> ready[u]?.let { "" to it } ?: readShot(context, Uri.parse(u)) } }
                         read.firstNotNullOfOrNull { (name, bytes) -> Feedback.refusal(name, bytes) }?.let { throw Refused(it) }
-                        send(kind, text, read.map { it.second!! })
+                        send(kind, text, shown, read.map { it.second!! })
                     }
                         .onSuccess { Toast.makeText(context, tr("Sent"), Toast.LENGTH_SHORT).show(); onClose() }
-                        .onError { error = if (it is Refused) it.message else Feedback.failed(it, shots.size) }
+                        .onError {
+                            val now = Feedback.movedTo(it)
+                            if (now != null) { reader = reader.moved(now); onMoved(now) }
+                            error = if (now != null) null else if (it is Refused) it.message else Feedback.failed(it, shots.size)
+                        }
                     sending = false
                 }
             }) { Text(tr("Send"), color = p.text) }

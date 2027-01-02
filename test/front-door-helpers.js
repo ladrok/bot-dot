@@ -188,4 +188,16 @@ function updateAnswers({ idle = () => true, quietHours = { start: 22, end: 7, ti
   };
 }
 
-module.exports = { startFrontDoor, standIn, seenOf, ownSeen, zoneWhere, updateAnswers };
+// A POST to the front door by the browser `b` whose body is held back: `meanwhile` runs once the front door has the
+// headers and waits for the body. Resolves with the answer's status.
+const postHeld = (door, b, p, body, meanwhile) => new Promise((resolve, reject) => {
+  const text = JSON.stringify(body);
+  const req = http.request({ host: '127.0.0.1', port: door.port, method: 'POST', path: p, headers: {
+    Host: new URL(door.origin).host, Cookie: b.cookie(), 'X-Bot-Dot': '1', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text), Expect: '100-continue',
+  } }, (res) => { res.resume(); resolve(res.statusCode); });
+  req.on('error', reject);
+  req.on('continue', async () => { try { await meanwhile(); req.end(text); } catch (e) { reject(e); } });
+  req.flushHeaders();
+});
+
+module.exports = { postHeld, startFrontDoor, standIn, seenOf, ownSeen, zoneWhere, updateAnswers };

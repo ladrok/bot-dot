@@ -190,7 +190,7 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         fixedNotices = emptyList()
         scope.launch { api?.let { dev.botdot.app.data.FrontDoorDesk(it).fixedSeen(shown) } }
     })
-    if (feedbackOpen) FeedbackDialog(shotsOn = feedbackShots, developers = feedbackDevelopers, reports = if (feedbackReports) ({ api?.let { dev.botdot.app.data.FrontDoorDesk(it).myReports() } ?: Feedback.MyReports(emptyList(), tr("Can't reach botdot.")) }) else null, send = { kind, text, shots -> (api ?: throw ApiException(tr("Can't reach botdot."))).sendFeedback(kind, text, shots) }, onClose = { feedbackOpen = false })
+    if (feedbackOpen) FeedbackDialog(shotsOn = feedbackShots, developers = feedbackDevelopers, reports = if (feedbackReports) ({ api?.let { dev.botdot.app.data.FrontDoorDesk(it).myReports() } ?: Feedback.MyReports(emptyList(), tr("Can't reach botdot.")) }) else null, send = { kind, text, developers, shots -> (api ?: throw ApiException(tr("Can't reach botdot."))).sendFeedback(kind, text, developers, shots) }, onMoved = { feedbackDevelopers = it }, onClose = { feedbackOpen = false })
     val context = androidx.compose.ui.platform.LocalContext.current
     // One small head per thing that waits, in the colour of the bot it's about (the Chief's for the rest).
     val waiting = home.waiting

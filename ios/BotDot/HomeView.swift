@@ -695,7 +695,7 @@ struct HomeView: View {
         .sheet(isPresented: $choosingTiles) { HomeTilesView(home: home.home) }
         .sheet(isPresented: $feedback) {
             FeedbackView(api: home.home.api, shotsOn: home.offers?.shots == true, developers: home.offers?.developers == true,
-                         reports: home.offers?.reports == true) { sent = tr("Sent") }
+                         reports: home.offers?.reports == true, moved: { home.feedbackGoesTo(developers: $0) }) { sent = tr("Sent") }
         }
         // What's new after an update, once, after the Chief's name; closed any way, its notes are seen.
         .sheet(isPresented: whatsNewShown) {

@@ -57,7 +57,10 @@ class FeedbackTest {
         assertTrue(said, said.startsWith("botdot's developers read it."))
         assertTrue(said, "published without personal details" in said && "screenshots never are" in said)
         assertEquals(said, Feedback.intro(shotsOn = false, developers = true))
-        assertEquals("the admin's form is as before", "The admin of this machine reads it. Only what you write here is sent.", Feedback.intro(shotsOn = false))
+        assertTrue(said, said.endsWith("Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time."))
+        val admin = "Also sent: your account's name, the time, which app you use and botdot's version."
+        assertEquals("The admin of this machine reads it. $admin", Feedback.intro(shotsOn = false))
+        assertEquals("The admin of this machine reads it and sees each screenshot whole, as it is. $admin", Feedback.intro(shotsOn = true))
     }
 
     @Test fun sendsTheKindAndTheTextToTheFrontDoor() = runBlocking {

@@ -133,14 +133,14 @@ test('web: with a front door that takes screenshots the form has Add screenshot 
   const p = await withShots();
   assert.match(p.modal.html, /id="feedback-add">Add screenshot</);
   assert.match(p.modal.html, /accept="image\/png,image\/jpeg,image\/webp" multiple hidden/);
-  assert.match(p.modal.html, /sees each screenshot whole, as it is\. Only what you write and add here is sent\./);
+  assert.match(p.modal.html, /sees each screenshot whole, as it is\. Also sent: your account&#39;s name, the time, which app you use and botdot&#39;s version\./);
   p.add.onclick();
   assert.equal(p.input.clicked, 1, 'the button opens the picker');
   const old = page();
   await old.ctx.showAdminLink();
   old.ctx.openFeedback();
   assert.doesNotMatch(old.modal.html, /Add screenshot/);
-  assert.match(old.modal.html, /Only what you write here is sent\./);
+  assert.match(old.modal.html, /reads it\. Also sent: your account&#39;s name, the time, which app you use and botdot&#39;s version\./);
 });
 
 test('web: a picked screenshot shows as a preview with a remove button; removed, it is not sent', async () => {
@@ -191,7 +191,7 @@ test('web: when the front door sends Feedback to botdot\'s developers the form s
     await p.ctx.showAdminLink();
     assert.equal(p.button.classList.contains('hidden'), false);
     p.ctx.openFeedback();
-    assert.match(p.modal.html, /<p class="muted" id="feedback-to">botdot's developers read it\. Its text may be published without personal details; screenshots never are\. Only what you write and add here is sent\.<\/p>/);
+    assert.match(p.modal.html, /<p class="muted" id="feedback-to">botdot's developers read it\. Its text may be published without personal details; screenshots never are\. Also sent: which app you use, botdot's version and a random id\. A self-hosted machine adds its own random token, a managed one your account's name and the time\.<\/p>/);
     assert.doesNotMatch(p.modal.html, /The admin of this machine/);
   }
   // An admin page, or an older front door that says nothing, keeps the form as it was.

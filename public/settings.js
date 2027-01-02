@@ -1455,8 +1455,9 @@ async function showAdminLink() {
 // ---------- feedback ----------
 
 // Beside Settings (#216, ADR 048): a bug or a feature request for the admin of this machine, who reads it on the admin
-// page. It goes to the front door, never to botdot, and holds only what is typed and added here: since #223 (ADR 048)
-// up to three screenshots, when the front door says it takes them. A failed send keeps the text and the screenshots.
+// page. It goes to the front door, never to botdot, with what is typed and added here: since #223 (ADR 048)
+// up to three screenshots, when the front door says it takes them. The front door adds the rest, which the form names.
+// A failed send keeps the text and the screenshots.
 const FEEDBACK_KINDS = [['bug', tr('Bug')], ['feature', tr('Feature request')]];
 const FEEDBACK_SHOTS = { max: 3, bytes: 5 * 1024 * 1024, types: ['image/png', 'image/jpeg', 'image/webp'] };
 let feedbackDevelopers = false; // whether it goes to botdot's developers (its session's feedbackTo, ADR 259, #1566)
@@ -1468,9 +1469,9 @@ function openFeedback() {
   feedbackDraft = null;
   const m = openModal(`
     <form id="feedback-form" autocomplete="off">
-      <div class="modal-head"><h2${feedbackDevelopers ? '' : ` title="${esc(feedbackShots ? tr('The admin of this machine reads it and sees each screenshot whole, as it is. Only what you write and add here is sent.') : tr('The admin of this machine reads it. Only what you write here is sent.'))}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
+      <div class="modal-head"><h2${feedbackDevelopers ? '' : ` title="${esc(feedbackShots ? tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.") : tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version."))}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
       <div class="modal-body">
-        ${feedbackDevelopers ? `<p class="muted" id="feedback-to">${tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Only what you write and add here is sent.")}</p>` : ''}
+        ${feedbackDevelopers ? `<p class="muted" id="feedback-to">${tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")}</p>` : ''}
         <div class="feedback-kinds">${FEEDBACK_KINDS.map(([v, label], i) => `<label><input type="radio" name="kind" value="${v}"${i ? '' : ' checked'}> ${label}</label>`).join('')}</div>
         <label class="field">${tr('What happened, or what you would like')}<textarea name="text" rows="6" required></textarea></label>
         ${feedbackShots ? `<div class="feedback-shots hidden" id="feedback-shots"></div>

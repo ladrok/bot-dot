@@ -30,7 +30,10 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   const newButton = element();
   const reader = element(); // the form's line that says who reads it
   const title = element();
-  const modal = element({ '#feedback-to': reader, '#feedback-title': title, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
+  // The question once Feedback goes to another reader: its sentence, and the box that says yes.
+  const moved = element({}, { classes: ['hidden'], focused: 0, focus() { moved.focused++; } });
+  const movedSaid = element(), yes = element({}, { checked: false }), yesSaid = element();
+  const modal = element({ '#feedback-moved': moved, '#feedback-moved-said': movedSaid, '#feedback-yes': yes, '#feedback-yes-said': yesSaid, '#feedback-to': reader, '#feedback-title': title, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
     open: false, close() { modal.open = false; for (const fn of modal.listeners.close || []) fn(); modal.listeners.close = []; },
   });
   const ctx = vm.createContext({
@@ -49,7 +52,7 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   });
   vm.runInContext(`${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
     Object.assign(this, { showAdminLink, openFeedback, sendFeedback, addFeedbackShots, openMyReports, showFixedNotice });`, ctx);
-  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, title };
+  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, title, moved, movedSaid, yes, yesSaid };
 }
 
 test('web: the Feedback icon shows when the front door says Feedback goes to an admin page, and only then', async () => {
@@ -206,39 +209,95 @@ test('web: when the front door sends Feedback to botdot\'s developers the form s
   }
 });
 
-test('web: Feedback that goes to another reader since the form was opened is not sent; the form keeps the text and the screenshots, names the right reader, and sends again', async () => {
-  const ADMIN = /^The admin of this machine reads it/, DEVELOPERS = /^botdot's developers read it\. Its text may be published/;
-  for (const [before, now, reads, says] of [['admin', 'developers', DEVELOPERS, /goes to botdot's developers/], ['developers', 'admin', ADMIN, /goes to the admin of this machine/]]) {
-    let moved = true;
-    const p = page({
-      session: answer(200, { feedback: true, feedbackTo: before, feedbackScreenshots: true }),
-      fetch: (...a) => (moved ? answer(409, { error: "The front door's own words", feedbackTo: now }) : answer(201, { ok: true }))(...a),
-    });
-    await p.ctx.showAdminLink();
-    p.ctx.openFeedback();
-    p.ctx.addFeedbackShots(p.modal, [file('a.png', 'image/png')]);
-    await p.ctx.sendFeedback(p.modal);
-    assert.equal(JSON.parse(p.calls.at(-1)[1].body).feedbackTo, before);
+const MOVED = [
+  { before: 'admin', now: 'developers', reads: /^botdot's developers read it\. Its text may be published/, notice: /^Not sent yet: Feedback now goes to botdot's developers, and they may publish its text\.$/, yes: "Yes, send it to botdot's developers" },
+  { before: 'developers', now: 'admin', reads: /^The admin of this machine reads it/, notice: /^Not sent yet: Feedback now goes to the admin of this machine\.$/, yes: 'Yes, send it to the admin of this machine' },
+];
+// A form with a screenshot whose first Send is refused because Feedback goes to another reader by then.
+async function refused({ before, now }) {
+  const answers = [answer(409, { error: "The front door's own words", feedbackTo: now })];
+  const p = page({
+    session: answer(200, { feedback: true, feedbackTo: before, feedbackScreenshots: true }),
+    fetch: (...a) => (answers.shift() || answer(201, { ok: true }))(...a),
+  });
+  await p.ctx.showAdminLink();
+  p.ctx.openFeedback();
+  p.ctx.addFeedbackShots(p.modal, [file('a.png', 'image/png')]);
+  p.reports = () => p.calls.filter(([url]) => url === '/front-door/feedback').map(([, o]) => JSON.parse(o.body));
+  p.tick = (on) => { p.yes.checked = on; p.yes.onchange(); };
+  p.answers = answers;
+  await p.ctx.sendFeedback(p.modal);
+  return p;
+}
+
+test('web: Feedback that goes to another reader since the form was opened is not sent; the form keeps the text and the screenshots, names the new reader where it is seen and read aloud, and sends only after a yes of its own', async () => {
+  for (const m of MOVED) {
+    const p = await refused(m);
+    assert.equal(p.reports()[0].feedbackTo, m.before);
     assert.equal(p.modal.open, true);
     assert.equal(p.form.text.value, 'Approve button does nothing on my phone');
     assert.equal(p.modal._shots.length, 1);
-    assert.match(p.reader.textContent, reads);
+    assert.match(p.reader.textContent, m.reads);
     assert.equal(p.reader.classList.contains('hidden'), false);
     assert.equal(p.title.title, '', 'the title no longer names the reader of before');
-    assert.match(p.said.textContent, says);
-    assert.equal(p.said.classList.contains('hidden'), false);
+    assert.equal(p.moved.classList.contains('hidden'), false);
+    assert.match(p.movedSaid.textContent, m.notice);
+    assert.equal(p.yesSaid.textContent, m.yes);
+    assert.equal(p.moved.focused, 1, 'focus goes to the question: it scrolls into view and a screen reader reads it');
+    assert.match(p.modal.html, /id="feedback-moved" role="group" tabindex="-1" aria-labelledby="feedback-moved-said" aria-describedby="feedback-to"/);
     assert.deepEqual(p.toasts, []);
+    assert.equal(p.send.disabled, true, 'Send waits for the yes');
+    p.tick(true);
     assert.equal(p.send.disabled, false);
-    // Sent again, it says the reader shown now; a form opened after that names it too.
-    moved = false;
+    p.tick(false);
+    assert.equal(p.send.disabled, true, 'taken back');
+    p.tick(true);
     await p.ctx.sendFeedback(p.modal);
-    const again = JSON.parse(p.calls.at(-1)[1].body);
-    assert.equal(again.feedbackTo, now);
+    const again = p.reports()[1];
+    assert.equal(again.feedbackTo, m.now);
     assert.equal(again.screenshots.length, 1);
     assert.equal(p.modal.open, false);
     p.ctx.openFeedback();
-    assert.match(p.modal.html, now === 'developers' ? /developers read it/ : /The admin of this machine reads it/);
+    assert.match(p.modal.html, m.now === 'developers' ? /developers read it/ : /The admin of this machine reads it/);
   }
+});
+
+test('web: pressing Send again and again after the refusal sends nothing to the new reader', async () => {
+  for (const m of MOVED) {
+    const p = await refused(m);
+    for (let i = 0; i < 3; i++) await p.ctx.sendFeedback(p.modal);
+    assert.equal(p.reports().length, 1, 'only the refused one');
+    assert.equal(p.modal.open, true);
+  }
+  // Both presses before the first answer: one report.
+  const p = page();
+  p.ctx.openFeedback();
+  await Promise.all([p.ctx.sendFeedback(p.modal), p.ctx.sendFeedback(p.modal)]);
+  assert.equal(p.calls.length, 1);
+});
+
+test('web: a yes is for the reader it names: Feedback that moved once more asks again, and a send that failed keeps the yes', async () => {
+  const p = await refused(MOVED[0]);
+  p.tick(true);
+  p.answers.push(answer(502), answer(409, { error: 'x', feedbackTo: 'admin' }));
+  await p.ctx.sendFeedback(p.modal);
+  assert.match(p.said.textContent, /Couldn't send \(502\)/);
+  assert.equal(p.send.disabled, false);
+  await p.ctx.sendFeedback(p.modal);
+  assert.equal(p.yes.checked, false);
+  assert.equal(p.send.disabled, true);
+  assert.match(p.movedSaid.textContent, MOVED[1].notice);
+});
+
+test('web: a refusal that comes after the form was closed is said as a toast', async () => {
+  const p = page({ fetch: answer(409, { error: 'x', feedbackTo: 'developers' }) });
+  p.ctx.openFeedback();
+  const sending = p.ctx.sendFeedback(p.modal);
+  p.modal.close();
+  await sending;
+  assert.equal(p.toasts.length, 1);
+  assert.match(p.toasts[0][0], MOVED[0].notice);
+  assert.equal(p.toasts[0][1], true);
 });
 
 test('web: the form sends the reader it named, also when the page has heard of another one since', async () => {

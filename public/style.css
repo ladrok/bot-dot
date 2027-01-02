@@ -1115,6 +1115,8 @@ label.field .hint { font-weight: 400; color: var(--faint); }
 /* Feedback (settings.js, openFeedback; #216): Bug or Feature request, and a send that failed, said in its colour. */
 .feedback-kinds { display: flex; gap: var(--sp-16); font-size: var(--fs-14); }
 .feedback-kinds label { display: flex; align-items: center; gap: var(--sp-8); cursor: pointer; }
+.feedback-moved p { margin: 0 0 var(--sp-8); font-size: var(--fs-14); }
+.feedback-moved label { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--fs-14); cursor: pointer; }
 #feedback-said { margin: 0; color: var(--err); background: var(--err-soft); }
 /* My reports (settings.js, openMyReports; #1568): each report with its status; the developers' note is text. */
 .my-reports { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-12); }

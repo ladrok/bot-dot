@@ -481,8 +481,8 @@ const toDevelopers = () => !!feedbackRelay && feedbackRelay.on() === true && !fe
 // outbox (ADR 164), no or not answered yet shows no Feedback and writes nothing to the outbox. `account` is the session's.
 const feedbackTo = (account) => (MANAGED ? (doors.feedbackAnswerOf(account) === true ? 'developers' : null) : feedbackRelay?.on() === true ? (toDevelopers() ? 'developers' : null) : (!ONE_ACCOUNT && !!ADMIN) ? 'admin' : null);
 const FEEDBACK_MOVED = {
-  developers: "Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.",
-  admin: 'Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.',
+  developers: "Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.",
+  admin: 'Not sent yet: Feedback now goes to the admin of this machine.',
 };
 const FEEDBACK_WAITS = 'Feedback can\'t be sent right now. Try again later.';
 const feedbackSwitch = () => ({ on: feedbackRelay.on(), relay: feedbackRelay.url, registered: !!feedbackRelay.token(), revoked: feedbackRelay.revoked() });

@@ -7,7 +7,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
-const { startFrontDoor, standIn } = require('./front-door-helpers');
+const { startFrontDoor, standIn, postHeld } = require('./front-door-helpers');
 const { waitFor } = require('./helpers');
 
 const cleanups = [];
@@ -160,16 +160,7 @@ test('a form that showed another reader than the one Feedback goes to now is ref
 test('a switch turned while a report is on its way counts: the reader is the one when the whole report has come', async () => {
   const m = await withAdmin();
   const bea = await m.owner('bea');
-  const body = JSON.stringify({ kind: 'bug', text: 'A slow upload', feedbackTo: 'admin' });
-  const status = await new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port: m.door.port, method: 'POST', path: '/front-door/feedback', headers: {
-      Host: new URL(m.door.origin).host, Cookie: bea.cookie(), 'X-Bot-Dot': '1', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Expect: '100-continue',
-    } }, (res) => { res.resume(); resolve(res.statusCode); });
-    req.on('error', reject);
-    // The front door has the headers and waits for the body: now the admin turns the switch on.
-    req.on('continue', async () => { try { await flip(m, true); req.end(body); } catch (e) { reject(e); } });
-    req.flushHeaders();
-  });
+  const status = await postHeld(m.door, bea, '/front-door/feedback', { kind: 'bug', text: 'A slow upload', feedbackTo: 'admin' }, () => flip(m, true));
   assert.equal(status, 409);
   assert.deepEqual(keptFile(m.door), []);
 });

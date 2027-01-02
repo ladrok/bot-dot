@@ -124,6 +124,19 @@ object Feedback {
         (session?.get(name) as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
 
     /**
+     * The reader a form names: botdot's [developers], else the admin. Once a report was refused because someone else reads
+     * Feedback now ([moved]), the form asks ([asks]) with [notice] and a box to tick, [yes], and Send works only while it is
+     * ticked ([agreed]): pressing Send twice never sends to someone the owner has not seen named.
+     */
+    data class Reader(val developers: Boolean, val asks: Boolean = false, val agreed: Boolean = false) {
+        val maySend: Boolean get() = !asks || agreed
+        fun moved(developers: Boolean) = Reader(developers, asks = true)
+        fun agree(on: Boolean) = copy(agreed = on)
+        val notice: String get() = if (developers) tr("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.") else tr("Not sent yet: Feedback now goes to the admin of this machine.")
+        val yes: String get() = if (developers) tr("Yes, send it to botdot's developers") else tr("Yes, send it to the admin of this machine")
+    }
+
+    /**
      * Who reads Feedback now, when [e] is the front door's refusal of a report whose form named another reader: true for
      * botdot's developers, false for the admin. Nothing was sent; the form names the right one and the owner sends it again
      * or not. Null for any other failure.
@@ -133,10 +146,9 @@ object Feedback {
     }
 
     /** What the form says when a send failed: who reads it now ([movedTo]), the front door's own sentence, or that it wasn't reached; the text stays. */
-    fun failed(e: Throwable, shots: Int = 0): String = when (movedTo(e)) {
-        true -> tr("Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.")
-        false -> tr("Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.")
-        null -> if (e is ApiException && e.said) e.message.orEmpty()
+    fun failed(e: Throwable, shots: Int = 0): String = movedTo(e).let { moved ->
+        if (moved != null) Reader(moved).notice
+        else if (e is ApiException && e.said) e.message.orEmpty()
         else if (shots > 0) tr("Couldn't send: {why}. Your text and screenshots are still here.", "why" to (e.message ?: tr("can't reach botdot"))) else tr("Couldn't send: {why}. Your text is still here.", "why" to (e.message ?: tr("can't reach botdot")))
     }
 

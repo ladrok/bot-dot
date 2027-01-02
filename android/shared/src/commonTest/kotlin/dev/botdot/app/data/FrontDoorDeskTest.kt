@@ -223,4 +223,20 @@ class FrontDoorDeskTest {
             assertTrue(not.said.startsWith(if (named) "Not sent yet: Feedback now goes to the admin" else "Not sent yet: Feedback now goes to botdot's developers"), not.said)
         }
     }
+
+    @Test fun aNewReaderNeedsAYesOfItsOwnForThatReader() {
+        val form = Feedback.Reader(developers = false)
+        assertTrue(form.maySend)
+        val moved = form.moved(developers = true)
+        assertTrue(moved.asks && moved.developers)
+        assertFalse(moved.maySend, "Send waits")
+        assertEquals("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.", moved.notice)
+        assertEquals("Yes, send it to botdot's developers", moved.yes)
+        assertTrue(moved.agree(true).maySend)
+        assertFalse(moved.agree(true).agree(false).maySend)
+        val back = moved.agree(true).moved(developers = false)
+        assertFalse(back.maySend, "a yes to the one before is none to this one")
+        assertEquals("Not sent yet: Feedback now goes to the admin of this machine.", back.notice)
+        assertEquals("Yes, send it to the admin of this machine", back.yes)
+    }
 }

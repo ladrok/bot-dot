@@ -1475,6 +1475,10 @@ function openFeedback() {
       <div class="modal-head"><h2 id="feedback-title"${feedbackDevelopers ? '' : ` title="${esc(feedbackReader())}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
       <div class="modal-body">
         <p class="muted${feedbackDevelopers ? '' : ' hidden'}" id="feedback-to">${feedbackDevelopers ? feedbackReader() : ''}</p>
+        <div class="req-note req-warn feedback-moved hidden" id="feedback-moved" role="group" tabindex="-1" aria-labelledby="feedback-moved-said" aria-describedby="feedback-to">
+          <p id="feedback-moved-said"></p>
+          <label><input type="checkbox" id="feedback-yes"> <span id="feedback-yes-said"></span></label>
+        </div>
         <div class="feedback-kinds">${FEEDBACK_KINDS.map(([v, label], i) => `<label><input type="radio" name="kind" value="${v}"${i ? '' : ' checked'}> ${label}</label>`).join('')}</div>
         <label class="field">${tr('What happened, or what you would like')}<textarea name="text" rows="6" required></textarea></label>
         ${feedbackShots ? `<div class="feedback-shots hidden" id="feedback-shots"></div>
@@ -1494,6 +1498,9 @@ function openFeedback() {
   const mine = $('#feedback-mine', m);
   if (mine) mine.onclick = () => { feedbackDraft = { kind: f.kind.value, text: f.text.value }; m.close(); openMyReports(); };
   f.onsubmit = (e) => { e.preventDefault(); sendFeedback(m); };
+  // The yes to a new reader: Send works only while it is ticked.
+  const yes = $('#feedback-yes', m);
+  yes.onchange = () => { $('#feedback-send', m).disabled = !yes.checked; };
   const add = $('#feedback-add', m), input = $('#feedback-file', m);
   if (add && input) {
     add.onclick = () => input.click();
@@ -1625,11 +1632,15 @@ async function sendFeedback(m) {
   const f = $('#feedback-form', m);
   const go = $('#feedback-send', m);
   const said = $('#feedback-said', m);
+  const yes = $('#feedback-yes', m);
+  if (go.disabled) return; // it is being sent, or waits for the yes to a new reader
+  let asks = false; // whether Send waits for that yes once this is answered
   // The form may have been closed meanwhile, and another dialog opened in its place: that one is left alone.
-  const shown = () => $('#feedback-form', m) === f;
+  const shown = () => m.open && $('#feedback-form', m) === f;
   const kept = m._shots?.length;
   const fail = (text) => { if (!shown()) return toast(text, true); said.textContent = text; said.classList.remove('hidden'); };
   go.disabled = true;
+  yes.disabled = true;
   said.classList.add('hidden');
   try {
     const body = { kind: f.kind.value, text: f.text.value, feedbackTo: m._feedbackTo };
@@ -1642,21 +1653,34 @@ async function sendFeedback(m) {
     } catch { return fail(kept ? tr("Couldn't send: can't reach botdot. Your text and screenshots are still here.") : tr("Couldn't send: can't reach botdot. Your text is still here.")); }
     if (res.ok) { if (shown()) m.close(); toast(tr('Sent')); return; }
     const data = await res.json().catch(() => ({}));
-    // Feedback goes to another reader than the form named: nothing was sent. The form names the right one, and the owner
-    // sends it again or not.
     if (res.status === 409 && ['developers', 'admin'].includes(data.feedbackTo)) {
-      feedbackDevelopers = data.feedbackTo === 'developers';
-      if (shown()) {
-        m._feedbackTo = data.feedbackTo;
-        $('#feedback-title', m).title = '';
-        const reader = $('#feedback-to', m);
-        reader.textContent = feedbackReader();
-        reader.classList.remove('hidden');
-      }
-      return fail(feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers. Send it again if that is fine with you.") : tr('Not sent yet: Feedback now goes to the admin of this machine. Send it again if that is fine with you.'));
+      const notice = feedbackMoved(m, data.feedbackTo, shown());
+      if (shown()) asks = true; else toast(notice, true);
+      return;
     }
     fail(typeof data.error === 'string' && data.error.trim() ? data.error : kept ? tr("Couldn't send ({status}). Your text and screenshots are still here.", { status: res.status }) : tr("Couldn't send ({status}). Your text is still here.", { status: res.status }));
-  } finally { go.disabled = false; }
+  } finally { go.disabled = asks; yes.disabled = false; }
+}
+
+// Feedback goes to another reader than the form named: nothing was sent. The form (when it is `open`) names the new one,
+// and Send waits for a yes of its own, so that pressing it twice never sends to someone the owner has not seen named.
+// Focus goes to the question, which brings it into view and has a screen reader read it. Returns its sentence.
+function feedbackMoved(m, to, open) {
+  feedbackDevelopers = to === 'developers';
+  const notice = feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.") : tr('Not sent yet: Feedback now goes to the admin of this machine.');
+  if (!open) return notice;
+  m._feedbackTo = to;
+  $('#feedback-title', m).title = '';
+  const reader = $('#feedback-to', m);
+  reader.textContent = feedbackReader();
+  reader.classList.remove('hidden');
+  $('#feedback-moved-said', m).textContent = notice;
+  $('#feedback-yes-said', m).textContent = feedbackDevelopers ? tr("Yes, send it to botdot's developers") : tr('Yes, send it to the admin of this machine');
+  $('#feedback-yes', m).checked = false;
+  const box = $('#feedback-moved', m);
+  box.classList.remove('hidden');
+  box.focus();
+  return notice;
 }
 
 // ---------- backups ----------

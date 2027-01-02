@@ -79,7 +79,7 @@ class FeedbackTest {
             door.enqueue(json("""{"error":"Not sent yet.","feedbackTo":"$now"}""", 409))
             try { api.sendFeedback(Feedback.Kind.BUG, "Who reads it?", developers); fail("refused") } catch (e: ApiException) {
                 assertEquals(!developers, Feedback.movedTo(e))
-                assertTrue(Feedback.failed(e), Feedback.failed(e).startsWith(if (developers) "Not sent yet: Feedback now goes to the admin of this machine." else "Not sent yet: Feedback now goes to botdot's developers."))
+                assertTrue(Feedback.failed(e), Feedback.failed(e).startsWith(if (developers) "Not sent yet: Feedback now goes to the admin of this machine." else "Not sent yet: Feedback now goes to botdot's developers, and they may publish its text."))
             }
             assertEquals(named, Api.JSON.parseToJsonElement(door.takeRequest().body!!.utf8()).jsonObject["feedbackTo"]!!.jsonPrimitive.content)
         }

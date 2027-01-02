@@ -1469,9 +1469,11 @@ function openFeedback() {
   feedbackDraft = null;
   const m = openModal(`
     <form id="feedback-form" autocomplete="off">
-      <div class="modal-head"><h2${feedbackDevelopers ? '' : ` title="${esc(feedbackShots ? tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.") : tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version."))}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
+      <div class="modal-head"><h2>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
       <div class="modal-body">
-        ${feedbackDevelopers ? `<p class="muted" id="feedback-to">${tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")}</p>` : ''}
+        <p class="muted" id="feedback-to">${feedbackDevelopers ? tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")
+          : feedbackShots ? tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.")
+            : tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version.")}</p>
         <div class="feedback-kinds">${FEEDBACK_KINDS.map(([v, label], i) => `<label><input type="radio" name="kind" value="${v}"${i ? '' : ' checked'}> ${label}</label>`).join('')}</div>
         <label class="field">${tr('What happened, or what you would like')}<textarea name="text" rows="6" required></textarea></label>
         ${feedbackShots ? `<div class="feedback-shots hidden" id="feedback-shots"></div>

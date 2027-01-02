@@ -133,14 +133,14 @@ test('web: with a front door that takes screenshots the form has Add screenshot 
   const p = await withShots();
   assert.match(p.modal.html, /id="feedback-add">Add screenshot</);
   assert.match(p.modal.html, /accept="image\/png,image\/jpeg,image\/webp" multiple hidden/);
-  assert.match(p.modal.html, /sees each screenshot whole, as it is\. Also sent: your account&#39;s name, the time, which app you use and botdot&#39;s version\./);
+  assert.match(p.modal.html, /<p class="muted" id="feedback-to">The admin of this machine reads it and sees each screenshot whole, as it is\. Also sent: your account's name, the time, which app you use and botdot's version\.<\/p>/);
   p.add.onclick();
   assert.equal(p.input.clicked, 1, 'the button opens the picker');
   const old = page();
   await old.ctx.showAdminLink();
   old.ctx.openFeedback();
   assert.doesNotMatch(old.modal.html, /Add screenshot/);
-  assert.match(old.modal.html, /reads it\. Also sent: your account&#39;s name, the time, which app you use and botdot&#39;s version\./);
+  assert.match(old.modal.html, /<p class="muted" id="feedback-to">The admin of this machine reads it\. Also sent: your account's name, the time, which app you use and botdot's version\.<\/p>/);
 });
 
 test('web: a picked screenshot shows as a preview with a remove button; removed, it is not sent', async () => {

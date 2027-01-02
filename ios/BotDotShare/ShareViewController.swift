@@ -76,7 +76,7 @@ struct ShareView: View {
     @State private var pending = Share.Pending()
     private let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share").appendingPathComponent(UUID().uuidString)
     private let server = SharedAddress.read()
-    /// Nothing is sent before the notice that it goes to Anthropic was accepted, here or in the app.
+    /// Nothing is sent before the notice that says which AI providers it goes to was accepted, here or in the app.
     @State private var noticed = SharedAddress.noticeSeen
 
     var body: some View {

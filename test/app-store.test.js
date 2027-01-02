@@ -66,7 +66,23 @@ test('the voice conversation\'s audio is declared, and the answers and the AI no
   assert.match(manifest, declared('AudioData'));
   assert.match(read('connect-answers.md'), /\| User Content → Audio Data [^\n]*ElevenLabs[^\n]*\| `NSPrivacyCollectedDataTypeAudioData` \| Yes \| No \| App Functionality \|/);
   const notice = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
-  assert.match(notice, /tr\("[^"]*In a voice conversation, what you say goes to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
+  assert.match(notice, /tr\("[^"]*In a voice conversation, what you say and the replies also go to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
+});
+
+test('the AI notice names the provider of every engine, in every language, and so does the App Review row (5.1.2(i))', () => {
+  // Who each engine of lib/engines.js sends to on its own account. A new engine needs its company here, in the notice
+  // (and a higher AiNotice.VERSION, so that everyone is asked again) and in the row.
+  const PROVIDERS = { claude: 'Anthropic', codex: 'OpenAI', vibe: 'Mistral', agy: 'Google' };
+  const JEV = ['OpenRouter', 'TypeSafe']; // the admin's choice for short decisions (ADR 082, lib/group-router.js)
+  const { ENGINES } = require('../lib/engines');
+  assert.deepEqual(Object.keys(ENGINES).sort(), Object.keys(PROVIDERS).sort());
+  const source = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
+  const text = source.match(/val text: String get\(\) =\s*tr\("([^"]+)"\)/)[1];
+  const texts = Object.fromEntries(LANGUAGES.map((code) => [code, JSON.parse(fs.readFileSync(path.join(__dirname, '../lib/i18n', code, 'android.json'), 'utf8'))[text]]));
+  const row = read('README.md').split('\n').find((l) => l.startsWith('| 5.1.2(i) '));
+  for (const [where, said] of Object.entries({ en: text, ...texts, 'the App Review row': row })) {
+    for (const company of [...Object.values(PROVIDERS), ...JEV, 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
+  }
 });
 
 test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback to the developers', () => {

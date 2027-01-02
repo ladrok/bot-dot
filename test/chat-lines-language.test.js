@@ -114,10 +114,12 @@ test("a memory chip and a group's, whose line the Chief reads too, are shown fro
     assert.equal(everywhere(say('memory', text), ['Use npm: always']), text);
     assert.equal(chips.textOf(saidParts(n, { names })), text, 'the same English');
   }
-  const more = note({ until: '2027-03-14', on: '2027-03-01', yearly: true });
+  // Next year's dates: the line leaves out the year of a date of this year.
+  const year = new Date().getFullYear() + 1;
+  const more = note({ until: `${year}-03-14`, on: `${year}-03-01`, yearly: true });
   const unpinned = [more, note({ id: 'n2', text: 'Old' })];
   const long = chips.write(saidParts(more, { names, unpinned }), chiefChip('edit', more, { names, unpinned, said: true }));
-  assert.match(long, /^Changed what you said for Coder until Sun 14 Mar 2027 on Mon 1 Mar 2027, every year, not pinned: Use npm: always · unpinned/);
+  assert.match(long, new RegExp(`^Changed what you said for Coder until \\w{3} 14 Mar ${year} on \\w{3} 1 Mar ${year}, every year, not pinned: Use npm: always · unpinned`));
   assert.match(say('memory', long)('pl'), /^Zmieniono twoje słowa dla Coder: Use npm: always · do .*14 mar.* · .*1 mar.*, co roku · nieprzypięta · odpięta „Old”$/);
   for (const action of ['add', 'edit', 'remove']) for (const guarded of action === 'add' ? [false] : [false, true]) {
     const p = { action, guarded, text: 'Use npm', current: { text: 'Use npm' } };

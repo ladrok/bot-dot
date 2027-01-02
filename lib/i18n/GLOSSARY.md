@@ -56,3 +56,4 @@ How to choose a word:
 | the web page | botdot in a browser, as against the phone app. Choose a word that does not clash with a bot's page. |
 | the Android app / the iPhone app / the desktop app | The apps. |
 | the owner / you | The person whose bots they are. The interface speaks to them as "you". |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | What the Feedback form says goes with a report. Write each phrase exactly as your translation of the form has it, in this order: a test looks for them there. |

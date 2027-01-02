@@ -62,6 +62,7 @@ The Dutch glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Englis
 | your OK (approval) | je akkoord ("Wacht op je akkoord") |
 | Spaces | Ruimtes |
 | front door | front door (kept, as in the docs) |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | welke app je gebruikt / versie van botdot / willekeurige ID / eigen willekeurig token / naam van je account / tijdstip / zelf gehoste / beheerde |
 
 ## Words kept apart
 

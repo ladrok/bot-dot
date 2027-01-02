@@ -57,6 +57,7 @@ The Indonesian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each E
 | the web page | browser ("di browser"), so that "halaman" stays a Page |
 | the Android app / the iPhone app / the desktop app | aplikasi Android / aplikasi iPhone / aplikasi desktop |
 | the owner / you | kamu |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | aplikasi yang kamu pakai / versi botdot / ID acak / token acaknya sendiri / nama akunmu / waktunya / dihosting sendiri / terkelola |
 
 Other words of [CONTEXT.md](../../../CONTEXT.md), kept the same everywhere:
 

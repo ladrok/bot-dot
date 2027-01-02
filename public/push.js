@@ -117,7 +117,7 @@ function viewOf(target) {
 // A tap on a notification while the page is open: the service worker tells the page its target, and `open` gets it.
 function onTap(win, open) {
   if (!supported(win)) return;
-  win.navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') open(e.data.target); });
+  win.navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') open(e.data.target, e.data); });
 }
 
 // Best effort only. Remote sign-out and a closed tab rely on the server check.

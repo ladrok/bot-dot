@@ -739,13 +739,7 @@ const Company = (() => {
       if (draft.sources.length >= 20) { toast(tr('Add at most 20 sources.'), true); break; }
       const s = { id: newId(), kind: 'file', name: file.name, size: file.size, status: 'uploading' };
       draft.sources.push(s);
-      fetch('/api/uploads?to=chief', {
-        method: 'POST',
-        headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
-        body: file,
-      }).then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || statusWords(r.status));
+      sendBytes('/api/uploads?to=chief', file).then((d) => {
         Object.assign(s, { upload: d, status: 'ready' });
       }).catch((e) => { s.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(drawSources);
     }

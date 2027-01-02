@@ -1374,5 +1374,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} artık botdot'ta. Bir kısmı hâlâ bilgisayarda olabilir.",
   "A new version of botdot is available.": "botdot'un yeni bir sürümü var.",
   "A new version of botdot has been available for {n} days.": { "one": "botdot'un yeni sürümü {n} gündür hazır.", "other": "botdot'un yeni sürümü {n} gündür hazır." },
-  "To update this server, open Admin → Update on the web.": "Bu sunucuyu güncellemek için tarayıcıda Yönetici → Update bölümünü aç."
+  "To update this server, open Admin → Update on the web.": "Bu sunucuyu güncellemek için tarayıcıda Yönetici → Update bölümünü aç.",
+  "Tap Continue on the notice in botdot first.": "Önce botdot'taki veri bilgilendirmesinde Devam'a dokun."
 }

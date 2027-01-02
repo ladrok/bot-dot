@@ -66,6 +66,7 @@ class NotificationActions : BroadcastReceiver() {
         // in that box with the line that says why (#1069).
         val notSent = replyFromNotification(chat, text, app.store.version.value.value?.features, app.currentChiefDrafts()) { k ->
             val a = api ?: throw ApiException(tr("Not connected to botdot"))
+            app.aiConsent.mustBeAccepted() // the AI notice is not accepted: the reply waits in the chat's box, and says so
             PushNotices.reply(a, chat, text, k) // the chat's own send, as the iPhone's Reply (shared)
         }
         withContext(app.notifying) { app.notifier.replied(chat, text.takeIf { notSent == null }) }
@@ -77,6 +78,7 @@ class NotificationActions : BroadcastReceiver() {
         if (text.isBlank() || answerKey.isBlank()) return
         val notSent = answerFromNotification(chat, text, answerKey, app.store.version.value.value?.features, app.currentChiefDrafts()) { k ->
             val a = api ?: throw ApiException(tr("Not connected to botdot"))
+            app.aiConsent.mustBeAccepted()
             PushNotices.sendAnswer(a, chat, text, k) // the chat's own send, as the iPhone's (shared)
         }
         // Not taken away here: it stays, without its buttons and with the owner's word under it, until botdot says the chat is read (`chat_seen`), which it does not with an older reply still new (ADR 300).
@@ -88,6 +90,7 @@ class NotificationActions : BroadcastReceiver() {
     private suspend fun answer(context: Context, app: BotDotApp, api: Api?, key: String, yes: Boolean) {
         runCatching {
             val a = api ?: error(tr("Not connected to botdot"))
+            app.aiConsent.mustBeAccepted()
             PushNotices.answer(a, key, yes) // what each card's answer sends, as the iPhone's (shared)
         }.onSuccess { withContext(app.notifying) { app.notifier.take(key) } }
             .onFailure { Toast.makeText(context, tr("That didn't work: {why}", "why" to it.message), Toast.LENGTH_LONG).show() }

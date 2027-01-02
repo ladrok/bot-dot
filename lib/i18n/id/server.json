@@ -1318,5 +1318,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} sekarang ada di botdot. Sebagian mungkin masih ada di komputer.",
   "A new version of botdot is available.": "Versi baru botdot tersedia.",
   "A new version of botdot has been available for {n} days.": { "other": "Versi baru botdot sudah tersedia selama {n} hari." },
-  "To update this server, open Admin → Update on the web.": "Untuk memperbarui server ini, buka Admin → Update di browser."
+  "To update this server, open Admin → Update on the web.": "Untuk memperbarui server ini, buka Admin → Update di browser.",
+  "Tap Continue on the notice in botdot first.": "Ketuk Lanjut di pemberitahuan data di botdot dulu."
 }

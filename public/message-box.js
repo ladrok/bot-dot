@@ -77,6 +77,10 @@ const MessageBox = (() => {
     const input = form.files;
     let held = [];
     const ready = () => held.filter((f) => f.status === 'ready');
+    // Uploads one; one the AI notice held back keeps its bytes (`waits`), for again().
+    const upload = (f, file) => sendBytes(`/api/uploads?to=${encodeURIComponent(to)}`, file).then((d) => {
+      Object.assign(f, d, { name: file.name, status: 'ready' });
+    }).catch((e) => { f.status = 'failed'; if (e.refused) f.waits = file; toast(`${file.name}: ${e.message}`, true); }).finally(() => { f.redraw?.(); delete f.redraw; });
     const draw = () => {
       // A bot's box may have been rebuilt during the upload.
       for (const f of held) if (f.status === 'uploading') f.redraw = draw;
@@ -89,15 +93,7 @@ const MessageBox = (() => {
         if (held.length >= 10) { toast(tr('Attach at most 10 files at a time.'), true); break; }
         const f = { key: Math.random().toString(36).slice(2), name: file.name, size: file.size, status: 'uploading' };
         held.push(f);
-        fetch(`/api/uploads?to=${encodeURIComponent(to)}`, {
-          method: 'POST',
-          headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
-          body: file,
-        }).then(async (r) => {
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(d.error || statusWords(r.status));
-          Object.assign(f, d, { name: file.name, status: 'ready' });
-        }).catch((e) => { f.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(() => { f.redraw?.(); delete f.redraw; });
+        upload(f, file);
       }
       draw();
     };
@@ -120,6 +116,15 @@ const MessageBox = (() => {
     return {
       busy: () => held.some((f) => f.status === 'uploading'),
       count: () => ready().length,
+      waiting: () => held.some((f) => f.waits),
+      // The files the AI notice held back, uploaded now (which shows it again until it is accepted): whether all of them went.
+      again: async () => {
+        const list = held.filter((f) => f.waits);
+        const going = list.map((f) => { const file = f.waits; delete f.waits; f.status = 'uploading'; return upload(f, file); });
+        draw();
+        await Promise.all(going);
+        return list.every((f) => f.status === 'ready');
+      },
       all: () => held,
       ready, // what take() is about to send
       // Files back in the list, in front of any attached since: for a send that failed.
@@ -373,6 +378,10 @@ const MessageBox = (() => {
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (form.inert || btn.classList.contains('stop') || sendingIn.has(form)) return; // one message at a time: a second Send waits for the first
+      if (files?.waiting()) { // the message never goes without a file the AI notice held back
+        const here = key;
+        if (!(await files.again()) || here !== key || form.isConnected === false) return;
+      }
       const text = outgoing();
       if (files?.busy()) return toast(tr('Wait a moment: the files are still uploading.'));
       if (!ta.value.trim() && !files?.count()) return;

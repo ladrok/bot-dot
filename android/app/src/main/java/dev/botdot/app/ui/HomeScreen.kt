@@ -171,7 +171,8 @@ internal fun HomeScreen(app: BotDotApp, modifier: Modifier = Modifier, active: S
         val a = api ?: return@LaunchedEffect
         whatsNew = WhatsNew.unseen(a, server?.features)
     }
-    if (whatsNew.isNotEmpty() && !feedbackOpen) WhatsNewDialog(whatsNew, onClose = {
+    val aiNotice by app.aiConsent.asking.collectAsState() // it comes before What's new
+    if (whatsNew.isNotEmpty() && !feedbackOpen && aiNotice == null) WhatsNewDialog(whatsNew, onClose = {
         val shown = whatsNew
         whatsNew = emptyList()
         scope.launch { api?.let { WhatsNew.seen(it, shown) } }

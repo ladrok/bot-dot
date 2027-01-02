@@ -131,6 +131,7 @@ const has = (re) => (n) => re.test(n.text) || re.test(n.desc);
   sh(`input text 'http://localhost:${scene.port}'`);
   sh('input keyevent 111'); // the keyboard away
   tap(await find(byText('Connect'), 'Connect'));
+  tap(await find(byText('Continue'), 'the AI notice'));
   await find(byText('Search'), 'the list');
   await sleep(4000);
 

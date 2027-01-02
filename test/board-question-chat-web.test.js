@@ -22,7 +22,7 @@ function chat(runs = []) {
   for (const name of ['bot-avatar', 'bot-name', 'bot-screen', 'bot-files', 'bot-add-to-chat', 'job-chips']) parts[`.${name}`] = element();
   const root = element(parts, { dataset: { bot: 'b1' } });
   const ctx = vm.createContext({
-    ...words, ...finders(element({ '#view-bot': root })),
+    AiNotice: { allow: async () => {} }, ...words, ...finders(element({ '#view-bot': root })),
     state: { view: 'bot', botId: 'b1', bots: [{ id: 'b1', name: 'Writer' }], jump: jump(), runs, features: [], inbox: {}, watches: {} },
     document: { addEventListener() {} }, CSS: { escape: (id) => id },
     fetch: (path) => { paths.push(path); return promise; },

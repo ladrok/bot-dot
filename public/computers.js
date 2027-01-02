@@ -85,7 +85,7 @@ function openBoatComputer(bot) {
     const mine = drops = new AbortController();
     try {
       const { setupDrop } = await import(`/computer/${encodeURIComponent(bot.id)}/viewer/drop.js`);
-      if (!mine.signal.aborted) setupDrop({ allowed: () => control, config, overlay: $('#screen-drop', m), note: $('#screen-drop-note', m), area: m, signal: mine.signal });
+      if (!mine.signal.aborted) setupDrop({ allowed: () => control, consent: AiNotice.ask, config, overlay: $('#screen-drop', m), note: $('#screen-drop-note', m), area: m, signal: mine.signal });
     } catch (e) { console.warn(`A drop onto the screen isn't taken: ${e.message}`); }
   };
   // The shield is off the stream only with control and while this window is the active one. A file is dragged from another

@@ -64,6 +64,24 @@ test('web: a file whose upload failed stays in the box after Send, and the messa
   assert.deepEqual(back.files(), ['photo.jpg', 'scan.pdf']);
 });
 
+test('web: a file picked before the AI notice was accepted is never left behind: it goes up first, then the message with it', async () => {
+  const sent = [];
+  const b = box(async (text, files) => { sent.push([text, names(files)]); });
+  let yes = false;
+  b.ctx.AiNotice = { allow: async () => { if (!yes) throw Object.assign(new Error('the notice first'), { status: 0, refused: true }); } };
+  await b.attach('plan.pdf');
+  assert.deepEqual(b.chips(), [['plan.pdf', 'failed']]);
+  b.type('Read the attached plan');
+  await b.submit();
+  assert.deepEqual(sent, [], 'not without its file');
+  assert.equal(b.ta.value, 'Read the attached plan');
+  assert.deepEqual(b.chips(), [['plan.pdf', 'failed']]);
+  yes = true;
+  await b.submit();
+  assert.deepEqual(sent, [['Read the attached plan', ['plan.pdf']]]);
+  assert.deepEqual(b.files(), []);
+});
+
 test('web: a send that got no answer puts the text and the files back, ready to send, and says why above the box', async () => {
   const b = box(async () => { throw unreached(); });
   b.type('File the invoices');
@@ -481,7 +499,7 @@ test('web: the box wired to the real senders keeps a failed message, in the Chie
 function reaching(reply) {
   const awayLine = element({}, { classes: ['hidden'] });
   const doc = element({ '.away-line': [awayLine] });
-  const ctx = vm.createContext({ ...words, ...finders(doc), fetch: (...a) => reply.now(...a), JSON, Object, Error, Promise, setTimeout: (f) => { f(); return 0; }, clearTimeout() {} });
+  const ctx = vm.createContext({ AiNotice: { allow: async () => {} }, ...words, ...finders(doc), fetch: (...a) => reply.now(...a), JSON, Object, Error, Promise, setTimeout: (f) => { f(); return 0; }, clearTimeout() {} });
   vm.runInContext(`${cut('const AWAY_AFTER_MS', 'function esc(s)')}\nthis.api = api;`, ctx);
   const send = (text) => ctx.api('/chief/chats/c1/messages', { method: 'POST', body: { text } });
   return { send, api: ctx.api, away: () => !awayLine.classList.contains('hidden') };

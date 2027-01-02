@@ -482,6 +482,8 @@ const Voice = (() => {
   async function start(form, target) {
     if (call) return;
     player.unlock(); // inside the tap: the page may speak later
+    if (!await AiNotice.ask()) return toast(AiNotice.refused(), true); // before the microphone opens (ai-notice.js)
+    if (call) return;
     const c = (call = { target, chatId: target.kind === 'chief' ? state.chatId || null : null, form, muted: false, caption: '', planners: new Map(), failures: 0, before: new Set() });
     c.before = new Set(replyIds(c, true));
     c.bar = document.createElement('div');

@@ -28,6 +28,7 @@ const isMine = (b) => !!rooms.me && b?.account === rooms.me;
 // A request to the front door's own routes (never passed to botdot). What it throws is a sentence for the owner:
 // the front door's, or that it could not be reached.
 async function door(path, opts = {}) {
+  await AiNotice.allow(opts.method, `/front-door${path}`);
   let res;
   try {
     res = await fetch(`/front-door${path}`, {

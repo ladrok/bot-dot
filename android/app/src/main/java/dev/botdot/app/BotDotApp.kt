@@ -150,6 +150,9 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
     /** True while the activity is resumed: the app is in front, and what it shows is being looked at. */
     val resumed = MutableStateFlow(false)
 
+    /** Who gets what you send (AiNotice): accepted once on this phone, before anything goes to the bots. */
+    val aiConsent: dev.botdot.app.data.AiConsent by lazy { dev.botdot.app.data.AiConsent(settings, front = resumed) }
+
     /** Shared rooms (ADR 060): on or not for this account, its rooms and invitations, followed while the app is in front. */
     val rooms by lazy { dev.botdot.app.data.RoomsHub(scope, api, store.version.value, resumed) }
 
@@ -228,7 +231,7 @@ class BotDotApp : Application(), SingletonImageLoader.Factory {
         scope.launch {
             settings.server.collect { url ->
                 if (url == _api.value?.baseUrl && url != null) return@collect // the same botdot: keep it as it is
-                val a = url?.let { Api(it, session) }
+                val a = url?.let { Api(it, session).apply { consent = aiConsent::ask } }
                 workTargets.clear()
                 if (_api.value != null) projectDrafts.clear() // another botdot; at the app's start, what Android kept stays
                 _api.value = a

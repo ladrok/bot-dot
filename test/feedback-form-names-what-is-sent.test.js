@@ -57,7 +57,7 @@ function factsOf(fields) {
   const facts = fields.filter((f) => !TYPED.includes(f)).map((f) => FACT_OF[f] || assert.fail(`"${f}" goes with a report and the Feedback form does not say so`));
   return FACTS.filter((f) => facts.includes(f));
 }
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]).toString('base64');
+const PNG = require('./fixtures/pictures').PNG().toString('base64');
 const REPORT = { kind: 'bug', text: 'The button does nothing', screenshots: [{ data: PNG }] };
 // What every request of Node's fetch has, and says nothing of whose it is.
 const PLAIN_HEADERS = ['host', 'connection', 'content-type', 'content-length', 'accept', 'accept-language', 'accept-encoding', 'sec-fetch-mode', 'user-agent'];

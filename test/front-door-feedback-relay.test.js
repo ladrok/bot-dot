@@ -8,6 +8,8 @@ const http = require('http');
 const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn } = require('./front-door-helpers');
+const pictures = require('./fixtures/pictures');
+const PNG = pictures.PNG();
 const { waitFor } = require('./helpers');
 
 const cleanups = [];
@@ -97,7 +99,6 @@ async function withAdmin(opts) {
 }
 const flip = (m, on) => m.ann.post('/admin/feedback-to-developers', { on });
 const keptFile = (door) => JSON.parse(fs.readFileSync(path.join(door.data, 'front-door.json'), 'utf8')).feedback;
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
 
 test('never asked: Feedback goes to the admin page, the session says so, and the relay hears nothing', async () => {
   const m = await withAdmin();
@@ -158,6 +159,18 @@ test('a report goes to the relay with only its kind, text, app, version and scre
   // The relay holds the picture now: the machine keeps none, and the admin's room for screenshots is the admin's.
   const shots = path.join(m.door.data, 'feedback-screenshots');
   assert.deepEqual(fs.existsSync(shots) ? fs.readdirSync(shots).filter((n) => n.startsWith(sent.data.id)) : [], []);
+});
+
+test("the developers' copy of a photo holds no place, notes or date, and keeps its pixels, colours and rotation", async () => {
+  const m = await withAdmin();
+  const pia = await m.owner('pia');
+  await flip(m, true);
+  const sent = await pia.post('/front-door/feedback', { kind: 'bug', text: 'Photos', screenshots: pictures.photos.map((p) => ({ data: p.bytes.toString('base64') })) });
+  assert.equal(sent.status, 201, sent.text);
+  await waitFor(() => m.relay.reports().length === 1, { what: 'the report to reach the relay' });
+  const got = m.relay.reports()[0].body.screenshots;
+  assert.deepEqual(got.map((s) => s.type), ['image/jpeg', 'image/png', 'image/webp']);
+  for (const [n, { ext }] of pictures.photos.entries()) pictures.assertClean(ext, Buffer.from(got[n].data, 'base64'));
 });
 
 test('a report the relay did not take waits on the machine and is sent again with backoff, never twice for the same id', async () => {

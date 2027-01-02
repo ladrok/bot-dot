@@ -2,6 +2,7 @@
 // a real photo of each type is tested where it is read: front-door-feedback.test.js and front-door-feedback-relay.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const zlib = require('zlib');
 const { cleanPicture } = require('../lib/front-door/clean-picture');
 const { PNG, JPEG, WEBP, chunk, photos } = require('./fixtures/pictures');
 
@@ -97,6 +98,58 @@ test('a PNG: a wrong checksum, or a part it needs that is not known, is not clea
 test('a WebP that stands still keeps its transparency', () => {
   const still = riff(part('VP8X', Buffer.from([0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0])), part('ALPH', Buffer.from('ab')), part('VP8 ', Buffer.from('abcd')));
   assert.ok(cleanPicture('image/webp', still).equals(still));
+});
+
+// A profile: its first 128 bytes, but for its length, and its tags, each on a multiple of 4.
+function profileOf(head, tags) {
+  const list = Buffer.alloc(4 + tags.length * 12), bodies = [];
+  let at = 128 + list.length;
+  list.writeUInt32BE(tags.length);
+  tags.forEach(([name, body], n) => {
+    list.write(name, 4 + n * 12); list.writeUInt32BE(at, 8 + n * 12); list.writeUInt32BE(body.length, 12 + n * 12);
+    bodies.push(body, Buffer.alloc(-body.length & 3));
+    at += body.length + (-body.length & 3);
+  });
+  const out = Buffer.concat([head, list, ...bodies]);
+  out.writeUInt32BE(out.length);
+  return out;
+}
+const tag = (type, rest) => Buffer.concat([Buffer.from(type), Buffer.alloc(4), hex(rest)]);
+// A first part with every field filled in, and what is left of it: the version, the kind, the colours' spaces, the intent
+// (1) and the light; the date is the same for all.
+const LIGHT = '0000f6d6 00010000 0000d32d';
+const filled = (version, space) => Buffer.concat([hex('00000000'), Buffer.from('CMMx'), hex(version), Buffer.from(`mntr${space}XYZ `), hex('07ea 000c 0018 0012 0000 0000'), Buffer.from('acspAPPL'), hex('00000001'), Buffer.from('MAKRMODL'), hex('00000000 00000001 00000001' + LIGHT), Buffer.from('CREA'), Buffer.alloc(16, 0xaa), Buffer.alloc(28, 0xbb)]);
+const emptied = (version, space) => Buffer.concat([Buffer.alloc(8), hex(version), Buffer.from(`mntr${space}XYZ `), hex('07d0 0001 0001 0000 0000 0000'), Buffer.from('acsp'), Buffer.alloc(24), hex('00000001' + LIGHT), Buffer.alloc(48)]);
+const webpWith = (flags, icc) => riff(part('VP8X', Buffer.from([flags, 0, 0, 0, 0, 0, 0, 0, 0, 0])), ...(icc ? [part('ICCP', icc)] : []), WEBP(100).subarray(12));
+
+test("a screen's colour profile loses its make, model, maker, date and names, and keeps its colours to the byte", () => {
+  const xyz = tag('XYZ ', '00006fa2 000038f5 00000390'), curve = tag('curv', '00000001 0233'), table = tag('mft1', '03030200 0102030405');
+  const turned = tag('sf32', '00010000'.repeat(9));
+  const was = profileOf(filled('02400000', 'RGB '), [
+    ['desc', Buffer.concat([tag('desc', '00000007'), HIDDEN, Buffer.alloc(80)])], ['mmod', Buffer.concat([tag('mmod', '00001e6d'), HIDDEN])], ['vcgt', tag('vcgt', '00000001')],
+    ['rXYZ', Buffer.concat([xyz, HIDDEN])], ['rTRC', curve], ['chad', Buffer.concat([turned, HIDDEN])], ['A2B0', table], ['cprt', Buffer.concat([tag('text', ''), HIDDEN])]]);
+  const now = profileOf(emptied('02400000', 'RGB '), [
+    ['desc', Buffer.concat([tag('desc', '00000008'), Buffer.from('Colours\0'), Buffer.alloc(78)])], ['cprt', Buffer.concat([tag('text', ''), Buffer.from('None\0')])],
+    ['rXYZ', xyz], ['rTRC', curve], ['chad', turned], ['A2B0', table]]);
+  assert.equal(cleanPicture('image/webp', webpWith(0x20, was)).toString('hex'), webpWith(0x20, now).toString('hex'));
+  // In a PNG the profile has a name of its own, and is packed.
+  const whole = PNG(100), got = cleanPicture('image/png', Buffer.concat([whole.subarray(0, 33), chunk('iCCP', Buffer.concat([HIDDEN, hex('0000'), zlib.deflateSync(was)])), whole.subarray(33)]));
+  const body = got.subarray(41, 41 + got.readUInt32BE(33));
+  assert.equal(body.toString('latin1', 0, 9), 'Colours\0\0');
+  assert.equal(zlib.inflateSync(body.subarray(9)).toString('hex'), now.toString('hex'));
+  // One that is no profile goes, and one that is too long: the picture stays, and says it has none.
+  assert.equal(cleanPicture('image/webp', webpWith(0x20, HIDDEN)).toString('hex'), webpWith(0, null).toString('hex'));
+  const long = zlib.deflateSync(Buffer.concat([was, Buffer.alloc(2 * 1024 * 1024)]));
+  assert.ok(cleanPicture('image/png', Buffer.concat([whole.subarray(0, 33), chunk('iCCP', Buffer.concat([hex('610000'), long])), whole.subarray(33)])).equals(whole));
+});
+
+test('a grey colour profile keeps its curve and its tables', () => {
+  const curve = tag('para', '00030000 00026666 0000f2a7 00000d59 000013d0 00000a5b'), table = tag('mAB ', '01030000 00000020 00000000');
+  const utf16 = (s) => Buffer.from(s, 'utf16le').swap16();
+  const text = (s) => Buffer.concat([tag('mluc', `00000001 0000000c 656e5553 ${(s.length * 2).toString(16).padStart(8, '0')} 0000001c`), utf16(s)]);
+  const was = profileOf(filled('04400000', 'GRAY'), [['desc', text('HIDDEN')], ['kTRC', Buffer.concat([curve, HIDDEN])], ['A2B0', table]]);
+  const now = profileOf(emptied('04400000', 'GRAY'), [['desc', text('Colours')], ['cprt', text('None')], ['kTRC', curve], ['A2B0', table]]);
+  assert.equal(cleanPicture('image/webp', webpWith(0x20, was)).toString('hex'), webpWith(0x20, now).toString('hex'));
 });
 
 test('a colour profile keeps no text put in a tag of numbers, and one whose tags lie over each other goes', () => {

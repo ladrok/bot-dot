@@ -221,6 +221,21 @@ test('a damaged picture is refused in plain words, and nothing of its report is 
   assert.equal(kept().filter((f) => f.account === 'quin').length, 0);
 });
 
+test("after 20 reports in an hour with a picture that can't be cleaned an account sends text alone; a file that is no picture does not count", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-store-'));
+  try {
+    const d = store.open(dir), start = Date.parse('2027-01-02T00:00:00Z');
+    const send = (account, now, ...pictures) => { try { d.addFeedback({ account, kind: 'bug', text: 'Look', screenshots: pictures.map((p) => shot(p)), app: 'web', now }); return 201; } catch (e) { return e.status; } };
+    const broken = PNG().subarray(0, 40), none = Buffer.from('a note');
+    for (let i = 0; i < 30; i++) assert.equal(send('a', start, broken, none), 400);
+    for (let i = 0; i < 20; i++) assert.equal(send('a', start, broken), 400);
+    assert.equal(send('a', start, PNG()), 429);
+    assert.equal(send('a', start), 201, 'text alone goes');
+    assert.equal(send('b', start, PNG()), 201, 'another account is not held up');
+    assert.equal(send('a', start + 3600_000, PNG()), 201, 'an hour later it sends pictures again');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('only the admin opens a screenshot: another session gets 404, none is asked to sign in, and no botdot server sees it', async () => {
   const kim = await owner('kim');
   const id = (await kim.post('/front-door/feedback', { kind: 'bug', text: 'Look', screenshots: [shot(WEBP())] })).data.id;

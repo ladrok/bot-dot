@@ -92,6 +92,7 @@ The Japanese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Eng
 | To do / Note (callout) | やること / 補足 |
 | the working line's activities | 〜中 or 〜しています ("ブラウザを起動中", "ファイルを読んでいます") |
 | Now (the update button, a plan step, "where are you now") | 今 (one key, three places: 今すぐ would not fit a step's state) |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | アプリの種類 / botdotのバージョン / ランダムなID / 専用のランダムなトークン / アカウント名 / 日時 / セルフホスト / マネージド |
 
 ## Sentences built from parts
 

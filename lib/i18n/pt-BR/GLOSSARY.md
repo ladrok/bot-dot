@@ -57,6 +57,7 @@ The Brazilian Portuguese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says w
 | the web page | o navegador ("no navegador"), so that "página" stays a Page |
 | the Android app / the iPhone app / the desktop app | o app Android / o app do iPhone / o app para computador |
 | the owner / you | você |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | qual app você usa / versão do botdot / ID aleatório / seu próprio token aleatório / nome da sua conta / data e hora / auto-hospedada / gerenciada |
 
 ## botdot's other words (CONTEXT.md)
 

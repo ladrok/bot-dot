@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (by the owner, 2026-11-20)
 - **Amended by** [ADR 366](366-optional-services-wait-for-the-admin-to-sign-in.md), which moves the interactive installer questions to the admin’s first sign-in.
+- **Amended 2027-01-02 ([#2680](https://github.com/ladrok/bot-dot/pull/2680)):** "What is sent" below leaves out the report's own random id, which goes to the relay with each report. A managed machine's report goes through the outbox of ADR 164 with the account's name and the time, and no install token. The form says both.
 - **Owning task:** [#1565](https://github.com/ladrok/bot-dot/issues/1565)
 - **Amends:** [ADR 048](048-the-admin-page-shows-the-feedback-an-owner-sends-the-admin.md) (Feedback goes to the admin page, never to GitHub) and [ADR 164](164-a-managed-machines-feedback-goes-to-the-fleet-console-through-an-outbox.md) (a reply from the console was left for later)
 - **Builds on:** [ADR 150](150-iphone-notifications-go-sealed-through-a-project-relay.md) (a small project relay), [ADR 154](154-one-vps-per-customer-a-managed-machine-run-from-a-fleet-console.md) (the fleet console), [ADR 241](241-a-managed-machines-owner-asks-for-deletion-in-the-app.md) (deletion asked in the app)

@@ -81,3 +81,4 @@ The Russian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | the web page | веб-версия ("в веб-версии"), so that "страница" stays a bot's page |
 | the Android app / the iPhone app / the desktop app | приложение для Android / приложение для iPhone / приложение для компьютера |
 | the owner | владелец |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | каким приложением вы пользуетесь / версия botdot / случайный ID / собственный случайный токен / имя вашего аккаунта / время / Самостоятельно размещённый / управляемый |

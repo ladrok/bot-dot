@@ -64,7 +64,7 @@ test('a bug from the web page and a feature request from the Android app are lis
   assert.deepEqual({ ...first, created: undefined }, { id: wish.data.id, account: 'cal', created: undefined, kind: 'feature', text: 'Add a dark theme', app: 'android', version: 'abc1234' });
   assert.deepEqual({ ...second, created: undefined }, { id: bug.data.id, account: 'bea', created: undefined, kind: 'bug', text: 'Approve button does nothing on my phone', app: 'web', version: 'abc1234' });
   assert.ok(Date.now() - Date.parse(first.created) < 60_000);
-  // Kept with only these fields: nothing of the account goes with a report.
+  // Kept with only these fields: of the account, its name alone goes with a report.
   for (const f of kept()) assert.deepEqual(Object.keys(f).sort(), ['account', 'app', 'created', 'id', 'kind', 'text', 'version']);
 });
 

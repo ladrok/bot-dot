@@ -73,6 +73,7 @@ The Italian glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | account / front door / admin | account / ingresso / amministratore |
 | feedback | feedback |
 | sign-up link / sign-in link | link di registrazione / link di accesso |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | quale app usi / versione di botdot / ID casuale / un proprio token casuale / nome del tuo account / la data e l'ora / self-hosted / gestita |
 
 A bot's working line speaks in the first person present, as Polish does: "Apro {host}", "Leggo un file", "Cerco". An error is "Impossibile …" + infinitive ("Impossibile salvare"); a quote is «…».
 

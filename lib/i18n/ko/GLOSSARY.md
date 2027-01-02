@@ -54,6 +54,7 @@ The Korean glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | Saved | 저장됨 |
 | the web page | 웹 ("웹에서"), so that 페이지 stays a bot's page |
 | the Android app / the iPhone app / the desktop app | Android 앱 / iPhone 앱 / 데스크톱 앱 |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | 앱 종류 / botdot 버전 / 임의의 ID / 임의의 토큰 / 계정 이름 / 시간 / 직접 호스팅 / 관리형 |
 
 Other words kept the same everywhere:
 

@@ -84,3 +84,4 @@ The Turkish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | the web page | tarayıcı ("tarayıcıda"), so that "sayfa" stays a bot's page |
 | the Android app / the iPhone app / the desktop app | Android uygulaması / iPhone uygulaması / masaüstü uygulaması |
 | the owner / you | sen |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | kullandığın uygulama / botdot sürümü / rastgele bir kimlik / kendine ait rastgele bir token / hesabının adı / gönderim zamanı / Kendi kendine barındırılan / yönetilen |

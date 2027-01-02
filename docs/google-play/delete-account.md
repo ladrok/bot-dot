@@ -8,4 +8,4 @@ Your botdot account and its data (bots, chats, files, notes, the Board) are kept
 
 Deleting an account, but not uninstalling the server, also asks botdot's developers to delete the Feedback it sent them. If you uninstall your own server, write to the developer contact on the app's Google Play or App Store page instead, and say when you sent the Feedback and what it said, so that it can be found. A report already published as a public issue stays; it holds no personal details.
 
-Uninstalling the app removes what it kept on the phone (the session, the server's address and cached files), not the account. On an iPhone, sign out before you remove the app: iOS may keep the session in its Keychain.
+Uninstalling the app removes what it kept on the phone (your sessions, the server's address and cached files), not the account. Before you remove the app from an iPhone, sign out of each server you signed in to: otherwise iOS may keep the sessions in its Keychain.

@@ -88,7 +88,7 @@ In **Settings → Backups**, choose **Download** and keep the passphrase safe. I
 
 ### How do I uninstall?
 
-[Back up](install-linux.md#back-up-and-restore) each account first. On the server, run `sudo sh bot-dot-source/install.sh --uninstall`. Confirming [uninstall](install-linux.md#uninstall) permanently erases all accounts and local data.
+[Back up](install-linux.md#back-up-and-restore) each account first. On the server, run `sudo sh bot-dot-source/install.sh --uninstall`. Confirming [uninstall](install-linux.md#uninstall) permanently erases all accounts and local data. It doesn't remove off-site backups or Boat PCs: [delete those yourself](install-linux.md#what-stays-elsewhere).
 
 ## Using botdot
 

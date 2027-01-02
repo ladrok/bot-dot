@@ -41,10 +41,10 @@ botdot 계정이 필요해요
 앱은 botdot 서버에 연결되며, 서버가 없으면 아무것도 표시하지 않아요. 명령 하나로 내 Linux 서버나 VM에 botdot을 설치하거나(오픈 소스, MIT 라이선스: github.com/ladrok/bot-dot), botdot 서버 관리자가 준 계정을 쓰세요.
 
 AI 계정
-모든 봇은 Claude Code로 실행돼요. 각 계정은 자신의 Claude 구독이나 Anthropic API 키로 로그인하거나, 직접 고른 다른 모델 제공자를 써요. botdot은 독립 오픈 소스 프로젝트이며, Anthropic이 만들거나 Anthropic과 제휴한 제품이 아니에요.
+봇은 모델에 따라 Claude Code나 다른 AI 엔진으로 실행돼요. 각 계정은 자신의 Claude 구독이나 Anthropic API 키로 로그인하거나, 직접 고른 다른 모델 제공자를 써요. botdot은 독립 오픈 소스 프로젝트이며, Anthropic이 만들거나 Anthropic과 제휴한 제품이 아니에요.
 
 개인정보
-앱은 내가 로그인한 botdot 서버와 통신해요. 단 하나의 예외는 음성이에요. 내 ElevenLabs 키로 봇과 대화하면, 내가 한 말은 iPhone에서 ElevenLabs 음성 인식으로 바로 전송되고, 답변은 내 서버를 거쳐 ElevenLabs가 읽어 줘요. 분석, 광고, 추적이 없어요. 로그인은 내 서버 자체 페이지에서 패스키로 해요.
+앱은 내가 로그인한 botdot 서버와 통신해요. 일부 기능은 다른 곳에도 직접 연결돼요. 내 ElevenLabs 키로 봇과 대화하면, 내가 한 말은 iPhone에서 ElevenLabs 음성 인식으로 바로 전송되고, 답변은 내 서버를 거쳐 ElevenLabs가 읽어 줘요. Boat PC 화면과 봇이 만든 인터랙티브 페이지는 다른 서비스와 웹사이트에 직접 연결돼요. 분석, 광고, 추적이 없어요. 로그인은 내 서버 자체 페이지에서 패스키로 해요.
 ```
 
 ## Keywords (100)

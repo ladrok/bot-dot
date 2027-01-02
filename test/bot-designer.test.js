@@ -37,6 +37,12 @@ test("the Chief's instructions tell it to load chief:bot-designer for a new bot"
   for (const path of ['the user\'s request', 'a checkup proposal they picked', 'a plan a bot handed you that they approved', 'added a bot from a project\'s suggestion']) assert.ok(turn.system.includes(path), path);
 });
 
+test('the skill says how many saved logins a script job may use, as add_job takes them', () => {
+  const { maxItems } = TOOLS.find((t) => t.name === 'add_job').inputSchema.properties.logins;
+  assert.ok(skill().includes(`A script job can call APIs with up to ${maxItems} saved logins`));
+  assert.match(skill(), /each must be shared with the bot, and the user approves them with the script/);
+});
+
 test('every tool the skill names in backticks is a tool of the Chief', () => {
   const names = new Set(TOOLS.map((x) => x.name));
   const named = [...new Set([...skill().matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]))];

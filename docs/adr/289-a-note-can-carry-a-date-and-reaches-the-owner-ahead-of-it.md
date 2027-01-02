@@ -1,6 +1,6 @@
 # ADR-289: A note can carry a date, and reaches the owner ahead of it
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-06)
 - **Owning task:** [#1920](https://github.com/ladrok/bot-dot/issues/1920), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind of noticed item, `date`, from the notes), [Milestone 9](../product/milestone9.md) ("`source` and the end date are the only new facts on a note")
 - **Keeps:** [ADR 016](016-a-forgotten-note-is-erased-and-a-removed-one-ends.md) (a forgotten or removed note leaves what botdot keeps at once; `until` keeps its one meaning), [ADR 015](015-the-server-records-who-said-a-note.md) (who said a note), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads, and ends with one message or NOTHING)

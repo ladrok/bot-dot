@@ -1,6 +1,6 @@
 # ADR-315: money that needs the owner in Stripe, QuickBooks and Xero is read between the looks
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1954](https://github.com/ladrok/bot-dot/issues/1954), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `money`, from a Stripe dispute that needs an answer, a failed Stripe payout and an unpaid invoice of the owner's in QuickBooks or Xero), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (three more entries of the one list of reads)
 - **Changed by:** [ADR 320](320-a-kind-that-starts-no-look-learns-from-the-answer-to-the-message-that-said-it.md) (`money` learns from the answers to the messages that said it)

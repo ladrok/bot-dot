@@ -1,6 +1,6 @@
 # ADR-294: After a meeting ends, a look may offer what follows it
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1925](https://github.com/ladrok/bot-dot/issues/1925), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind of noticed item, `ended`: botdot no longer looks only forward)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (the look offers, the owner's answer starts the work), [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (the server reads without a model, and a look only reads), [ADR 292](292-an-offer-the-owner-declined-is-one-record-and-stays-away-for-90-days.md) (a no is recorded and holds 90 days), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (the one list of reads)

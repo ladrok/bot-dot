@@ -1,6 +1,6 @@
 # ADR-324: Who is at work on a group message, who waits and who is next is read through one module
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#2057](https://github.com/ladrok/bot-dot/issues/2057), the third step of [#2029](https://github.com/ladrok/bot-dot/issues/2029)
 - **Amends:** [ADR 019](019-the-botdot-server-gives-the-turns-in-a-group.md) ("The count is not kept: it is read"), [ADR 080](080-a-long-turn-in-a-group-goes-on-in-the-background.md) (a member has one turn of a message at work)
 - **Builds on:** [ADR 079](079-a-later-message-in-a-group-waits-for-the-line-before-it.md), [ADR 253](253-a-waiting-message-in-a-group-is-steered-into-the-busy-members-run.md), [ADR 018](018-a-group-is-a-chat-of-its-own-and-a-turn-is-a-run-of-its-member.md)

@@ -1,6 +1,6 @@
 # ADR-320: a kind that starts no look learns from the answer to the message that said it
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#2006](https://github.com/ladrok/bot-dot/issues/2006), follow-up to [#1954](https://github.com/ladrok/bot-dot/issues/1954) ([ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md)), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (learning per kind, P6: a kind is also counted when a look said it, not only when it started the look), [ADR 315](315-money-that-needs-the-owner-in-stripe-quickbooks-and-xero-is-read-between-the-looks.md) ("`money` learns as every kind does" is built here, not left to follow-up work)
 - **Keeps:** [ADR 017](017-the-chief-files-a-note-with-a-bot-in-the-owners-turns.md) as [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) changed it (a look's message is never the owner's word, so nothing here saves a note), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only says, or answers NOTHING), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (care has its own silence, the owner's word through `careQuiet`; it is not learned from answers, and this decision does not change it)

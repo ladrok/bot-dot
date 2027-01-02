@@ -8,7 +8,7 @@ The answers for App Store Connect, matching the app as `ios/project.yml` builds 
 
 ## App Privacy
 
-Data leaves the iPhone for the botdot server the user signs in to: their own, or a machine that gives them an account. Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking. The one exception is a voice conversation (ADR 328), which the owner turns on by saving their own ElevenLabs key and tapping the microphone button: while it goes on, the app streams what the owner says from the phone to ElevenLabs' realtime speech to text, with a single-use token the owner's botdot mints from that key, and the botdot sends each sentence of the reply to ElevenLabs to be read aloud. Neither the app nor the botdot keeps the audio; ElevenLabs handles it under the owner's own account.
+Data leaves the iPhone for the botdot server the user signs in to: their own, or a machine that gives them an account. Apple counts that as collected by the developer where the developer runs the machine, so it is declared, linked to the user, for App Functionality only, never for tracking. Three features also connect the iPhone elsewhere. The screen of a Boat PC comes straight from boat.dev, and takes what the owner does there. A bot's interactive page can load from and send to any https website (ADR 363). The table does not declare those two: the owner decides whether App Store Connect must. The third is a voice conversation (ADR 328), which the owner turns on by saving their own ElevenLabs key and tapping the microphone button: while it goes on, the app streams what the owner says from the phone to ElevenLabs' realtime speech to text, with a single-use token the owner's botdot mints from that key, and the botdot sends each sentence of the reply to ElevenLabs to be read aloud. Neither the app nor the botdot keeps the audio; ElevenLabs handles it under the owner's own account.
 
 - Do you or your third-party partners collect data from this app? **Yes.**
 - Used for tracking? **No**, for every type. No tracking domains.
@@ -20,7 +20,7 @@ Data leaves the iPhone for the botdot server the user signs in to: their own, or
 | User Content → Audio Data (what the owner says in a voice conversation, streamed to ElevenLabs' speech to text) | `NSPrivacyCollectedDataTypeAudioData` | Yes | No | App Functionality |
 | Identifiers → User ID (the account on the botdot) | `NSPrivacyCollectedDataTypeUserID` | Yes | No | App Functionality |
 
-Not collected: contact info, health, financial info, location, sensitive info, contacts, browsing and search history, purchases, usage data, diagnostics, device ID. The push token goes to the user's botdot and, with the sealed notification, through the project's relay to Apple (ADR 150): it is sent to deliver the notification and not kept.
+Not collected: contact info, health, financial info, location, sensitive info, contacts, browsing and search history, purchases, usage data, diagnostics, device ID. The push token goes to the user's botdot and, with the sealed notification, through the project's relay to Apple (ADR 150): it is sent to deliver the notification and not kept. Where Feedback to the developers is on, a report the owner writes and its screenshots go through the botdot to its developers (ADR 259); the table does not declare that: the owner decides whether App Store Connect must.
 
 ## Age Rating
 
@@ -28,7 +28,7 @@ All questions **None** or **No**, except:
 
 - Unrestricted web access: **No** (links open in Safari).
 - User-generated content / messaging: **Yes**, the user chats with their own bots, and with other people of the same botdot in shared rooms and groups.
-- AI-generated content: **Yes**, bot replies come from Claude through the user's own botdot; in a voice conversation the reply is read aloud by ElevenLabs.
+- AI-generated content: **Yes**, bot replies come from the AI model the account uses (Claude or another provider's), through the user's own botdot; in a voice conversation the reply is read aloud by ElevenLabs.
 
 Then pick the age rating Apple proposes, at least **18+** (the service's terms are for adults).
 
@@ -48,7 +48,7 @@ botdot is the iPhone app for a botdot server, where the user's AI bots run. The 
 3. Read the notice about data sent to AI (guideline 5.1.2(i)) and tap Continue.
 4. Open the Chief of Staff and send a message: a bot replies in under a minute. Home shows the bots, Needs you and the Board.
 
-Account deletion (5.1.1(v)): Home, the ... menu, Delete account. On the demo account it goes through every step but keeps the account, so the next reviewer can still sign in.
+Account deletion (5.1.1(v)): Settings, Delete account. On the demo account it goes through every step but keeps the account, so the next reviewer can still sign in.
 
 The app has no in-app purchases and sells nothing. Sign-in is a passkey on the user's own server, not a third-party login.
 ```

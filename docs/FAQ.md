@@ -68,7 +68,7 @@ The source includes the code that verifies signed images before download. You ca
 
 ### How do I update?
 
-Choose **Update every account** in Admin. Owners choose when to switch under **Settings → Updates → When**. The default is **At night, when idle**. [Updates and deadlines](install-linux.md#updates)
+Choose **Download update** in Admin. Owners choose when to switch under **Settings → Updates → When**. The default is **At night, when idle**. [Updates and deadlines](install-linux.md#updates)
 
 ### What happens during an update?
 
@@ -268,7 +268,7 @@ Admin shows **Disk full** below 200 MB free. Increase the account's disk under *
 
 ### The update says "The account NAME needs X GB free for this update and has Y GB."
 
-Increase the account's disk in Admin, then choose **Update every account** again. The space check stopped the download before any restart.
+Increase the account's disk in Admin, then choose **Download update** again. The space check stopped the download before any restart.
 
 ### The update says "Couldn't download …"
 
@@ -276,7 +276,7 @@ Read Docker's error at the end of the message. Check free disk space and connect
 
 ### The update says "The update didn't finish. Update again."
 
-After three hours without completion, check the last phase and log in Admin, then retry **Update every account**.
+After three hours without completion, check the last phase and log in Admin, then retry **Download update**.
 
 ### The update says to run the installer yourself.
 

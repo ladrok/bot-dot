@@ -1,6 +1,6 @@
 # ADR-317: A look can prepare a to-do or a reminder from a mail as a card
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1943](https://github.com/ladrok/bot-dot/issues/1943), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Builds on:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap on a prepared action's card is the OK for exactly what the card shows) and [ADR 308](308-a-look-can-prepare-the-answer-to-an-invitation-as-a-card.md) (the card as data the server hands out, and the look's own read as the source of what a card may act on; this is the third kind)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look writes nothing: the owner's tap does), [ADR 004](004-pieces-as-restricted-shape-lists.md) (nothing a bot, the Chief or a mail writes is trusted as markup: the card's lines are drawn as text), [ADR 249](249-reminders-need-no-card.md) (a reminder the owner asks for needs no card; here the card is the offer)

@@ -1,6 +1,6 @@
 # ADR-297: The looks come at the hours the owner answers in
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1929](https://github.com/ladrok/bot-dot/issues/1929), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) ("9 looks spread over the waking day": without times the owner named, after 14 days of record the looks between the brief and the close are placed in the hours the owner is there)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads; none in quiet hours, none in the first hour, no catching up), [ADR 105](105-the-admin-page-counts-how-accounts-use-botdot.md) (what the front door is sent is counts per UTC day: the hours are not in it)

@@ -30,7 +30,7 @@ placed in a container. The checked-in test key is a fixture, never a release key
 ## Production trust
 
 Provisioned on 17 October 2026. The public key is pinned in `lib/release-trust.js`
-and the Swift and Kotlin `ReleaseTrust` constants. Its SHA-256
+and the Kotlin `ReleaseTrust` constant. Its SHA-256
 fingerprint, over the SPKI DER bytes, is:
 
 ```
@@ -187,5 +187,5 @@ the installer trusts.
 The public fixture signer is rejected by the production pins. Release signers verify
 their output against the compiled Node pin before publishing, so an absent secret or
 a mismatched private key stops publication. Changing a release key requires updating
-all three verifiers; existing clients must trust the new key before releases switch to
+both verifiers; existing clients must trust the new key before releases switch to
 it. Do not replace the environment secret alone.

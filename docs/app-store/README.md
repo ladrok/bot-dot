@@ -12,7 +12,7 @@ The privacy policy and the account deletion page are the site's: `https://botdot
 ## The build
 
 - **Upload:** Actions → iOS release → Run workflow on `main`, with the version (`.github/workflows/ios-release.yml`; [ios/README.md](../../ios/README.md)). It tests the commit, archives the Release build, signs it by hand with the Apple Distribution certificate and App Store profiles ([release signatures](../release-signing.md#the-ios-apps-app-store-connect-key)) and uploads it to App Store Connect; the build number is the run number.
-- **Bundle ids:** `app.botdot` (the app, as on Google Play), `app.botdot.notify` (the notification extension), `app.botdot.share` (the share extension), App Group `group.app.botdot`. They are registered in Certificates, Identifiers & Profiles → Identifiers (a new target's id too, before its first release): the release makes their App Store profiles but registers no id.
+- **Bundle ids:** `app.botdot` (the app, as on Google Play), `app.botdot.notify` (the notification extension), `app.botdot.share` (the share extension), `app.botdot.widget` (the home-screen widget), App Group `group.app.botdot`. They are registered in Certificates, Identifiers & Profiles → Identifiers (a new target's id too, before its first release): the release makes their App Store profiles but registers no id.
 - **Export compliance** is answered in the app itself (`ITSAppUsesNonExemptEncryption` false in `ios/project.yml`: only Apple's own encryption), so a build needs no answer in App Store Connect.
 
 ## Steps, in order
@@ -67,7 +67,7 @@ Apple's reviewers get the same review demo as Google's ([ADR 216](../adr/216-man
 | 2.1 App completeness | A working demo server and code in App Review Information (step 9) |
 | 4.2 Minimum functionality | A native SwiftUI app with chats, Needs you, the Board, files, a share extension and notifications, not a web view |
 | 5.1.1(i) Privacy policy | `https://botdot.app/privacy` in App Store Connect (App Privacy → Privacy Policy URL), and inside the app: "Privacy policy" under the address screen, before any sign-in, and as the last row of Settings, both in Safari (`Legal.privacyPolicy` in `ios/BotDot/Screens.swift`) |
-| 5.1.1(v) Account deletion | Home's ⋯ menu → Delete account, on a managed account; a self-hosted owner deletes in the admin page |
+| 5.1.1(v) Account deletion | Settings → Delete account (`ios/BotDot/SettingsView.swift`), on a managed machine and for every account but the admin's on a self-hosted one; the admin's own account goes when the server is uninstalled |
 | 5.1.2(i) Data sent to third-party AI | The full-screen notice before anything goes to the bots (AiNoticeView), in the app and in the share extension: what is sent to the bots goes to Anthropic, and what the owner says in a voice conversation goes to ElevenLabs |
 | 3.1.1 In-app purchase | No purchase in the app and no link or call to action to one. **Kept:** Settings → Subscription opens a managed account's billing page in Safari (ADR 234), shown only on a managed machine. The owner chose to keep it (2026-11-16). Review may reject such a link outside the US; then the row is hidden in the iOS app |
 | 4.8 Login services | No third-party or social login: sign-in is a passkey (or the demo code) on the user's own botdot |

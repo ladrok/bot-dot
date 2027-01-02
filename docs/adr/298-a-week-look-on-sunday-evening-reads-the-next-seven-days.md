@@ -1,6 +1,6 @@
 # ADR-298: A week look on Sunday evening reads the next seven days
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1931](https://github.com/ladrok/bot-dot/issues/1931), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a kind of look by the day of the week: on Sunday the last look of the day is no longer the close of the day, and on Monday the first may be no brief) and [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (a look reads 48 hours of the calendar: this one reads 7 days, and no mail)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads, ends with one message or NOTHING, none in quiet hours), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (care is the Chief's alone, and the day's limit holds)

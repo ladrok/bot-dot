@@ -1,6 +1,6 @@
 # ADR-311: After a draft is sent, the Chief watches for the answer and says when none came
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1945](https://github.com/ladrok/bot-dot/issues/1945), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 248](248-a-bot-that-waits-watches-and-botdot-wakes-it.md) (a watch botdot sets by itself, on the Chief's behalf and without a model, with a limit of its own, that is quiet when the thing happens and ends in an item, not a check) and [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind of noticed item, `noreply`)
 - **Keeps:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap on the card is the owner's OK and the mail goes as the card showed it), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) and [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (a look writes nothing: a nudge is offered, and the owner's answer starts the work), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (the look is the only voice that writes first, within the day's limit)

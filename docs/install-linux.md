@@ -131,7 +131,7 @@ Sign in with the admin passkey you created during installation. In the web app, 
 | Help someone who lost a passkey | In **Accounts**, open their row and choose **New sign-in link**. It works once for 24 hours and ends old sessions. [Recover access, including your own](#suspend-delete-and-a-lost-passkey) |
 | Check capacity | Open **Accounts** for CPU, RAM and disk use. Select an account and choose **Change share**. Set defaults in **Settings → Machine**. [Resource limits](#shares-of-the-machine) |
 | Pause an account | In **Accounts**, choose **Suspend** to stop its bots and keep its data. **Resume** brings it back. **Delete** permanently removes the account and its data. |
-| Update botdot | Open **Settings → Update → Update every account**. Check versions and any failures here. Each account switches at its chosen time, subject to the [update deadline](#updates). |
+| Update botdot | Open **Settings → Update → Download update**. Check versions and any failures here. Each account switches at its chosen time, subject to the [update deadline](#updates). |
 | Set up nightly backups | Open **Settings → Off-site backup** and [connect storage](#off-site). Keep the repository password somewhere safe off the server. For your own account, use **Settings → Backups** in the app. |
 | Check what happened | Open **Audit log** and filter by account or action. **Usage** shows activity counts. **Feedback** shows reports sent to the admin and lets you choose where new reports go. |
 
@@ -177,7 +177,7 @@ Allow about 15 GB per account for images and data, plus space for updates. The s
 
 ## Updates
 
-In **Admin → Settings → Update**, choose **Update every account**. The page shows each version and any failures. The update preserves bots, settings and data. [Troubleshoot an update](FAQ.md#what-if-an-update-fails)
+In **Admin → Settings → Update**, choose **Download update** (**Install built version** if you build your own images). The page shows each version and any failures. The update preserves bots, settings and data. [Troubleshoot an update](FAQ.md#what-if-an-update-fails)
 
 On a server with an admin, the admin's Chief of Staff says when a new version is available, at most once in 7 days and never during quiet hours. The **Admin** icon on the web shows a dot until the server is updated. Images you build yourself have no such notice.
 
@@ -275,7 +275,7 @@ The first run verifies and installs restic 0.19.1 in `/var/lib/botdot/bin`. It c
 **Schedule and retention**
 
 - `botdot-offsite.timer` runs between 02:00 and 04:00 server time. For an extra backup, choose **Back up now** or run `sudo touch /var/lib/botdot/front-door/requests/OFFSITE`.
-- By default, restic keeps 7 daily, 4 weekly and 3 monthly snapshots. Admin can keep the latest 1 to 99 instead. Pruning runs weekly and after a retention change. Include the storage provider's own snapshots when setting a privacy policy.
+- By default, restic keeps 7 daily, 4 weekly and 3 monthly snapshots. Admin can keep only the latest 1, 2, 3, 5, 7, 14 or 30 instead. Pruning runs weekly and after a retention change. Include the storage provider's own snapshots when setting a privacy policy.
 - Each [backup part](#the-whole-machine) has `instance=`, `account=` and `part=` tags as applicable. Account data excludes nested backups, `node_modules` and unfinished `.part` files. A failed part doesn't block the others.
 - Check **Admin**, `front-door/status/offsite.json` or `journalctl -u botdot-offsite`. Keep the `instance` ID for disaster recovery. The status includes `lastSuccess`, `snapshots`, `failed`, `error` and the weekly integrity check. Admin gets an alert after failure or 26 hours without success and another on recovery.
 - Deleting an account removes its local backup immediately. The first nightly run after 14 days removes its off-site snapshots. The `born=` tag protects newer accounts with the same name. See `front-door/status/offsite-forgotten.json` and the audit log.

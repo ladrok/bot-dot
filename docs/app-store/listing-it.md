@@ -41,10 +41,10 @@ Ti serve un account botdot
 L'app si collega a un server botdot e senza non mostra niente. Installa botdot sul tuo server o VM Linux con un solo comando (open source, licenza MIT: github.com/ladrok/bot-dot), o usa un account che ti dà l'amministratore di un server botdot.
 
 Il tuo account IA
-Ogni bot funziona con Claude Code. Ogni account accede con il proprio abbonamento Claude o la propria chiave API Anthropic, oppure usa un altro provider di modelli a sua scelta. botdot è un progetto open source indipendente, non realizzato da Anthropic né affiliato ad essa.
+I bot funzionano con Claude Code o con un altro motore di IA, a seconda del modello. Ogni account accede con il proprio abbonamento Claude o la propria chiave API Anthropic, oppure usa un altro provider di modelli a sua scelta. botdot è un progetto open source indipendente, non realizzato da Anthropic né affiliato ad essa.
 
 Privacy
-L'app comunica con il server botdot a cui accedi. L'unica eccezione è la voce: se parli con un bot usando la tua chiave ElevenLabs, il tuo iPhone invia ciò che dici direttamente alla trascrizione vocale di ElevenLabs, e le risposte vengono lette da ElevenLabs passando dal tuo server. Niente analisi, niente pubblicità, nessun tracciamento. L'accesso usa una passkey sulla pagina del tuo server.
+L'app comunica con il server botdot a cui accedi. Alcune funzioni si collegano anche altrove. Voce: se parli con un bot usando la tua chiave ElevenLabs, il tuo iPhone invia ciò che dici direttamente alla trascrizione vocale di ElevenLabs, e le risposte vengono lette da ElevenLabs passando dal tuo server. Lo schermo di un Boat PC e le pagine interattive create dai tuoi bot si collegano direttamente ad altri servizi e siti web. Niente analisi, niente pubblicità, nessun tracciamento. L'accesso usa una passkey sulla pagina del tuo server.
 ```
 
 ## Keywords (100)

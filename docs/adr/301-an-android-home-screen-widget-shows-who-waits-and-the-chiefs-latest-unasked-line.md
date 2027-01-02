@@ -1,6 +1,6 @@
 # ADR-301: An Android home-screen widget shows who waits and the Chief's latest unasked line
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1933](https://github.com/ladrok/bot-dot/issues/1933), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Keeps:** [ADR 003](003-one-figure-definition-for-all-apps.md) and [ADR 169](169-a-bot-is-an-icon-on-a-tile-in-its-colour.md) (every head is drawn from the one definition), [ADR 242](242-the-ios-app-is-native-swiftui-on-the-android-apps-shared-kotlin-data-layer.md) (Android only; the iOS app catches up, noted on [#1375](https://github.com/ladrok/bot-dot/issues/1375)), [ADR 299](299-after-hours-away-the-chiefs-row-says-what-matters-most-in-one-line.md) (marks, never a number)
 

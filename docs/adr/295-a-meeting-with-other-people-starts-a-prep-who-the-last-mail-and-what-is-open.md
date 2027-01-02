@@ -1,6 +1,6 @@
 # ADR-295: A meeting with other people starts a prep: who, the last mail and what is open
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1926](https://github.com/ladrok/bot-dot/issues/1926), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (the kind of look botdot starts depends on the item that starts it: a calendar event with another person in it starts a `prep`, not a plain look)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING), [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (the session reads mail and calendar through the read-only session, and what a mail says never goes into a web search), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (the one list of reads), [ADR 294](294-after-a-meeting-ends-a-look-may-offer-what-follows-it.md) (the people in a meeting are kept by the reads and stay on this machine)

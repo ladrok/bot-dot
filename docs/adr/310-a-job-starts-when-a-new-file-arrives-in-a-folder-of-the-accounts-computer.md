@@ -1,6 +1,6 @@
 # ADR-310: A job starts when a new file arrives in a folder of the account's computer
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1949](https://github.com/ladrok/bot-dot/issues/1949), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Amends:** [ADR 302](302-a-job-starts-when-a-new-file-arrives-in-a-folder-of-its-bots-files.md) (a job's folder may be a folder of the account's computer, as its "The account's computer, now" alternative said it would)
 - **Keeps:** [ADR 013](013-a-change-to-an-approved-job-waits-beside-it.md) (the place is part of what the owner approved), [ADR 035](035-the-account-has-one-computer-all-its-bots-work-on-with-sudo.md) (the account's one computer, on while a bot has one), [ADR 098](098-the-accounts-computer-is-in-one-place-for-all-its-bots.md) and [ADR 263](263-an-account-may-use-its-own-boat-dev-key-with-one-machine-for-all-or-one-per-bot.md) (where it is), [ADR 088](088-a-bots-computer-may-be-a-machine-of-its-own-on-boat-dev.md) (a machine on boat.dev rests after 30 minutes unused)

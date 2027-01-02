@@ -2,7 +2,7 @@
 
 [First sign-in](#the-app) | [Chief of Staff](#what-it-does) | [Board](#board) | [Projects](#projects) | [Groups](#groups-several-bots-in-one-chat) | [Jobs](#scheduled-jobs-ai-only-when-its-needed) | [Memory](#bots-that-learn) | [Models](#settings-model-and-reasoning-level) | [Computer](#bots-with-a-computer) | [Apps](#-connectors-your-apps-through-composio) | [Passwords](#-vault-logins-bots-can-use-without-seeing-them)
 
-Already have a server? Open its address in your browser, the [desktop app](desktop.md) or the [Android app](../android/README.md). To run your own, see [Install on Linux](install-linux.md) or [Run on this computer](desktop.md#run-botdot-on-this-computer-preview).
+Already have a server? Open its address in your browser, the [desktop app](desktop.md), the [Android app](../android/README.md) or the iPhone app. To run your own, see [Install on Linux](install-linux.md) or [Run on this computer](desktop.md#run-botdot-on-this-computer-preview).
 
 ## The app
 
@@ -45,12 +45,12 @@ Open the card and check the bot, action and full details. Allowing an action usu
 
 Bots can already run commands on the [account's computer](#bots-with-a-computer). To compare two photo collections without giving bots the photos, share lists of file names and checksums. Leave the drives disconnected and keep the logins to them off that computer. The model provider may still see the file names.
 
-**Approve all** covers eligible AI jobs and shared memory changes. Review scripts, changes involving scripts, Board tiles, secrets and permanent deletions individually. Another bot cannot approve on your behalf.
+The button that approves several cards at once (**Approve 3**, for example) covers eligible AI jobs and shared memory changes. Review scripts, changes involving scripts, Board tiles, secrets and permanent deletions individually. Another bot cannot approve on your behalf.
 
 ### Files and documents
 
-- Attach, drop or paste up to ten files at once. **Files** in a bot's settings lists attachments. Keep up to ten in mind so the bot gets their text or summary with each task.
-- **Workspace** shows the bot's working files. Upload files or folders, rename, move or delete items there. **On the computer** opens its folder on the [account's computer](#bots-with-a-computer). **+ Project** makes a folder for the bots you select.
+- Attach, drop or paste up to ten files at once. Keep up to ten in mind so the bot gets their text or summary with each task.
+- **Files** in a bot's settings holds its attachments and working files. **On botdot** opens its folder on the server, **Computer** its folder on the [account's computer](#bots-with-a-computer), and **Kept in mind** the files it gets with each task. Upload files or folders, rename, move or delete items there. **New project** makes a folder for the bots you select.
 - Select a file to preview it. Use **Source** for plain text and **Download** for the complete file if a preview is shortened or unavailable.
 - Use **Open as document** on long replies and Markdown files. **Export** offers Word, PDF, Markdown and Google Docs. You can also copy or print.
 
@@ -93,7 +93,7 @@ Bots can use the web, edit files, run commands, ask teammates and use the accoun
 
 Use your personal **Board** for things you check or control often. A **tile** can hold a list you change in chat, show a reading from a service or run a command when you tap it.
 
-**Find your tiles.** On a wide screen, select **Board** above the Chief. The pencil lets you choose which tiles appear on Home. **All tiles** opens the full Board. On a phone, tap the readings above your bots. If you have no tiles yet, start in the Chief's chat.
+**Find your tiles.** On a wide screen, select **Home** above the Chief. The pencil lets you choose which tiles appear on Home. **All tiles** opens the full Board. On a phone, tap the readings above your bots. If you have no tiles yet, start in the Chief's chat.
 
 **Try a drive alert.** This example uses a server that already logs the percentage of disk space used.
 
@@ -118,7 +118,7 @@ A project keeps a team's work together over time. Its board can show a compariso
 2. Discuss the first step with the Chief. Choose **Review first step** and check each bot's main assignment, tools, apps, logins and recurring jobs. Request changes or edit the proposal. **Approve first step** sets up the team and starts that step.
 3. Select the team's name to open its chat. In this example, the Librarian counts the originals and asks Copy Check to compare the lists. Expand the line with the bots' names to see how they reached their answer.
 
-**Keep the result on the project board.** Choose **New card** and ask “Compare the two lists in the project folder. Count matching, changed and missing files.” Use the pencil to ask for a change. Refresh the card after replacing a list, or set a daily, weekly or monthly refresh. Assign a to-do for any missing files and give it a due date to see it on the calendar.
+**Keep the result on the project board.** Choose **Add card** in the project's header and ask “Compare the two lists in the project folder. Count matching, changed and missing files.” Use the pencil to ask for a change. Refresh the card after replacing a list, or set a daily, weekly or monthly refresh. Assign a to-do for any missing files and give it a due date to see it on the calendar.
 
 **Run work in order.** The Chief coordinates the teams unless you choose a bot as **Project Manager** in the project settings. Ask the manager for a plan, for example “Have the Librarian index each album, then have Copy Check compare that index with the new drive's list.” Review the steps, bots and tools before choosing **Approve**. Each bot gets the previous step's result. The next step waits if a bot fails or needs your OK. **Stop** ends the plan.
 
@@ -162,7 +162,7 @@ A teammate's message gives information and cannot grant permissions. Requests fo
 
 ## Scheduled jobs: AI only when it's needed
 
-Ask a bot or the Chief to schedule work, or open **Scheduled jobs** in the bot's settings. Pick a time, choose **Another time** for a cron schedule, or request a one-time check. Times follow your account's time zone.
+Ask a bot or the Chief to schedule work, or open **Jobs** in the bot's settings (**Scheduled jobs** on a phone). Pick a time, choose **Another time** for a cron schedule, or request a one-time check. Times follow your account's time zone.
 
 | Job | Good for |
 | --- | --- |
@@ -269,9 +269,9 @@ The tool is installed for that bot without root access and survives updates. A b
 
 **Anyone with the project key can access all connections in that project.** Share a project only with people you trust. To replace or remove a key, enable **Advanced**. If you switch projects, use **Connect again** for each app.
 
-Reading usually goes through immediately. For a write, review the fields on the card. **Allow once** covers exactly that action. **Always allow this action** lets that bot repeat it with different data. **Decline** lets the bot continue without making the change.
+Reading usually goes through immediately. For a write, review the fields on the card. **Allow once** covers exactly that action. **Always allow** lets that bot repeat it with different data. **Decline** lets the bot continue without making the change.
 
-Under **Your MCP servers**, add a public HTTPS address and key for a remote tool server. Check that you trust it. Tools it declares read-only run without a card. You can restrict access by bot or remove the server.
+For a remote tool server, choose **Add by address** in the list of apps and enter its public HTTPS address and key. Check that you trust it. Tools it declares read-only run without a card. You can restrict access by bot or remove the server.
 
 ## 🛡 Bitwarden: your logins, cards and identities
 
@@ -286,8 +286,8 @@ The first unlock moves existing botdot logins into the **bot-dot** folder in Bit
 
 ## 🔐 Vault: logins bots can use without seeing them
 
-Save logins, API tokens and other secrets in **Settings → Passwords** or the secure prompt a bot opens. Check the website and choose which bots can use each item. Keep passwords out of chat.
+Save logins, API tokens and other secrets in **Settings → Passwords** or the secure prompt a bot opens. Check the website. A bot can use a login once you allow its request for it. For a card, identity, SSH key or file, choose which bots can use it. Keep passwords out of chat.
 
-botdot stores local secrets encrypted in the Vault. It can fill a password on a matching site or add a token to a request without putting the secret in the model prompt. **Usable in its computer** also allows a command to use that login on the shared computer.
+botdot stores local secrets encrypted in the Vault. It can fill a password on a matching site or add a token to a request without putting the secret in the model prompt. A bot you share a login with can also use it in a command on the shared computer, where every bot can read it.
 
 Anyone with root access to the server can reach stored secrets. Any bot on the account's computer can read a secret used there. Only use credentials there if you trust every bot with them. [Security details](../SECURITY.md)

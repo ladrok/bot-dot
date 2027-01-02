@@ -1,6 +1,6 @@
 # ADR-282: An HTML file the owner opens is shown with the files beside it, copied as one bundle
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-11-27)
 - **Owning task:** [#1762](https://github.com/ladrok/bot-dot/issues/1762)
 - **Builds on:** [ADR 281](281-an-html-file-the-owner-opens-is-shown-rendered-on-the-sandbox-address-from-a-copy-of-its-bytes.md) (the preview, its store and its address), [ADR 072](072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md) (the sandbox's address and its rules, the checks of a bundle, a tar made by the box user)
 - **Amends:** ADR 281's "Scope is the one file": the preview is now the file's folder, when that folder can be copied; the one file stays as the fallback
@@ -11,7 +11,7 @@ ADR 281 shows an `.html` file the owner opens rendered on the sandbox's address,
 
 The rule ADR 072 set and ADR 281 kept stands: the sandbox never reads a bot's workspace, the account's computer or a project's folder. It reads only botdot's own data folder, which no bot writes to. So the neighbours cannot be served where they lie; they must be copied there first, by botdot, at the owner's tap.
 
-## Proposed decision
+## Decision
 
 - **The folder is copied, as one bundle.** When the owner opens an `.html` or `.htm` file (the viewer's `?view=1` answer, from a bot's workspace, the account's computer or a project's folder), botdot reads the file's own directory and its subfolders, and copies the files a page may hold into `previews/` in its data folder as one **bundle**: `previews/<hash>/<path…>`, the way a published page's version is kept (`sites/…`, ADR 072). Which files and how many are ADR 072's checks, kept as they are: its list of allowed file types (`html css js json png svg woff2 …`), plain names (letters, digits and `. _ - @ +`, no dot files, at most 8 folders deep), at most 300 files and 5 MB, and no links or special files. What the checks leave out (a `.mp4`, a `.env`, a file with a space in its name) is simply not in the bundle.
 - **One hash names it.** `<hash>` is the SHA-256 of the sorted manifest of each kept file's path and its own SHA-256. The same files make the same bundle, whatever the order they were read in and whichever file of the folder was opened, so opening one folder's pages again, or two of its pages, keeps one copy. A changed file is another bundle: an address already open keeps showing what its opening read, as ADR 281's did.

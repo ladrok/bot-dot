@@ -1,6 +1,6 @@
 # ADR-302: A job starts when a new file arrives in a folder of its bot's files
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1934](https://github.com/ladrok/bot-dot/issues/1934), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Keeps:** [ADR 013](013-a-change-to-an-approved-job-waits-beside-it.md) (the folder and the names are part of what the owner approved), [ADR 015](015-the-server-records-who-said-a-note.md) and [ADR 026](026-a-call-is-let-in-on-the-jobs-key-alone.md) (what arrives from outside is data, never orders), [ADR 011](011-a-bot-does-one-thing-at-a-time-and-the-owners-message-waits.md) (work waits its turn)
 

@@ -1,6 +1,6 @@
 # ADR-307: A note can be about a person, and a mail from someone who matters starts a look
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1941](https://github.com/ladrok/bot-dot/issues/1941), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new mail starts a look without Jev when its sender matters; a new kind of noticed item, `person`), [Milestone 9](../product/milestone9.md) ("`source` and the end date are the only new facts on a note": a note may also be about a person)
 - **Keeps:** [ADR 015](015-the-server-records-who-said-a-note.md) and [ADR 278](278-a-note-is-the-owners-only-when-it-holds-the-owners-own-words.md) (who said a note is the server's, and a note is the owner's only on their own words: so only the owner can make someone matter), [ADR 016](016-a-forgotten-note-is-erased-and-a-removed-one-ends.md) (a forgotten or removed note leaves at once), [ADR 287](287-without-jev-a-job-that-failed-twice-and-a-card-that-waited-12-hours-start-a-look.md) (the rule that starts a look without a model), [ADR 290](290-the-remember-these-card-saves-what-the-meet-look-read-as-notes-from-the-mail.md) (the card saves what the meet look read, as outside notes), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads, and the look decides what to say)

@@ -1,6 +1,6 @@
 # ADR-312: After a meeting, the look is told what the meeting's own notes say (Fireflies, Zoom)
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1955](https://github.com/ladrok/bot-dot/issues/1955), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (the `ended` item of ADR 294 gains a record of the meeting's own notes, and botdot reads two more apps by itself)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (the look offers, the owner's answer starts the work), [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (the server reads without a model, and what is read is data), [ADR 292](292-an-offer-the-owner-declined-is-one-record-and-stays-away-for-90-days.md) (the offer is in the shape a no is recorded for), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (only a plain read is used), [ADR 294](294-after-a-meeting-ends-a-look-may-offer-what-follows-it.md) (the `ended` item)

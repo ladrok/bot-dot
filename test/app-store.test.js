@@ -66,6 +66,14 @@ test('the voice conversation\'s audio is declared, and the answers and the AI no
   assert.match(notice, /tr\("[^"]*In a voice conversation, what you say goes to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
 });
 
+test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback to the developers', () => {
+  const answers = read('connect-answers.md');
+  assert.match(answers, /\| User Content → Other User Content [^\n]*Boat PC[^\n]*interactive page[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(answers, /\| User Content → Customer Support [^\n]*Feedback[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(answers, /\| User Content → Photos or Videos [^\n]*Feedback[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), /<string>NSPrivacyCollectedDataTypeCustomerSupport<\/string>/);
+});
+
 test('the app links the same privacy policy App Store Connect names, on the address screen and in Settings (5.1.1(i))', () => {
   const url = read('connect-answers.md').match(/## Privacy Policy URL\n+`([^`]+)`/)[1];
   const ios = (f) => fs.readFileSync(path.join(__dirname, '../ios/BotDot', f), 'utf8');

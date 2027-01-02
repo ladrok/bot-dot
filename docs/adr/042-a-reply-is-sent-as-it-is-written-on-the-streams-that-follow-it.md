@@ -1,6 +1,6 @@
 # ADR-042: A reply is sent as it is written, on the streams that follow it
 
-- **Status:** Proposed
+- **Status:** Accepted (by the owner, 2027-01-02)
 - **Owning task:** [#178](https://github.com/ladrok/bot-dot/issues/178)
 
 ## Context
@@ -19,7 +19,7 @@ The Chief does not use the run stream: it has its own `GET /api/chief/chats/:id/
 
 The owner decided on 2026-10-20 (#178): real streaming, not a word-by-word reveal of a finished reply; in bot chats, the Chief's chats and group chats, on the web page and in the Android app (the Mac app stays stopped, [ADR 031](031-the-mac-app-is-stopped-again.md)); and a group turn that ends as a pass leaves no bubble. Triage chose the defaults of the rest, for the owner to change in the review of this ADR.
 
-## Proposed decision
+## Decision
 
 - **The server reads partial messages.** Bot runs and Chief turns start Claude Code with `--include-partial-messages`. One reader (`lib/reply-draft.js`) builds the draft from the `text_delta`s of the message being written, since its last tool call. Its `stream_event` lines go nowhere else: not through a run's `record()`, so not in its log or `events`, and not in the Chief's chat file. The draft is kept for the running run or turn only (`entry`, `turn`), as the opening line is.
 - **Only the reply is shown.**

@@ -97,6 +97,31 @@ final class StoreTests: XCTestCase {
 
     func testTheNoticeBeforeTheFirstMessageSaysWhereItGoes() {
         XCTAssertEqual(AiNotice.shared.text, "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.")
-        XCTAssertNotNil(ImageRenderer(content: AiNoticeView {}.frame(width: 390, height: 400)).cgImage)
+    }
+
+    /// On the smallest phone's screen the whole notice shows at once, without scrolling.
+    func testTheWholeNoticeShowsOnAPhone() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: 667) // the smallest iPhone with iOS 26
+        window.traitOverrides.preferredContentSizeCategory = .large // the default text size
+        window.rootViewController = UIHostingController(rootView: AiNoticeView {})
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func scroll(_ v: UIView) -> UIScrollView? {
+            if let found = v as? UIScrollView { return found }
+            for sub in v.subviews { if let found = scroll(sub) { return found } }
+            return nil
+        }
+        var notice: UIScrollView?
+        for _ in 0..<50 { // laid out within moments
+            window.layoutIfNeeded()
+            notice = scroll(window)
+            if (notice?.contentSize.height ?? 0) > 0 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let shown = try XCTUnwrap(notice)
+        XCTAssertGreaterThan(shown.contentSize.height, 100, "several lines of text")
+        XCTAssertLessThanOrEqual(shown.contentSize.height, shown.bounds.height, "nothing to scroll to")
     }
 }

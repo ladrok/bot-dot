@@ -71,7 +71,7 @@ Not collected: location, contacts, calendar, health, financial info, web history
 - **An action the user starts and expects to share data:** a message to a bot on a model they chose, or an action in an app they connected through Composio.
 - **A prominent in-app disclosure and consent** that meet Google's User Data policy: the AI notice, which names the AI providers, OpenRouter and TypeSafe. This is the basis for what no single action of the user starts: background work (such as scheduled jobs, who answers in a group, a group's notes and the weekly memory review) and what Jev is asked.
 
-**Before submitting:** do not submit the form with this left out until the Android version that shows the AI notice is live.
+**Before submitting:** do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks. Google's form covers every version on those tracks; one that is only on internal testing needs no form.
 
 The timed reads through Composio are the less certain part: no single action of the user starts each one, and the notice does not name Composio. They rest only on the user having connected the app. The same goes for an action in such an app that a bot takes in a scheduled job.
 

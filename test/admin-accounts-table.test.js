@@ -3,7 +3,7 @@
 // words, and every action (Change share, Move computer to Boat PC or this machine, Update now, Suspend or Resume, Sign out everywhere, New sign-in link, Delete), on the same routes;
 // Delete is plain there and red only in its own box. The marks stay in the row: Disk full, near its RAM, long
 // commands. The admin page's own script (ADMIN_SCRIPT) runs against a small stand-in DOM.
-const { test } = require('node:test');
+const { test, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
 const pages = require('../lib/front-door/pages');
@@ -59,7 +59,9 @@ function dom() {
 }
 
 const HOUR = 3600_000;
-const now = Date.now();
+// A set clock: a day is shown without its year only in that year, so what the rows say must not hang on the day the tests run.
+const now = Date.parse('2026-10-29T12:00:00Z');
+mock.timers.enable({ apis: ['Date'], now });
 const ACCOUNTS = [
   { name: 'ann', admin: true, state: 'running', created: new Date(now - 30 * 24 * HOUR).toISOString(), lastSeen: new Date(now - 2 * HOUR).toISOString(),
     share: { cpu: 2, ram: 5, disk: 30 }, ownShare: false, use: { cpu: 1.1, ram: 2.5e9, diskUsed: 16e9, diskSize: 40e9, computers: 1 } },
@@ -228,13 +230,13 @@ test('admin page: a row opens every action of today; each does it on the same ro
   assert.deepEqual(calls[0], ['POST', '/admin/accounts/bob/delete']);
 });
 
-test('admin page: a row keeps the marks, the dates relative with the full date in a title, the state a dot and a word', async () => {
+test('admin page: a row keeps the marks, the dates relative with the full date in a title, the state a dot and a word', async (t) => {
   const { row, open, ctx } = await page();
   const text = (n) => n.querySelectorAll('.mark').map((m) => [m.textContent, m.className]);
   assert.deepEqual(text(row('bob')), [['Disk full', 'mark err'], ['Near its RAM', 'mark err'], ['2 long commands · 20 min', 'mark err']]);
   assert.deepEqual(text(row('ann')), []);
   const cells = (name) => row(name).children;
-  assert.match(cells('ann')[2].textContent, /^\S+ \d+$/);
+  assert.match(cells('ann')[2].textContent, /^\S+ \d+$/, 'a day of this year without its year');
   assert.ok(cells('ann')[2].title && cells('ann')[3].title, 'the full date in a title');
   assert.equal(cells('ann')[3].textContent, '2 h ago');
   assert.equal(cells('cat')[3].textContent, '–', 'not seen yet');
@@ -247,11 +249,13 @@ test('admin page: a row keeps the marks, the dates relative with the full date i
   const lines = (name) => open(name).querySelectorAll('p').map((p) => p.textContent);
   assert.deepEqual(lines('ann'), ['Computer on · Default share: 2 CPUs · 5 GB RAM · 30 GB disk']);
   assert.deepEqual(lines('bob'), ['Computer off · This machine · Own share: 1 CPU · 3 GB RAM · 20 GB disk', 'Its owner chooses when it moves to a new version, up to the deadline.']);
-  const t = Date.parse('2026-10-29T12:00:00Z');
-  assert.equal(ctx.ago('2026-10-29T11:59:40Z', t), 'just now');
-  assert.equal(ctx.ago('2026-10-29T11:15:00Z', t), '45 min ago');
-  assert.equal(ctx.ago('2026-10-28T09:00:00Z', t), '1 d ago');
-  assert.doesNotMatch(ctx.ago('2026-10-01T09:00:00Z', t), /ago/, 'older than a week: the day');
+  assert.equal(ctx.ago('2026-10-29T11:59:40Z', now), 'just now');
+  assert.equal(ctx.ago('2026-10-29T11:15:00Z', now), '45 min ago');
+  assert.equal(ctx.ago('2026-10-28T09:00:00Z', now), '1 d ago');
+  assert.doesNotMatch(ctx.ago('2026-10-01T09:00:00Z', now), /ago/, 'older than a week: the day');
+  t.after(() => mock.timers.setTime(now));
+  mock.timers.setTime(Date.parse('2027-01-02T12:00:00Z'));
+  assert.match((await page()).row('ann').children[2].textContent, /^\S+ \d+, 2026$/, 'the same day once the year is over: with its year');
 });
 
 test("admin page: an account whose RAM share is above the machine's RAM is marked, and none is while the machine's RAM is not measured (#1557)", async () => {

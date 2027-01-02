@@ -324,13 +324,14 @@ The uninstaller doesn't remove off-site backups or Boat PCs.
 
 **Before uninstalling**
 
-- To keep the off-site backups, save their repository password. Uninstalling erases the server's copy, and without it nobody can read them.
-- If several botdot servers use the same boat.dev account, note this server's ID to tell its Boat PCs apart: `sudo grep BOT_DOT_INSTANCE /var/lib/botdot/front-door/.env`.
+- To keep the off-site backups, save their password (`sudo cat /var/lib/botdot/offsite/password`), the repository's address and this server's ID (`sudo grep -E 'BOT_DOT_(INSTANCE|OFFSITE_REPO)' /var/lib/botdot/front-door/.env`). Uninstalling erases all three, and you need them to [restore](#off-site).
+- If several botdot servers use the same boat.dev account, also save the ID to tell this server's Boat PCs apart.
+- Everyone who uses the iPhone app with this server should sign out of it first. Once the server is gone, they may not be able to.
 
 **After uninstalling**
 
 - **Off-site backups** stay until you delete them at your storage provider. Delete the backup repository's folder and any snapshots the provider made of it. On a Hetzner Storage Box, also delete the sub-account botdot used.
-- **Boat PCs** hold the bots' files and may keep costing money. Delete them in your [boat.dev dashboard](https://boat.dev/dashboard). Their names start with `botdot-`, usually followed by the server's ID and the account's name. If an account's owner added a boat.dev key of their own, only they can delete the Boat PCs made with it, in their own dashboard. boat.dev removes a Boat PC itself about 14 days after it stops.
+- **Boat PCs** hold the bots' files. Delete them in your [boat.dev dashboard](https://boat.dev/dashboard). Their names start with `botdot-`, usually followed by the server's ID and the account's name. If an account's owner added a boat.dev key of their own, only they can delete the Boat PCs made with it, in their own dashboard. A running Boat PC costs money until it stops, within about 2 hours. A boat.dev plan goes on until you cancel it. boat.dev may delete a stopped Boat PC after 14 days at the earliest, so don't wait for it.
 
 ### By hand
 

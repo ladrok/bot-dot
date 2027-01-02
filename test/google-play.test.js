@@ -144,11 +144,14 @@ test('the policy says that each server has its own sign-out, what an iPhone back
   assert.match(policy, /The session of each server you signed in to[^\n]*Signing out removes the session of the server you are on, not those of other servers/);
   // Settings, the widget's state and the Keychain's ThisDeviceOnly items (AppModel.swift, WidgetShelf.swift, KeychainSessions.swift, PushKey.swift).
   const backup = lineOf(policy, 'A backup of your iPhone');
-  for (const words of [/iCloud/, /server's address/, /Home-screen widget/, /on its own/, /session and the notification key[^\n]*no other iPhone can use/, /sign in again/]) assert.match(backup, words);
-  const RELAY = /relay[^\n]*IP address/;
+  for (const words of [/iCloud[^\n]*can include the app's settings, such as the server's address/, /If you use the Home-screen widget, it can also include what the widget shows[^\n]*sent on its own/, /The session and the notification key can be in the backup only in a form that no other iPhone can use/, /on a new iPhone you sign in again/, /cached pictures and files are left out/]) assert.match(backup, words);
+  assert.match(policy, /^Android's backup of the app is off\.$/m);
+  assert.match(policy, /Before you uninstall a server, sign out of it in the iPhone app too/);
+  assert.match(read('delete-account.md'), /Before you uninstall it, sign out of it in the iPhone app[^\n]*install\.sh --uninstall/);
+  const RELAY = /relay[^\n]* can also see the IP address/;
   // A server calls both relays itself (lib/apns.js, lib/front-door/feedback-relay.js).
   for (const start of ['- **Notifications on an iPhone.**', '- **Feedback, only if you send it.**']) assert.match(lineOf(policy, start), RELAY, start);
-  assert.match(lineOf(apple, 'Not collected:'), RELAY);
+  assert.equal(lineOf(apple, 'Not collected:').match(/elay can also see the IP address/g)?.length, 2, 'the push relay and the Feedback relay');
   assert.match(lineOf(read('console-answers.md'), '**Feedback to the developers**'), RELAY);
 });
 

@@ -255,6 +255,47 @@ class BotChatTalkTest {
         chat.stop()
     }
 
+    @Test fun aRunBotdotNoLongerHasGoesWhenTheChatIsReadAgain() = runTest {
+        var gone = false
+        val fake = FakeBotdot { a -> if (a.path == "/runs") 200 to if (gone) "[${run("r1")}]" else "[${run("r2", status = "running", result = "")},${run("r1")}]" else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its first page") { chat.state.value.runs.map { it.run.id } == listOf("r2", "r1") }
+        gone = true
+        events.emit(FeedEvent(null, "reset", buildJsonObject {}))
+        until("the run is gone") { chat.state.value.runs.map { it.run.id } == listOf("r1") }
+        chat.stop()
+    }
+
+    @Test fun olderRunsReadWhileTheNewestPageIsOnItsWayAreNotPutAboveIt() = runTest {
+        fun at(id: String, hour: String, result: String = "ok") =
+            """{"id":"$id","botId":"b1","status":"success","prompt":"hi","result":"$result","startedAt":"2026-11-14T$hour:00:00Z"}"""
+        fun page(result: String) = (40 downTo 1).joinToString(",", "[", "]") { at("n$it", "09", result) }
+        var again = false
+        val asked = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/runs" && "before=n1" in a.query -> 200 to "[${at("o1", "08")}]"
+                a.path == "/runs" && again -> { asked.complete(Unit); late.await(); 200 to page("read again") }
+                a.path == "/runs" -> 200 to page("ok")
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its first page") { chat.state.value.runs.size == 40 }
+        again = true
+        events.emit(FeedEvent(null, "reset", buildJsonObject {}))
+        until("the newest page is asked for again") { asked.isCompleted }
+        chat.loadOlder()
+        until("the page before") { chat.state.value.runs.lastOrNull()?.run?.id == "o1" }
+        late.complete(Unit)
+        until("the newest page is in") { chat.state.value.runs.any { it.run.result == "read again" } }
+        assertEquals((40 downTo 1).map { "n$it" }, chat.state.value.runs.map { it.run.id }, "from scratch: older runs are read again as the chat is scrolled")
+        chat.stop()
+    }
+
     @Test fun aSendThatEndsAfterTheChatWasLeftFollowsNoRun() = runTest {
         val answer = CompletableDeferred<Unit>()
         var sent = false

@@ -77,6 +77,13 @@ test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback t
   assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('CustomerSupport'));
 });
 
+test('App Privacy declares the email address a saved login can hold', () => {
+  const types = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/VaultTypes.kt'), 'utf8');
+  assert.match(types, /Type\(LOGIN, tr\("Login"\), tr\("Username or email"\)/, 'the field that asks for it');
+  assert.match(read('connect-answers.md'), /\| Contact Info → Email Address [^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('EmailAddress'));
+});
+
 test('the app links the same privacy policy App Store Connect names, on the address screen and in Settings (5.1.1(i))', () => {
   const url = read('connect-answers.md').match(/## Privacy Policy URL\n+`([^`]+)`/)[1];
   const ios = (f) => fs.readFileSync(path.join(__dirname, '../ios/BotDot', f), 'utf8');

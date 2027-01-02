@@ -121,6 +121,11 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   // Both forms declare boat.dev, interactive pages and Feedback to the developers (the owner, 2 January 2027).
   assert.match(answers, /\| App activity → Other user-generated content [^\n]*Feedback[^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| No \| App functionality, Analytics \|/);
   assert.match(answers, /\| Personal info → User IDs [^\n]*\| Yes \| No \| No \| App functionality, Account management \|/);
+  assert.match(answers, /\| Personal info → Email address [^\n]*\| Yes \| No \| Yes \| App functionality \|/);
+  assert.match(policy, /logins you save in Passwords \(a username or email address/);
+  // Of the audio types only what is said in a voice conversation goes to ElevenLabs.
+  assert.match(answers, /\| Audio files → Voice or sound recordings [^\n]*\| Yes \| Yes \(ElevenLabs[^\n]*\| Yes \| App functionality \|/);
+  assert.match(answers, /\| Audio files → Other audio files [^\n]*\| Yes \| No \| Yes \| App functionality \|/);
   assert.match(answers, /\| App activity → Other actions [^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| Yes \| App functionality \|/);
   assert.match(answers, /\| Photos and videos → Photos [^\n]*Feedback[^\n]*\| Yes \| No \| Yes \| App functionality, Analytics \|/);
   // The iPhone app and the App Store link to this policy too; its notifications go through the project's relay (ADR 150).
@@ -129,6 +134,23 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   // iOS keeps an app's Keychain when the app is removed (ios/BotDot/KeychainSessions.swift).
   for (const text of [policy, deletion]) assert.match(text, /sign out before you remove the app/);
   for (const dir of ['google-play', 'app-store']) assert.match(fs.readFileSync(path.join(__dirname, '../docs', dir, 'listing-en.md'), 'utf8'), /interactive pages your bots make connect straight to other services/);
+});
+
+test('the policy and the Play answers name the provider of every engine, who gets what Jev is asked, and Composio', () => {
+  // Who each engine of lib/engines.js sends to on its own account. A new engine needs its company in both texts.
+  const PROVIDERS = { claude: 'Anthropic', codex: 'OpenAI', vibe: 'Mistral', agy: 'Google' };
+  const { ENGINES } = require('../lib/engines');
+  assert.deepEqual(Object.keys(ENGINES).sort(), Object.keys(PROVIDERS).sort());
+  const line = (file, start) => read(file).split('\n').find((l) => l.includes(start)) || '';
+  const models = line('privacy.md', "**The providers of your bots' AI models.**");
+  const answers = line('console-answers.md', "the providers of the account's AI models (");
+  const listed = answers.match(/the account's AI models \(([^)]*)\)/)?.[1] || ''; // Google is also named as the store
+  for (const company of Object.values(PROVIDERS)) for (const text of [models, listed]) assert.ok(text.includes(company), company);
+  // Jev, the admin's choice for short decisions (ADR 082): TypeSafe's model on OpenRouter.
+  assert.match(line('privacy.md', 'only if Jev is on'), /OpenRouter and TypeSafe/);
+  assert.match(answers, /Jev on, short texts to OpenRouter and TypeSafe/);
+  assert.match(read('privacy.md'), /\*\*Composio, only if you connect an app through it\.\*\*[^\n]*what that action needs[^\n]*by itself[^\n]*random id[^\n]*server's address[^\n]*every other account/);
+  assert.match(answers, /connects an app through Composio/);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {

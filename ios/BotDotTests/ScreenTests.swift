@@ -59,3 +59,34 @@ final class ScreenTests: XCTestCase {
         XCTAssertNil(model.cookie(for: URL(string: "https://botdot.invalid/computer/b/vnc.html")!))
     }
 }
+
+/// TEMPORARY, never merged: the failure made on purpose. Requests left for the shared address stand before the screen's.
+@MainActor
+final class ScreenProof: XCTestCase {
+    private static var left = 0
+    private func backlog(_ n: Int) {
+        let api = unreachableApi()
+        Self.left += n
+        for _ in 0..<n { Task { _ = try? await api.version(); Self.left -= 1 } }
+    }
+
+    func testOldWay() async throws {
+        backlog(3000)
+        try await Task.sleep(for: .milliseconds(500))
+        let model = ScreenModel(home: HomeStore(api: unreachableApi()), botId: "b")
+        model.start()
+        defer { model.stop() }
+        for _ in 0..<250 where model.state?.state != ComputerScreen.shared.ERROR { try await Task.sleep(for: .milliseconds(20)) }
+        print("PROOF old way: \(model.state?.state ?? "nil"), \(Self.left) requests still waiting")
+        XCTAssertEqual(model.state?.state, ComputerScreen.shared.ERROR)
+    }
+
+    func testNewWay() async throws {
+        if Self.left < 1500 { backlog(3000) }
+        try await Task.sleep(for: .milliseconds(500))
+        let began = ContinuousClock.now
+        try await ScreenTests().testAComputerThatCannotBeReachedSaysWhyAndOffersNoDone()
+        print("PROOF new way: done after \(ContinuousClock.now - began), \(Self.left) requests still waiting")
+        XCTAssertGreaterThan(Self.left, 0, "the backlog was gone: this proved nothing")
+    }
+}

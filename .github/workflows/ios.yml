@@ -82,7 +82,23 @@ jobs:
           path: ~/.konan
           key: ${{ steps.konan.outputs.cache-primary-key }}
       - name: Build and test the app
-        run: make ios
+        run: |
+          set -o pipefail
+          make ios-project
+          cd ios
+          X="-project BotDot.xcodeproj -scheme BotDot -destination platform=iOS\\ Simulator,id=$IOS_SIMULATOR -derivedDataPath build"
+          eval xcodebuild build-for-testing $X | tail -5
+          t() { eval xcodebuild test-without-building $X "$@" 2>&1 | grep -E "PROOF|Test Case|error:|Executed|TEST" ; return "${PIPESTATUS[0]}"; }
+          for _ in 1 2 3 4 5 6; do yes >/dev/null & done
+          echo "== the old way behind a backlog: expected to fail"
+          if t -only-testing:BotDotTests/ScreenProof/testOldWay; then echo "PROOF the old way passed"; else echo "PROOF the old way failed"; fi
+          echo "== the new way behind a backlog"
+          A=0; t -only-testing:BotDotTests/ScreenProof/testNewWay -test-iterations 20 || A=1
+          echo "== the test itself, 200 times"
+          B=0; t -only-testing:BotDotTests/ScreenTests/testAComputerThatCannotBeReachedSaysWhyAndOffersNoDone -test-iterations 200 || B=1
+          pkill yes || true
+          echo "PROOF new way $A, 200 times $B"
+          [ "$A$B" = 00 ]
       - name: Screenshot in the simulator
         run: |
           xcrun simctl bootstatus "$IOS_SIMULATOR" -b
@@ -116,7 +132,7 @@ jobs:
           ARCHIVE: ${{ inputs.archive }}
         run: |
           if [ "$ARCHIVE" = no ]; then A=false
-          elif [ "$EVENT" = workflow_dispatch ]; then A=true
+          elif [ "$EVENT" = workflow_dispatch ]; then A=false
           elif git diff --name-only HEAD^1 HEAD | grep -qE '^(scripts/ios-archive\.sh|ios/project\.yml|\.github/workflows/ios(-release)?\.yml|\.github/actions/(jdk21|xcode27)/action\.yml|android/shared/build\.gradle\.kts|android/gradle/libs\.versions\.toml)$'; then A=true
           else A=false
           fi

@@ -29,11 +29,10 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   const list = element({}, { innerHTML: '<li>Loading…</li>' });
   const newButton = element();
   const reader = element(); // the form's line that says who reads it
-  const title = element();
   // The question once Feedback goes to another reader: its sentence, and the box that says yes.
-  const moved = element({}, { classes: ['hidden'], focused: 0, focus() { moved.focused++; } });
+  const moved = element({}, { classes: ['hidden'], focused: 0, seen: 0, focus() { moved.focused++; }, scrollIntoView() { moved.seen++; } });
   const movedSaid = element(), yes = element({}, { checked: false }), yesSaid = element();
-  const modal = element({ '#feedback-moved': moved, '#feedback-moved-said': movedSaid, '#feedback-yes': yes, '#feedback-yes-said': yesSaid, '#feedback-to': reader, '#feedback-title': title, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
+  const modal = element({ '#feedback-moved': moved, '#feedback-moved-said': movedSaid, '#feedback-yes': yes, '#feedback-yes-said': yesSaid, '#feedback-to': reader, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
     open: false, close() { modal.open = false; for (const fn of modal.listeners.close || []) fn(); modal.listeners.close = []; },
   });
   const ctx = vm.createContext({
@@ -52,7 +51,7 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   });
   vm.runInContext(`${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
     Object.assign(this, { showAdminLink, openFeedback, sendFeedback, addFeedbackShots, openMyReports, showFixedNotice });`, ctx);
-  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, title, moved, movedSaid, yes, yesSaid };
+  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, moved, movedSaid, yes, yesSaid };
 }
 
 test('web: the Feedback icon shows when the front door says Feedback goes to an admin page, and only then', async () => {
@@ -138,14 +137,14 @@ test('web: with a front door that takes screenshots the form has Add screenshot 
   const p = await withShots();
   assert.match(p.modal.html, /id="feedback-add">Add screenshot</);
   assert.match(p.modal.html, /accept="image\/png,image\/jpeg,image\/webp" multiple hidden/);
-  assert.match(p.modal.html, /sees each screenshot whole, as it is\. Only what you write and add here is sent\./);
+  assert.match(p.modal.html, /<p class="muted" id="feedback-to">The admin of this machine reads it and sees each screenshot whole, as it is\. Also sent: your account's name, the time, which app you use and botdot's version\.<\/p>/);
   p.add.onclick();
   assert.equal(p.input.clicked, 1, 'the button opens the picker');
   const old = page();
   await old.ctx.showAdminLink();
   old.ctx.openFeedback();
   assert.doesNotMatch(old.modal.html, /Add screenshot/);
-  assert.match(old.modal.html, /Only what you write here is sent\./);
+  assert.match(old.modal.html, /<p class="muted" id="feedback-to">The admin of this machine reads it\. Also sent: your account's name, the time, which app you use and botdot's version\.<\/p>/);
 });
 
 test('web: a picked screenshot shows as a preview with a remove button; removed, it is not sent', async () => {
@@ -196,7 +195,7 @@ test('web: when the front door sends Feedback to botdot\'s developers the form s
     await p.ctx.showAdminLink();
     assert.equal(p.button.classList.contains('hidden'), false);
     p.ctx.openFeedback();
-    assert.match(p.modal.html, /<p class="muted" id="feedback-to">botdot's developers read it\. Its text may be published without personal details; screenshots never are\. Only what you write and add here is sent\.<\/p>/);
+    assert.match(p.modal.html, /<p class="muted" id="feedback-to">botdot's developers read it\. Its text may be published without personal details; screenshots never are\. Also sent: which app you use, botdot's version and a random id\. A self-hosted machine adds its own random token, a managed one your account's name and the time\.<\/p>/);
     assert.doesNotMatch(p.modal.html, /The admin of this machine/);
   }
   // An admin page, or an older front door that says nothing, keeps the form as it was.
@@ -238,12 +237,11 @@ test('web: Feedback that goes to another reader since the form was opened is not
     assert.equal(p.form.text.value, 'Approve button does nothing on my phone');
     assert.equal(p.modal._shots.length, 1);
     assert.match(p.reader.textContent, m.reads);
-    assert.equal(p.reader.classList.contains('hidden'), false);
-    assert.equal(p.title.title, '', 'the title no longer names the reader of before');
     assert.equal(p.moved.classList.contains('hidden'), false);
     assert.match(p.movedSaid.textContent, m.notice);
     assert.equal(p.yesSaid.textContent, m.yes);
-    assert.equal(p.moved.focused, 1, 'focus goes to the question: it scrolls into view and a screen reader reads it');
+    assert.equal(p.moved.focused, 1, 'focus goes to the question: a screen reader reads it');
+    assert.equal(p.moved.seen, 1, 'and it is scrolled into view');
     assert.match(p.modal.html, /id="feedback-moved" role="group" tabindex="-1" aria-labelledby="feedback-moved-said" aria-describedby="feedback-to"/);
     assert.deepEqual(p.toasts, []);
     assert.equal(p.send.disabled, true, 'Send waits for the yes');

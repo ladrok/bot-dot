@@ -56,6 +56,7 @@ The German glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | the web page | Browser ("im Browser", "die Browser-Version"), so that "Seite" stays a Page |
 | the Android app / the iPhone app / the desktop app | die Android-App / die iPhone-App / die Desktop-App |
 | the owner / you | du |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | welche App du nutzt / Version von botdot / zufällige ID / eigenes zufälliges Token / deines Kontos / Zeitpunkt / selbst gehosteter / verwalteter |
 
 Other words that come up often, kept the same everywhere:
 

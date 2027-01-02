@@ -1343,8 +1343,8 @@ async function signInRoutes(req, res, p) {
     return send(res, 200, { ok: true, on });
   }
   // Feedback (#216): a bug or a feature request, kept here for the admin page. Only the owner signed in sends it, from
-  // the web page or the Android app; it never reaches a botdot server, and nothing of the account goes with it but the
-  // screenshots the owner added (#223), checked by the store.
+  // the web page or the phone apps; it never reaches a botdot server. Beside the text and the screenshots the owner added
+  // (#223, checked by the store) it holds the account, the time, the app and the version, which the form says.
   if (p === '/front-door/feedback' && req.method === 'POST') {
     const session = sessionOf(req);
     const account = doors.sessionAccount(session);

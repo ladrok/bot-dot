@@ -37,5 +37,6 @@ The Polish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | Working / Done / Idle / Asks | Pracuje / Gotowe / Bezczynny / Pyta |
 | Saved | Zapisano |
 | the web page | przeglądarka ("w przeglądarce"), so that "strona" stays a Page |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | z której aplikacji korzystasz / wersja botdota / losowy identyfikator / swój losowy token / twojego konta / czas wysłania / Własna maszyna / zarządzana |
 
 - **On / Off → "Wł." / "Wył.".** One English word is the state of Kopie zapasowe, Powiadomienia, Umiejętności, a tile and a report's rhythm: "Wyłączone" agreed with a neuter plural alone, and the abbreviations agree with nothing (Russian's "Вкл." / "Выкл." are the same idea).

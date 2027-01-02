@@ -1455,8 +1455,9 @@ async function showAdminLink() {
 // ---------- feedback ----------
 
 // Beside Settings (#216, ADR 048): a bug or a feature request for the admin of this machine, who reads it on the admin
-// page. It goes to the front door, never to botdot, and holds only what is typed and added here: since #223 (ADR 048)
-// up to three screenshots, when the front door says it takes them. A failed send keeps the text and the screenshots.
+// page. It goes to the front door, never to botdot, with what is typed and added here: since #223 (ADR 048)
+// up to three screenshots, when the front door says it takes them. The front door adds the rest, which the form names.
+// A failed send keeps the text and the screenshots.
 const FEEDBACK_KINDS = [['bug', tr('Bug')], ['feature', tr('Feature request')]];
 const FEEDBACK_SHOTS = { max: 3, bytes: 5 * 1024 * 1024, types: ['image/png', 'image/jpeg', 'image/webp'] };
 let feedbackDevelopers = false; // whether it goes to botdot's developers (its session's feedbackTo, ADR 259, #1566)
@@ -1464,17 +1465,17 @@ let feedbackShots = false; // whether the front door takes screenshots (its sess
 let feedbackReports = false; // whether it lists the owner's reports, My reports (its session's feedbackReports, #1568)
 let feedbackDraft = null; // what was typed when the owner went to My reports: the form comes back with it
 // Who reads it, as the form says it.
-const feedbackReader = () => (feedbackDevelopers ? tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Only what you write and add here is sent.")
-  : feedbackShots ? tr('The admin of this machine reads it and sees each screenshot whole, as it is. Only what you write and add here is sent.')
-  : tr('The admin of this machine reads it. Only what you write here is sent.'));
+const feedbackReader = () => (feedbackDevelopers ? tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")
+  : feedbackShots ? tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.")
+  : tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version."));
 function openFeedback() {
   const draft = feedbackDraft;
   feedbackDraft = null;
   const m = openModal(`
     <form id="feedback-form" autocomplete="off">
-      <div class="modal-head"><h2 id="feedback-title"${feedbackDevelopers ? '' : ` title="${esc(feedbackReader())}"`}>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
+      <div class="modal-head"><h2>${tr('Feedback')}</h2><button type="button" class="btn ghost" data-dismiss>✕</button></div>
       <div class="modal-body">
-        <p class="muted${feedbackDevelopers ? '' : ' hidden'}" id="feedback-to">${feedbackDevelopers ? feedbackReader() : ''}</p>
+        <p class="muted" id="feedback-to">${feedbackReader()}</p>
         <div class="req-note req-warn feedback-moved hidden" id="feedback-moved" role="group" tabindex="-1" aria-labelledby="feedback-moved-said" aria-describedby="feedback-to">
           <p id="feedback-moved-said"></p>
           <label><input type="checkbox" id="feedback-yes"> <span id="feedback-yes-said"></span></label>
@@ -1664,22 +1665,20 @@ async function sendFeedback(m) {
 
 // Feedback goes to another reader than the form named: nothing was sent. The form (when it is `open`) names the new one,
 // and Send waits for a yes of its own, so that pressing it twice never sends to someone the owner has not seen named.
-// Focus goes to the question, which brings it into view and has a screen reader read it. Returns its sentence.
+// The question is scrolled into view, and has focus, so a screen reader reads it. Returns its sentence.
 function feedbackMoved(m, to, open) {
   feedbackDevelopers = to === 'developers';
   const notice = feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.") : tr('Not sent yet: Feedback now goes to the admin of this machine.');
   if (!open) return notice;
   m._feedbackTo = to;
-  $('#feedback-title', m).title = '';
-  const reader = $('#feedback-to', m);
-  reader.textContent = feedbackReader();
-  reader.classList.remove('hidden');
+  $('#feedback-to', m).textContent = feedbackReader();
   $('#feedback-moved-said', m).textContent = notice;
   $('#feedback-yes-said', m).textContent = feedbackDevelopers ? tr("Yes, send it to botdot's developers") : tr('Yes, send it to the admin of this machine');
   $('#feedback-yes', m).checked = false;
   const box = $('#feedback-moved', m);
   box.classList.remove('hidden');
-  box.focus();
+  box.focus({ preventScroll: true });
+  box.scrollIntoView({ block: 'start' }); // the sentence and its box, also above a phone's keyboard
   return notice;
 }
 

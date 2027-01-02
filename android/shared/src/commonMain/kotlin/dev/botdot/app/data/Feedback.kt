@@ -12,8 +12,9 @@ import kotlin.time.Instant
 
 /**
  * Feedback (#216, ADR 048): beside Settings, the owner reports a bug or asks for a feature. It goes to the front door,
- * never to botdot, and the admin of this machine reads it on the admin page. It holds only what the owner typed and,
- * since #223 (ADR 048), up to [SHOTS_MAX] screenshots they added, when the front door says it takes them.
+ * never to botdot, and the admin of this machine reads it on the admin page. The app sends what the owner typed and,
+ * since #223 (ADR 048), up to [SHOTS_MAX] screenshots they added, when the front door says it takes them. The front door
+ * adds the rest, which [intro] names.
  */
 object Feedback {
     enum class Kind(val wire: String) { BUG("bug"), FEATURE("feature"); val label: String get() = when (this) { BUG -> tr("Bug"); FEATURE -> tr("Feature request") } }
@@ -27,9 +28,9 @@ object Feedback {
     fun intro(shotsOn: Boolean): String = intro(shotsOn, developers = false)
 
     /** The same, when the front door sends Feedback to botdot's developers ([developers], #1566). No default: the iPhone calls these. */
-    fun intro(shotsOn: Boolean, developers: Boolean): String = if (developers) tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Only what you write and add here is sent.")
-        else if (shotsOn) tr("The admin of this machine reads it and sees each screenshot whole, as it is. Only what you write and add here is sent.")
-        else tr("The admin of this machine reads it. Only what you write here is sent.")
+    fun intro(shotsOn: Boolean, developers: Boolean): String = if (developers) tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")
+        else if (shotsOn) tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.")
+        else tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version.")
     val PLACEHOLDER: String get() = tr("What happened, or what you would like")
     /** Picked past [SHOTS_MAX]. */
     val TOO_MANY: String get() = tr("At most {max} screenshots go in one report.", "max" to SHOTS_MAX)

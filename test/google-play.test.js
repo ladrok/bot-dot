@@ -120,6 +120,7 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   for (const text of [policy, answers, apple]) for (const words of [/ElevenLabs/, /Boat PC/, /interactive page/i, /Feedback to the developers/]) assert.match(text, words);
   // Both forms declare boat.dev, interactive pages and Feedback to the developers (the owner, 2 January 2027).
   assert.match(answers, /\| App activity → Other user-generated content [^\n]*Feedback[^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| No \| App functionality, Analytics \|/);
+  assert.match(answers, /\| Personal info → User IDs [^\n]*\| Yes \| No \| No \| App functionality, Account management \|/);
   assert.match(answers, /\| App activity → Other actions [^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| Yes \| App functionality \|/);
   assert.match(answers, /\| Photos and videos → Photos [^\n]*Feedback[^\n]*\| Yes \| No \| Yes \| App functionality, Analytics \|/);
   // The iPhone app and the App Store link to this policy too; its notifications go through the project's relay (ADR 150).

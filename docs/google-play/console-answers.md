@@ -39,7 +39,7 @@ Data that leaves the phone goes to the server the user signs in to, which the us
 - **The screen of a Boat PC**: it comes straight from boat.dev. After Take control, the owner's taps and typing go there.
 - **A bot's interactive page** (ADR 363): it can load from and send to any https website. It can send what it shows (Board values, for example), what the owner types in it and what they do in it.
 
-**Feedback to the developers** (ADR 259), where it is on, goes through the server to botdot's developers: the text the owner writes, the screenshots they add, its kind (bug or feature), which app it came from and the server's version. A self-hosted server sends them with a random install token, which stands for the server and not for a person; a managed machine sends them with the account's name and the time. The developers are the first party, so it is collected, not shared. They may publish the text, after a person has taken personal details out; never a screenshot.
+**Feedback to the developers** (ADR 259), where it is on, goes through the server to botdot's developers: the text the owner writes, the screenshots they add, its kind (bug or feature), a random id, which app it came from and the server's version. A self-hosted server sends them with a random install token, which stands for the server and not for a person; a managed machine sends them with the account's name and the time. The developers are the first party, so it is collected, not shared. They may publish the text, after a person has taken personal details out; never a screenshot.
 
 - Does the app collect or share user data? **Yes**, both.
 - Is all data encrypted in transit? **Yes** (HTTPS only: the app allows no plain HTTP connection).
@@ -49,7 +49,7 @@ The form asks the purpose of collecting and of sharing apart. Where a type is sh
 
 | Data type | Collected | Shared | Optional | Purpose of collecting |
 | --- | --- | --- | --- | --- |
-| Personal info → Name (the account's name) | Yes | No | No | App functionality, Account management |
+| Personal info → User IDs (the account's name) | Yes | No | No | App functionality, Account management |
 | Messages → Other in-app messages | Yes | No | No | App functionality |
 | Photos and videos → Photos (attached to a chat, and Feedback's screenshots) | Yes | No | Yes | App functionality, Analytics |
 | Photos and videos → Videos | Yes | No | Yes | App functionality |
@@ -62,7 +62,7 @@ The form asks the purpose of collecting and of sharing apart. Where a type is sh
 
 Videos and audio files are collected only as files the owner attaches to a chat or shares into botdot from another app, through Android's own file picker and share sheet, which take a file of any type; they go to the user's own server like any other file. Attaching is optional, so both are **Optional: Yes**. The app has no camera code and does not ask for the camera. It has microphone code for one thing, the voice conversation (ADR 328, `RECORD_AUDIO`, asked for at the first tap on the microphone button and not at install): while the owner has a conversation going, the app streams what they say to ElevenLabs' speech to text with a single-use token the owner's server minted from the owner's own ElevenLabs key; that is why voice recordings are **Shared: Yes** (to ElevenLabs, the owner's own service and account), still **Optional: Yes** (the owner turns it on by saving a key and tapping the button) and processed **ephemerally** (the app keeps no audio, and the server keeps none). The manifest says the microphone is not required (`uses-feature required="false"`), so the app installs on a device without one. Review these answers in Play Console before the release that brings the voice button.
 
-Not collected: location, contacts, calendar, health, financial info, web history, device IDs, crash logs, diagnostics, and audio the app keeps (it records only for a voice conversation, and keeps none). Processed ephemerally: No, for every type above, videos and audio files included: the user's server stores what is attached, and nothing shows that boat.dev or a website keeps what reaches it in memory only; the one exception is what the owner says in a voice conversation, which is processed ephemerally. Data is processed by the user's own server and the services named above. The developer gets only Feedback to the developers.
+Not collected: location, contacts, calendar, health, financial info, web history, device IDs, crash logs, diagnostics, and audio the app keeps (it records only for a voice conversation, and keeps none). Processed ephemerally: No, for every type above, videos and audio files included: the user's server stores what is attached, and nothing shows that boat.dev or a website keeps what reaches it in memory only; the one exception is what the owner says in a voice conversation, which is processed ephemerally. Data is processed by the user's own server and the services named above. On a server the user or someone they trust runs, the developer gets only Feedback to the developers. On a managed machine that botdot's developers run (ADR 154), the account's data is on their server, and a request to delete the account goes to them with its name.
 
 ## Foreground service (Android 14+)
 

@@ -358,14 +358,18 @@ class BotChat(
         if (confirmed) apiOf()?.let { store.chatPages.keepBot(it.baseUrl, botId, all, pagesGeneration) }
     }
 
+    /** The runs it holds as it asks botdot for the newest: one that comes before the answer does stays ([arrivedSince]). */
+    private fun heldIds(): Set<String> = all.mapTo(HashSet()) { it.id }
+
     /** The newest page, from scratch, and the notes and watches beside it. */
     @Throws(Exception::class)
     suspend fun load() {
         val a = apiOf() ?: return
+        val before = heldIds()
         val (r, w) = coroutineScope { async { runCatching { a.runs(botId, PAGE) } } to async { runCatching { a.inbox(botId) } } }
         val runs = r.await()
         runs.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-        runs.onSuccess { all = it; noOlder = it.size < PAGE; loaded = true; confirmed = true; keep(); follow() }.onFailure { say(it.message ?: tr("Couldn't load")) }
+        runs.onSuccess { all = arrivedSince(before, all, it, PAGE) + it; noOlder = it.size < PAGE; loaded = true; confirmed = true; keep(); follow() }.onFailure { say(it.message ?: tr("Couldn't load")) }
         w.await().onSuccess { waiting = it } // an older botdot has no inbox to show
         readWatches()
         publish()
@@ -392,11 +396,14 @@ class BotChat(
     suspend fun refresh() {
         val a = apiOf() ?: return
         if (!confirmed) return load()
+        val before = heldIds()
         val (r, w) = coroutineScope { async { runCatching { a.runs(botId, NEWEST) } } to async { runCatching { a.inbox(botId) } } }
         w.await().onSuccess { waiting = it }
         readWatches()
         val fresh = r.await().getOrNull() ?: return publish()
-        all = mergeNewest(all, fresh, NEWEST) ?: return load() // more new runs than one look brings: start over
+        val since = arrivedSince(before, all, fresh, NEWEST)
+        val merged = mergeNewest(all - since.toSet(), fresh, NEWEST) ?: return load() // more new runs than one look brings: start over
+        all = since + merged
         follow()
         publish()
     }

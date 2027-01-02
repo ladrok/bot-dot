@@ -473,6 +473,17 @@ class Outbox {
 }
 
 /**
+ * Those of [had] that came into the chat after [answer] (the [limit] newest runs, newest first) was asked for, and that it lacks:
+ * in neither [answer] nor [before], the ids the chat held when it asked. A run it held then that is not in the answer is
+ * gone from botdot, and one older than a full answer is from an older page, read meanwhile: neither is among them.
+ */
+fun arrivedSince(before: Set<String>, had: List<Run>, answer: List<Run>, limit: Int): List<Run> {
+    val known = before + answer.map { it.id }
+    val oldest = if (answer.size < limit) "" else answer.last().startedAt
+    return had.filter { it.id !in known && it.startedAt >= oldest }
+}
+
+/**
  * The newest runs ([fresh], a look at the [limit] newest) put in place of those in [had] (both newest first).
  * null when they don't meet: more runs came than one look brings, so the chat should start over.
  */

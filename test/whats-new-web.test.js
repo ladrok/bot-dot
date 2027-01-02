@@ -94,5 +94,5 @@ test('web: it waits while another dialog is open, then shows', async () => {
 
 test('web: index.html loads whats-new.js and the page asks once, after it opened its first view', () => {
   assert.match(read('index.html'), /<script src="\/boot.js"><\/script>\s*<script src="\/whats-new.js">/); // after boot.js, as groups.js: boot's first await has passed by the time it is called
-  assert.match(read('boot.js'), /showList\(\);[^\n]*\n\s*\}\n\s*if \(!needsSetup\) showWhatsNew\(\);/);
+  assert.match(read('boot.js'), /showList\(\);[^\n]*\n\s*\}\n[^]*?const noticed = AiNotice\.start\(\);[^\n]*\n\s*if \(!needsSetup\) noticed\.then\(showWhatsNew\);/, 'after the AI notice (ai-notice.js)');
 });

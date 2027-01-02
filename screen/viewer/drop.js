@@ -3,7 +3,8 @@
 // its errors. Only with control: while watching, a drop sends nothing and says so. Nothing here touches the picture or
 // the transport, so it needs neither.
 //
-//   setupDrop({ allowed })   allowed(): whether the owner has control now
+//   setupDrop({ allowed, consent })   allowed(): whether the owner has control now; consent(): whether the web page's AI
+//   notice is accepted (public/ai-notice.js), asking when it can
 //
 // botdot writes what it needs into #drop's data-drop (lib/screen-drop.js): the bot, the words in the account's
 // language, and the size and number the route takes. The web page uses it too, around a Boat PC's own stream (#1747,
@@ -11,7 +12,7 @@
 // whose drags count, and the `signal` that ends it.
 const NOTE_MS = 6000;
 
-export function setupDrop({ allowed, config = null, overlay = document.getElementById('drop'), note = document.getElementById('drop-note'), area = window, signal }) {
+export function setupDrop({ allowed, consent = async () => false, config = null, overlay = document.getElementById('drop'), note = document.getElementById('drop-note'), area = window, signal }) {
   const hint = overlay.querySelector('p');
   let drop = config;
   try { drop ||= JSON.parse(overlay.dataset.drop || ''); } catch { return; }
@@ -64,6 +65,7 @@ export function setupDrop({ allowed, config = null, overlay = document.getElemen
   // One file, as the Files page puts it: its bytes as the body, its name in X-File-Name. { name } of what it was saved
   // as (a taken name becomes "name (2).ext"), or { error } with the server's own sentence when it gave one.
   async function upload(file) {
+    if (!await consent()) return { error: say('notice') };
     let res;
     try {
       res = await fetch(`/api/bots/${encodeURIComponent(bot)}/workspace/upload?root=computer`, {

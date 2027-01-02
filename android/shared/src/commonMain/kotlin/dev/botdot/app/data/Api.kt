@@ -124,6 +124,12 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
     internal constructor(baseUrl: String, engine: HttpClientEngine) : this(baseUrl) { own = client(engine) }
     internal constructor(baseUrl: String, session: Session?, engine: HttpClientEngine) : this(baseUrl, session) { own = client(engine) }
     private var own: HttpClient? = null
+
+    /**
+     * Runs before a request that takes something to the bots ([AiNotice.sends]), and throws when it may not go: Android's
+     * notice ([AiConsent]). None on the iPhone, whose screens and share extension ask before anything can be sent.
+     */
+    var consent: (suspend () -> Unit)? = null
     val json = JSON
 
     // How long a read may wait, by kind of request; null is the standard 60 s (Api.CLIENT on Android).
@@ -150,6 +156,7 @@ class Api(val baseUrl: String, val session: Session? = null, quietMs: Long = QUI
      * session, and handed to [read] as [cached]. [wait]: how long a read may wait, null for the standard.
      */
     private suspend fun <T> exchange(req: Req, wait: Long?, went: Went, read: suspend (res: HttpResponse, cached: String?) -> T): T {
+        if (AiNotice.sends(req.method.value, req.url.removePrefix(baseUrl.trimEnd('/')))) consent?.invoke()
         val u = Url(req.url)
         val server = Session.originOf(u.protocol.name, u.host, u.port)
         val token = session?.token(server)

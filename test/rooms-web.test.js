@@ -33,7 +33,7 @@ function page({ answer = () => [200, { rooms: [ROOM], invites: [INVITE] }], myBo
   }
   const store = {};
   const ctx = vm.createContext({
-    state, esc, ...words, console, JSON, encodeURIComponent, EventSource,
+    AiNotice: { allow: async () => {} }, state, esc, ...words, console, JSON, encodeURIComponent, EventSource,
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     document: { hidden: false }, getSelection: () => ({ isCollapsed: true }),
     fetch: async (url, opts = {}) => {

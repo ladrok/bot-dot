@@ -66,6 +66,7 @@ test('the voice conversation\'s audio is declared, and the answers and the AI no
   assert.match(manifest, declared('AudioData'));
   assert.match(read('connect-answers.md'), /\| User Content → Audio Data [^\n]*ElevenLabs[^\n]*\| `NSPrivacyCollectedDataTypeAudioData` \| Yes \| No \| App Functionality \|/);
   const notice = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
+  assert.match(notice, /tr\("[^"]*Background work, [^"]* can go to the provider of another model of your account\./, 'a bot on another provider still has its memory reviewed by the account\'s (lib/bots.js, reviewLlm)');
   assert.match(notice, /tr\("[^"]*In a voice conversation, what you say and the replies also go to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
 });
 
@@ -81,7 +82,7 @@ test('the AI notice names the provider of every engine, in every language, and s
   const texts = Object.fromEntries(LANGUAGES.map((code) => [code, JSON.parse(fs.readFileSync(path.join(__dirname, '../lib/i18n', code, 'android.json'), 'utf8'))[text]]));
   const row = read('README.md').split('\n').find((l) => l.startsWith('| 5.1.2(i) '));
   for (const [where, said] of Object.entries({ en: text, ...texts, 'the App Review row': row })) {
-    for (const company of [...Object.values(PROVIDERS), ...JEV, 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
+    for (const company of [...Object.values(PROVIDERS), ...JEV, 'Composio', 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
   }
 });
 
@@ -96,7 +97,12 @@ test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback t
 test('App Privacy declares the email address a saved login can hold', () => {
   const types = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/VaultTypes.kt'), 'utf8');
   assert.match(types, /Type\(LOGIN, tr\("Login"\), tr\("Username or email"\)/, 'the field that asks for it');
-  assert.match(read('connect-answers.md'), /\| Contact Info → Email Address [^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
+  // The labels from before the server kept types, in a login request's card and in the editor.
+  assert.match(types, /fun requestFields\([^\n]*\n\s*if \(!shows\(features\)\) return Fields\(tr\("Username or email"\)/, 'the card, with an older server');
+  assert.match(types, /fun editorFields\([^\n]*\n\s*if \(!shows\(features\)\) return Fields\(tr\("Username, email or token ID"\)/, 'the editor, with an older server');
+  const answers = read('connect-answers.md');
+  assert.doesNotMatch(answers, /Not collected: contact info/);
+  assert.match(answers, /\| Contact Info → Email Address [^\n]*"Username or email"[^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
   assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('EmailAddress'));
 });
 

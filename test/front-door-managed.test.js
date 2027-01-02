@@ -160,7 +160,7 @@ test("managed, one account: the console's keys in install-keys.json are taken, a
 });
 
 // Feedback on a managed machine (ADR 164): kept as anywhere, and written whole to the outbox the console's agent empties.
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(120, 7)]);
+const PNG = require('./fixtures/pictures').PNG(128);
 
 test('managed: a report goes to the outbox whole, screenshots as base64, under its own name', async (t) => {
   const door = await startFrontDoor({ env: { FRONT_DOOR_ORIGIN: ORIGIN, FRONT_DOOR_MANAGED: '1', FRONT_DOOR_ONE_ACCOUNT: 'owner', FRONT_DOOR_SETUP_KEY: SETUP_KEY } });

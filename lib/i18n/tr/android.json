@@ -373,7 +373,7 @@
   "Maximum": "En çok",
   "Your account is being deleted.": "Hesabın siliniyor.",
   "Your account is deleted.": "Hesabın silindi.",
-  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Botların; senin mesajlarını, dosyalarını ve senin için okuduklarını kullandıkları yapay zekâ modelinin sağlayıcısına gönderir: Claude için Anthropic, ChatGPT için OpenAI, Mistral, Google ya da botdot'a bağladığın başka bir sağlayıcı. Sunucunda Jev açıksa bunların bir kısmı OpenRouter ve TypeSafe'e de gider. Sesli görüşmede söylediklerin ve yanıtlar ElevenLabs'e de gider.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Botların; senin mesajlarını, dosyalarını ve senin için okuduklarını kullandıkları yapay zekâ modelinin sağlayıcısına gönderir: Claude için Anthropic, ChatGPT için OpenAI, Mistral, Google ya da botdot'a bağladığın başka bir sağlayıcı. Bir grupta kimin yanıt vereceğine karar vermek veya bir botun hafızasını gözden geçirmek gibi arka plan işleri, hesabındaki başka bir modelin sağlayıcısına gidebilir. Sunucunda Jev açıksa bunların bir kısmı OpenRouter ve TypeSafe'e de gider. Bir botun Composio ile bağladığın bir uygulamada okudukları ve yaptıkları Composio üzerinden geçer; zamanlanmış işlerde ve sunucun uygulamayı kendiliğinden kontrol ettiğinde de. Sesli görüşmede söylediklerin ve yanıtlar ElevenLabs'e de gider.",
   "Not sent. Open botdot and tap Continue on the notice first.": "Gönderilmedi. Önce botdot'u aç ve veri bilgilendirmesinde Devam'a dokun.",
   "Continue": "Devam",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdot'a ulaşılamıyor. Bağlantını kontrol et, kullanıyorsan Tailscale'i de. ({why})",
@@ -794,5 +794,7 @@
   "Ask the Chief to fix it": "Şefe düzelttir",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} “{task}” işini bitiremedi. Onu ne durdurdu ve düzeltebilir misin?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Bunu Kurmay Başkanın önerdi. Adresi kontrol et, gerekiyorsa anahtarını gir, sonra Ekle'ye bas.",
-  "Add by address": "Adresle ekle"
+  "Add by address": "Adresle ekle",
+  "Tap Continue on the notice in botdot first.": "Önce botdot'taki veri bilgilendirmesinde Devam'a dokun.",
+  "Not now": "Şimdi değil"
 }

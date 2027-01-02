@@ -1350,5 +1350,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} теперь на botdot. Часть могла остаться на компьютере.",
   "A new version of botdot is available.": "Доступна новая версия botdot.",
   "A new version of botdot has been available for {n} days.": { "one": "Новая версия botdot доступна уже {n} день.", "few": "Новая версия botdot доступна уже {n} дня.", "many": "Новая версия botdot доступна уже {n} дней." },
-  "To update this server, open Admin → Update on the web.": "Чтобы обновить этот сервер, откройте в веб-версии «Админ-панель» → Update."
+  "To update this server, open Admin → Update on the web.": "Чтобы обновить этот сервер, откройте в веб-версии «Админ-панель» → Update.",
+  "Tap Continue on the notice in botdot first.": "Сначала нажмите «Продолжить» под уведомлением о данных в botdot."
 }

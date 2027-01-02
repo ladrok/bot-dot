@@ -11,6 +11,7 @@ const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
 const store = require('../lib/front-door/store');
 const pages = require('../lib/front-door/pages');
+const { PNG, JPEG, WEBP, photos, assertClean } = require('./fixtures/pictures');
 
 let door, status;
 const stands = {};
@@ -84,6 +85,8 @@ test('the 11th report from one account within an hour is refused; another accoun
   const more = await eve.post('/front-door/feedback', { kind: 'feature', text: 'Idea 11' });
   assert.equal(more.status, 429);
   assert.match(more.data.error, /10 reports in the last hour/);
+  // The limit comes first: what is no picture at all is not looked at.
+  assert.equal((await eve.post('/front-door/feedback', { kind: 'bug', text: 'Idea 12', screenshots: [{ data: 'not base64!' }] })).status, 429);
   assert.equal((await (await admin()).post('/front-door/feedback', { kind: 'bug', text: 'Mine still goes' })).status, 201);
 });
 
@@ -162,10 +165,7 @@ test("a suspended account sends no Feedback, a body that is no object is refused
   assert.equal(kept().some((f) => f.account === 'ivy'), false);
 });
 
-// Screenshots (#223): pictures by their first bytes, of any size wanted.
-const PNG = (size = 64) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(Math.max(0, size - 8), 1)]);
-const JPEG = (size = 64) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 4, 2)]);
-const WEBP = (size = 64) => Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(size - 12, 3)]);
+// Screenshots (#223).
 const shot = (bytes, type) => ({ data: bytes.toString('base64'), ...(type ? { type } : {}) });
 const shotsDir = () => path.join(door.data, 'feedback-screenshots');
 const shotFiles = (id) => (fs.existsSync(shotsDir()) ? fs.readdirSync(shotsDir()).filter((n) => n.startsWith(id)) : []);
@@ -197,6 +197,45 @@ test('a bug with two screenshots: the admin page lists both, each opens with the
   assert.equal((await jon.get('/front-door/session')).data.feedbackScreenshots, true);
 });
 
+test("the admin's copy of a photo holds no place, notes or date, and keeps its pixels, colours and rotation", async () => {
+  const pia = await owner('pia');
+  const sent = await pia.post('/front-door/feedback', { kind: 'bug', text: 'Photos', screenshots: photos.map((p) => shot(p.bytes)) });
+  assert.equal(sent.status, 201, sent.text);
+  const b = await admin();
+  const listed = (await b.get('/admin/feedback')).data.reports.find((f) => f.id === sent.data.id);
+  for (const [n, { ext }] of photos.entries()) {
+    const got = (await b.get(`/admin/feedback/${sent.data.id}/screenshot/${n}`)).bytes;
+    assertClean(ext, got);
+    assert.equal(listed.screenshots[n].size, got.length);
+    assert.ok(fs.readFileSync(path.join(shotsDir(), `${sent.data.id}-${n}`)).equals(got), 'the file on the disk is the clean one');
+  }
+});
+
+test('a damaged picture is refused in plain words, and nothing of its report is kept', async () => {
+  const quin = await owner('quin');
+  for (const { ext, bytes } of photos) {
+    const r = await quin.post('/front-door/feedback', { kind: 'bug', text: 'Broken', screenshots: [shot(PNG()), shot(bytes.subarray(0, bytes.length >> 1))] });
+    assert.equal(r.status, 400, `${ext}: ${r.text}`);
+    assert.match(r.data.error, /Screenshot 2 can't be read: the file may be damaged/);
+  }
+  assert.equal(kept().filter((f) => f.account === 'quin').length, 0);
+});
+
+test("after 20 reports in an hour with a picture that can't be cleaned an account sends text alone; a file that is no picture does not count", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-store-'));
+  try {
+    const d = store.open(dir), start = Date.parse('2027-01-02T00:00:00Z');
+    const send = (account, now, ...pictures) => { try { d.addFeedback({ account, kind: 'bug', text: 'Look', screenshots: pictures.map((p) => shot(p)), app: 'web', now }); return 201; } catch (e) { return e.status; } };
+    const broken = PNG().subarray(0, 40), none = Buffer.from('a note');
+    for (let i = 0; i < 30; i++) assert.equal(send('a', start, broken, none), 400);
+    for (let i = 0; i < 20; i++) assert.equal(send('a', start, broken), 400);
+    assert.equal(send('a', start, PNG()), 429);
+    assert.equal(send('a', start), 201, 'text alone goes');
+    assert.equal(send('b', start, PNG()), 201, 'another account is not held up');
+    assert.equal(send('a', start + 3600_000, PNG()), 201, 'an hour later it sends pictures again');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('only the admin opens a screenshot: another session gets 404, none is asked to sign in, and no botdot server sees it', async () => {
   const kim = await owner('kim');
   const id = (await kim.post('/front-door/feedback', { kind: 'bug', text: 'Look', screenshots: [shot(WEBP())] })).data.id;
@@ -216,6 +255,8 @@ test('a fourth screenshot, one over 5 MB, an SVG, a GIF and text named a PNG are
   };
   await refused([shot(PNG()), shot(PNG()), shot(PNG()), shot(PNG())], /4 screenshots: at most 3/);
   await refused([shot(PNG(store.SCREENSHOT_BYTES + 1))], /Screenshot 1 is 5\.0 MB: each can be at most 5 MB/);
+  // Of 5 MB as sent, and over it with the end it lacks.
+  await refused([shot(JPEG(store.SCREENSHOT_BYTES + 2).subarray(0, -2))], /Screenshot 1 is 5\.0 MB: each can be at most 5 MB/);
   await refused([shot(PNG()), shot(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/png')], /Screenshot 2 isn't a PNG, JPEG or WebP/);
   await refused([shot(Buffer.from('GIF89a\x01\x00\x01\x00'))], /isn't a PNG, JPEG or WebP/);
   await refused([shot(Buffer.from('just some text, named shot.png'), 'image/png')], /isn't a PNG, JPEG or WebP/);

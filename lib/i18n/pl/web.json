@@ -2221,5 +2221,9 @@
   "Ask the Chief to fix it": "Poproś Szefa o naprawę",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
   "Add by address": "Dodaj przez adres",
-  "Admin: update available": "Admin: dostępna aktualizacja"
+  "Admin: update available": "Admin: dostępna aktualizacja",
+  "Tap Continue on the notice in botdot first.": "Najpierw stuknij Dalej pod informacją o danych w botdot.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Twoje boty wysyłają twoje wiadomości, pliki i to, co dla ciebie czytają, do dostawcy modelu AI, którego używają: Anthropic dla Claude, OpenAI dla ChatGPT, Mistral, Google albo innego dostawcy, którego połączysz z botdot. Praca w tle, np. wybór, kto odpowiada w grupie, albo przegląd pamięci bota, może trafiać do dostawcy innego modelu z twojego konta. Jeśli na twoim serwerze włączony jest Jev, część trafia też do OpenRouter i TypeSafe. To, co bot czyta lub robi w aplikacji połączonej przez Composio, przechodzi przez Composio, także w zaplanowanych zadaniach i gdy twój serwer sam sprawdza aplikację. W rozmowie głosowej to, co mówisz, i odpowiedzi trafiają też do ElevenLabs.",
+  "Continue": "Dalej",
+  "Not sent: {why}": "Nie wysłano: {why}"
 }

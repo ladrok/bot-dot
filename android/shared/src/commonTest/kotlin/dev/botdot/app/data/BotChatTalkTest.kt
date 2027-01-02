@@ -7,6 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -177,8 +178,126 @@ class BotChatTalkTest {
         until("its run is in the chat") { chat.state.value.runs.any { it.run.id == "r9" } }
     }
 
+    @Test fun aRunFoundWhileTheFirstPageIsOnItsWayStaysWhenThatPageComes() = runTest {
+        var waits = """[{"id":"q1","text":"Later please"}]"""
+        val asked = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/runs/q1" -> 200 to run("q1", status = "running", prompt = "Later please", result = "")
+                // The first page is from before q1 began, and comes last. Only it has r1, which tells when it is in.
+                a.path == "/runs" -> if (asked.complete(Unit)) { late.await(); 200 to "[${run("r1")}]" } else 200 to "[]"
+                a.path == "/bots" -> 200 to """[{"id":"b1","name":"Ops","queued":$waits}]"""
+                else -> 404 to "{}"
+            }
+        }
+        val (store, chat) = chat(fake)
+        store.bots.set(listOf(bot(waits)))
+        chat.start()
+        until("the first page is asked for") { asked.isCompleted && chat.state.value.queued.isNotEmpty() }
+        waits = "[]"
+        store.bots.set(listOf(bot())) // its turn came
+        until("its run is in the chat") { chat.state.value.runs.any { it.run.id == "q1" } }
+        late.complete(Unit)
+        until("the first page is in") { chat.state.value.runs.any { it.run.id == "r1" } }
+        assertEquals(listOf("q1", "r1"), chat.state.value.runs.map { it.run.id }, "the run stays beside the page")
+        chat.stop()
+    }
+
+    @Test fun aSentMessagesRunStaysWhenTheFirstPageComesAfterIt() = runTest {
+        val asked = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val going = run("r9", status = "running", prompt = "Look at this", result = "")
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/bots/b1/run" -> 200 to going
+                a.path == "/runs" -> if (asked.complete(Unit)) { late.await(); 200 to "[${run("r1")}]" } else 200 to "[$going]"
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("the first page is asked for") { asked.isCompleted }
+        assertTrue(chat.send("Look at this"))
+        assertEquals(listOf("r9"), chat.state.value.runs.map { it.run.id })
+        late.complete(Unit)
+        until("the first page is in") { chat.state.value.runs.any { it.run.id == "r1" } }
+        assertEquals(listOf("r9", "r1"), chat.state.value.runs.map { it.run.id }, "the run stays beside the page")
+        chat.stop()
+    }
+
+    @Test fun aSentMessagesRunStaysWhenALookAtTheNewestRunsComesAfterIt() = runTest {
+        var looks = false
+        val asked = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val going = run("r9", status = "running", prompt = "Look at this", result = "")
+        var sent = false
+        val fake = FakeBotdot { a ->
+            when {
+                a.method == "POST" && a.path == "/bots/b1/run" -> { sent = true; 200 to going }
+                // The look the feed asked for is from before r9 began; its r1 reads otherwise, which tells when it is in.
+                a.path == "/runs" && looks && asked.complete(Unit) -> { late.await(); 200 to "[${run("r1", result = "as the look read it")}]" }
+                a.path == "/runs" -> 200 to if (sent) "[$going,${run("r1")}]" else "[${run("r1")}]"
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its first page") { chat.state.value.runs.map { it.run.id } == listOf("r1") }
+        looks = true
+        events.emit(FeedEvent(null, "run_end", buildJsonObject { put("botId", "b1") }))
+        until("the newest runs are asked for") { asked.isCompleted }
+        assertTrue(chat.send("Look at this"))
+        assertEquals(listOf("r9", "r1"), chat.state.value.runs.map { it.run.id })
+        late.complete(Unit)
+        until("the look is in") { chat.state.value.runs.any { it.run.result == "as the look read it" } }
+        assertEquals(listOf("r9", "r1"), chat.state.value.runs.map { it.run.id }, "the run stays beside what the look brought")
+        chat.stop()
+    }
+
+    @Test fun aRunBotdotNoLongerHasGoesWhenTheChatIsReadAgain() = runTest {
+        var gone = false
+        val fake = FakeBotdot { a -> if (a.path == "/runs") 200 to if (gone) "[${run("r1")}]" else "[${run("r2", status = "running", result = "")},${run("r1")}]" else 404 to "{}" }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its first page") { chat.state.value.runs.map { it.run.id } == listOf("r2", "r1") }
+        gone = true
+        events.emit(FeedEvent(null, "reset", buildJsonObject {}))
+        until("the run is gone") { chat.state.value.runs.map { it.run.id } == listOf("r1") }
+        chat.stop()
+    }
+
+    @Test fun olderRunsReadWhileTheNewestPageIsOnItsWayAreNotPutAboveIt() = runTest {
+        fun at(id: String, hour: String, result: String = "ok") =
+            """{"id":"$id","botId":"b1","status":"success","prompt":"hi","result":"$result","startedAt":"2026-11-14T$hour:00:00Z"}"""
+        fun page(result: String) = (40 downTo 1).joinToString(",", "[", "]") { at("n$it", "09", result) }
+        var again = false
+        val asked = CompletableDeferred<Unit>()
+        val late = CompletableDeferred<Unit>()
+        val fake = FakeBotdot { a ->
+            when {
+                a.path == "/runs" && "before=n1" in a.query -> 200 to "[${at("o1", "08")}]"
+                a.path == "/runs" && again -> { asked.complete(Unit); late.await(); 200 to page("read again") }
+                a.path == "/runs" -> 200 to page("ok")
+                else -> 404 to "{}"
+            }
+        }
+        val (_, chat) = chat(fake)
+        chat.start()
+        until("its first page") { chat.state.value.runs.size == 40 }
+        again = true
+        events.emit(FeedEvent(null, "reset", buildJsonObject {}))
+        until("the newest page is asked for again") { asked.isCompleted }
+        chat.loadOlder()
+        until("the page before") { chat.state.value.runs.lastOrNull()?.run?.id == "o1" }
+        late.complete(Unit)
+        until("the newest page is in") { chat.state.value.runs.any { it.run.result == "read again" } }
+        assertEquals((40 downTo 1).map { "n$it" }, chat.state.value.runs.map { it.run.id }, "from scratch: older runs are read again as the chat is scrolled")
+        chat.stop()
+    }
+
     @Test fun aSendThatEndsAfterTheChatWasLeftFollowsNoRun() = runTest {
-        val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
         var sent = false
         val going = run("r9", status = "running", prompt = "Look", result = "")
         val fake = FakeBotdot { a ->
@@ -496,7 +615,7 @@ class BotChatTalkTest {
     // What was said in a voice conversation (ADR 328): sent as a message marked `voice`, with no message box to go back to.
 
     @Test fun aSpokenTurnMadeWhileATypedMessageIsOnItsWayWaitsForItAndIsThenSent() = runTest {
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
         var posts = 0
         val fake = FakeBotdot { a ->
             when {

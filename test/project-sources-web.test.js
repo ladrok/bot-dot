@@ -2,7 +2,7 @@
 // shown by the time they are up.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { read, element, esc } = require('./web-page');
+const { read, cut, element, esc } = require('./web-page');
 
 const settle = () => new Promise((r) => { setTimeout(r, 5); });
 
@@ -26,9 +26,9 @@ function page(server, shown) {
   const words = { tr: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), I18n: { upper: (s) => s.toUpperCase() } };
   const given = {
     state, Company, api, fetch, esc, ...words, $: find, $$: () => [], toast: (m) => toasts.push(m), document: { activeElement: null },
-    botById: () => null, bots: [], statusWords: String,
+    botById: () => null, bots: [], statusWords: String, AiNotice: { allow: async () => {} },
   };
-  new Function(...Object.keys(given), read('company-settings.js'))(...Object.values(given));
+  new Function(...Object.keys(given), `${cut('async function sendBytes', '// A message box grows')}\n${read('company-settings.js')}`)(...Object.values(given));
   const root = element({}, { contains: () => false });
   const draw = () => Company.steps.settings(root, state.company);
   draw();

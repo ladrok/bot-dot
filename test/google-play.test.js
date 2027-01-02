@@ -121,7 +121,6 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   // Both forms declare boat.dev, interactive pages and Feedback to the developers (the owner, 2 January 2027).
   assert.match(answers, /\| App activity → Other user-generated content [^\n]*Feedback[^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| No \| App functionality, Analytics \|/);
   assert.match(answers, /\| Personal info → User IDs [^\n]*\| Yes \| No \| No \| App functionality, Account management \|/);
-  assert.match(answers, /\| Personal info → Email address [^\n]*\| Yes \| No \| Yes \| App functionality \|/);
   assert.match(policy, /logins you save in Passwords \(a username or email address/);
   // Of the audio types only what is said in a voice conversation goes to ElevenLabs.
   assert.match(answers, /\| Audio files → Voice or sound recordings [^\n]*\| Yes \| Yes \(ElevenLabs[^\n]*\| Yes \| App functionality \|/);
@@ -132,8 +131,27 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   assert.match(policy, /Notifications on an iPhone\.[^\n]*relay/);
   for (const text of [policy, deletion]) for (const words of [/[Oo]ff-site backup/, /14 days/, /Boat PCs/, /within 7 days/]) assert.match(text, words);
   // iOS keeps an app's Keychain when the app is removed (ios/BotDot/KeychainSessions.swift).
-  for (const text of [policy, deletion]) assert.match(text, /sign out before you remove the app/);
+  for (const text of [policy, deletion]) assert.match(text, /Before you remove the app from an iPhone, sign out of each server/);
   for (const dir of ['google-play', 'app-store']) assert.match(fs.readFileSync(path.join(__dirname, '../docs', dir, 'listing-en.md'), 'utf8'), /interactive pages your bots make connect straight to other services/);
+});
+
+test('the policy says that each server has its own sign-out, what an iPhone backup holds, and that the relays see the server\'s IP address', () => {
+  const policy = read('privacy.md');
+  const apple = fs.readFileSync(path.join(__dirname, '../docs/app-store/connect-answers.md'), 'utf8');
+  const lineOf = (text, start) => text.split('\n').find((l) => l.startsWith(start)) || '';
+  // One session per address (Session.kt, KeychainSessions.swift): a sign-out ends only the one of the server shown.
+  assert.match(policy, /The session of each server you signed in to[^\n]*Signing out removes the session of the server you are on, not those of other servers/);
+  // Settings, the widget's state and the Keychain's ThisDeviceOnly items (AppModel.swift, WidgetShelf.swift, KeychainSessions.swift, PushKey.swift).
+  const backup = lineOf(policy, 'A backup of your iPhone');
+  for (const words of [/iCloud[^\n]*can include the app's settings, such as the server's address/, /If you use the Home-screen widget, it can also include what the widget shows[^\n]*sent on its own/, /The session and the notification key can be in the backup only in a form that no other iPhone can use/, /on a new iPhone you sign in again/, /cached pictures and files are left out/]) assert.match(backup, words);
+  assert.match(policy, /^Android's backup of the app is off\.$/m);
+  assert.match(policy, /Before you uninstall a server, sign out of it in the iPhone app too/);
+  assert.match(read('delete-account.md'), /Before you uninstall it, sign out of it in the iPhone app[^\n]*install\.sh --uninstall/);
+  const RELAY = /relay[^\n]* can also see the IP address/;
+  // A server calls both relays itself (lib/apns.js, lib/front-door/feedback-relay.js).
+  for (const start of ['- **Notifications on an iPhone.**', '- **Feedback, only if you send it.**']) assert.match(lineOf(policy, start), RELAY, start);
+  assert.equal(lineOf(apple, 'Not collected:').match(/elay can also see the IP address/g)?.length, 2, 'the push relay and the Feedback relay');
+  assert.match(lineOf(read('console-answers.md'), '**Feedback to the developers**'), RELAY);
 });
 
 test('the policy and the Play answers name the provider of every engine, who gets what Jev is asked, and Composio', () => {
@@ -148,6 +166,8 @@ test('the policy and the Play answers name the provider of every engine, who get
   for (const company of Object.values(PROVIDERS)) for (const text of [models, listed]) assert.ok(text.includes(company), company);
   // Jev, the admin's choice for short decisions (ADR 082): TypeSafe's model on OpenRouter.
   const policy = read('privacy.md');
+  // Who sees a saved login's username: lib/vault.js (forBot), and the Chief's list_vault (lib/mcp-server.js).
+  assert.match(models, /username or email address of a login you save in Passwords: a bot sees it for the logins it may use, and the Chief of Staff for every saved login/);
   assert.match(models, /Background work, such as who answers in a group, a group's notes and the weekly review of a bot's or the Chief of Staff's memory, can go to the provider of another model/);
   // All that lib/group-router.js, follow-up.js, attention.js and wake-gate.js ask Jev about, and when.
   const jev = policy.match(/^- \*\*For short decisions, OpenRouter and TypeSafe, only if Jev is on for your server\.\*\* Jev is [^\n]*The server's admin or operator turns it on\. Your server then sends them short texts, never the files themselves:\n((?:  - [^\n]*\n)+)/m)?.[1].trim().split('\n') || [];
@@ -161,7 +181,19 @@ test('the policy and the Play answers name the provider of every engine, who get
   // The owner's decision of 2 January 2027: not declared as shared, on both of Google's exceptions, once Android shows the notice.
   const all = read('console-answers.md');
   for (const words of [/\*\*Not declared as shared \(the owner's decision, 2 January 2027\)/, /\*\*An action the user starts and expects/, /\*\*A prominent in-app disclosure and consent\*\*/,
-    /do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks/, /timed reads through Composio are the less certain part[^\n]*does not name Composio/]) assert.match(all, words);
+    /do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks/, /the AI notice, which names the AI providers, OpenRouter, TypeSafe and Composio\./, /timed reads through Composio, and an action [^\n]*rest on the notice, which says that Composio gets them/]) assert.match(all, words);
+});
+
+test('Data safety says where the username of a saved login goes, and promises no more about its password than is true', () => {
+  const answers = read('console-answers.md');
+  // The owner's decision of 2 January 2027: shared, in the row, in its explanation and where the page says what is not.
+  assert.match(answers, /\| Personal info → Email address [^\n|]*"Username or email"[^\n|]*\| Yes \| Yes \(the providers of the account's AI models\) \| Yes \| App functionality \|/);
+  assert.match(answers, /not as shared, with one exception: the username of a saved login/);
+  assert.match(answers, /None of this is declared as shared, except the username of a saved login/);
+  assert.match(answers, /\*\*Not declared as shared [^\n]*The one exception is the username of a saved login, declared as shared/);
+  const where = answers.slice(answers.indexOf('\n**Email address** is there'), answers.indexOf('\n**Analytics** is there'));
+  for (const words of [/It is \*\*Shared: Yes\*\*, with the providers of the account's AI models, for App functionality/, /The reason for Yes is the Chief of Staff's list[^\n]*the notice does not name saved logins/, /Bitwarden/, /additional sites/, /script job, a Board tile, a project's card/, /boat\.dev/, /another server/, /AI model provider[^\n]*Chief of Staff/, /off-site backup[^\n]*, encrypted before it leaves/, /not a guarantee/]) assert.match(where, words);
+  assert.doesNotMatch(where, /Shared: No/);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {

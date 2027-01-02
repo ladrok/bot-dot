@@ -167,6 +167,7 @@ function slate(i, seconds, lines) {
   await sleep(1200);
   sh('input keyevent 111'); // the keyboard away
   tap(await find(byText('Connect'), 'Connect'));
+  tap(await find(byText('Continue'), 'the AI notice'));
   await find(byText('Search'), 'the list');
   await sleep(2500);
 

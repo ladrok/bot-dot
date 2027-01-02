@@ -62,7 +62,7 @@
   // Asks once per basis; true while fresh chips are on their way (the old ones are not shown meanwhile).
   function refresh(key, stale, basis) {
     const at = `${key}:${basis}`;
-    if (stale && !Company.saving() && !ui.asking.has(`suggest:${key}`) && !ui.tried?.[at]) { ui.tried = { ...ui.tried, [at]: true }; suggest(key); }
+    if (stale && AiNotice.accepted() && !Company.saving() && !ui.asking.has(`suggest:${key}`) && !ui.tried?.[at]) { ui.tried = { ...ui.tried, [at]: true }; suggest(key); }
     return ui.asking.has(`suggest:${key}`) || (stale && Company.saving() > 0 && !ui.tried?.[at]);
   }
   // The Chief's call: its answer arrives as the company (or, for stories, as suggestions); a failure leaves no chips.
@@ -109,6 +109,8 @@
     input.onblur = () => { if (ui.focus === id) ui.focus = null; };
     if (ui.focus === id) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   }
+  // What the owner typed goes once the AI notice is accepted; after "Not now" it stays where they typed it.
+  const noticed = (fn) => (AiNotice.accepted() ? fn() : AiNotice.ask().then((yes) => { if (yes) fn(); }));
   const clear = (id) => { delete ui.typed[id]; if (ui.focus === id) ui.focus = null; };
 
   // ---------- the screens ----------
@@ -147,11 +149,12 @@
 
   // The Chief reads the site, or names the idea: what the owner gave, until it has.
   function drawReading(body, c) {
-    if (!ui.reading && !ui.readFailed) read();
+    const held = !AiNotice.accepted(); // opened, not asked for: the button shows the notice
+    if (!ui.reading && !ui.readFailed && !held) read();
     body.innerHTML = `<div class="co-start"><h1>${esc(c.name || c.start)}</h1>${c.name ? `<p class="co-given">${esc(c.start)}</p>` : ''}${Company.sourcesHTML(c.sources, false)}
-      ${ui.readFailed ? `<div><button type="button" class="co-go" data-again>${tr('Try again')}</button></div>` : `<div class="co-reading" aria-busy="true"><span></span><span></span><span></span></div>`}</div>`;
+      ${ui.readFailed || held ? `<div><button type="button" class="co-go" data-again>${tr('Try again')}</button></div>` : `<div class="co-reading" aria-busy="true"><span></span><span></span><span></span></div>`}</div>`;
     const again = $('[data-again]', body);
-    if (again) again.onclick = () => { ui.readFailed = false; read(); Company.redraw(); };
+    if (again) again.onclick = () => noticed(() => { ui.readFailed = false; read(); Company.redraw(); });
   }
 
   const foot = (left, right) => `<div class="co-foot">${left}<span class="co-foot-gap"></span>${right}</div>`;
@@ -187,10 +190,12 @@
         e.preventDefault();
         const t = form.own.value.replace(/\s+/g, ' ').trim();
         if (!t) return;
-        ui.own[id] = [...new Set([...(ui.own[id] || []), t])];
-        ui.writing = null;
-        clear(`own:${id}`);
-        pick(multi ? [...new Set([...picked, t])] : [t]);
+        noticed(() => {
+          ui.own[id] = [...new Set([...(ui.own[id] || []), t])];
+          ui.writing = null;
+          clear(`own:${id}`);
+          pick(multi ? [...new Set([...picked, t])] : [t]);
+        });
       };
     }
   }
@@ -215,7 +220,7 @@
       ui.screen = i + 1;
       save(({ about }) => ({ about: about.some((x) => x.key === key) ? about.map((x) => (x.key === key ? { ...x, answer: text, open: false } : x)) : [...about, { key, question: a.question || question, answer: text }] }));
     };
-    $('[data-done]', body).onclick = () => { const list = local[key] || picked; if (list.length) answer(list.join(SEP)); };
+    $('[data-done]', body).onclick = () => { const list = local[key] || picked; if (list.length) noticed(() => answer(list.join(SEP))); };
     $('[data-skip]', body).onclick = () => answer('');
     $('[data-co-back]', body).onclick = () => { if (i > 0) { ui.screen = i - 1; Company.redraw(); } };
   }
@@ -224,7 +229,7 @@
   function drawStories(body, c) {
     const who = ui.who || c.stories[0]?.who || 'users';
     ui.who = who;
-    if (!(who in ui.ideas) && !ui.asking.has(`stories:${who}`)) { ui.ideas[who] = []; storyIdeas(who); }
+    if (AiNotice.accepted() && !(who in ui.ideas) && !ui.asking.has(`stories:${who}`)) { ui.ideas[who] = []; storyIdeas(who); }
     const have = new Set(c.stories.flatMap((g) => g.items.map((s) => `${g.who}\n${s.text.toLowerCase()}`)));
     const ideas = (ui.ideas[who] || []).filter((t) => !have.has(`${who}\n${t.toLowerCase()}`));
     const used = new Set(c.stories.map((g) => g.who));
@@ -250,7 +255,7 @@
       save(({ stories }) => ({ stories: (stories.some((g) => g.who === who) ? stories : [...stories, { who, items: [] }])
         .map((g) => (g.who !== who || has(g) ? g : { ...g, items: [...g.items, { text: t, start: g.items.length < 3 }] })) })); // the first three Start
     };
-    form.onsubmit = (e) => { e.preventDefault(); add(form.story.value); clear(`story:${who}`); ui.focus = `story:${who}`; };
+    form.onsubmit = (e) => { e.preventDefault(); noticed(() => { add(form.story.value); clear(`story:${who}`); ui.focus = `story:${who}`; }); };
     $$('[data-idea]', body).forEach((b) => (b.onclick = () => add(b.dataset.idea)));
     // The story tapped by its group and words: a change before it may have moved it.
     const at = (v) => { const [gi, si] = v.split(':').map(Number); return [c.stories[gi].who, c.stories[gi].items[si]]; };
@@ -375,7 +380,7 @@
       keep(edit.answer, `edit:${key}`);
       const close = () => { ui.editing = null; clear(`edit:${key}`); };
       edit.answer.onkeydown = (e) => { if (e.key === 'Escape') { close(); Company.redraw(); } };
-      edit.onsubmit = (e) => { e.preventDefault(); const t = edit.answer.value.replace(/\s+/g, ' ').trim(); close(); if (t) answer(key, t); else Company.redraw(); };
+      edit.onsubmit = (e) => { e.preventDefault(); const t = edit.answer.value.replace(/\s+/g, ' ').trim(); if (t) noticed(() => { close(); answer(key, t); }); else { close(); Company.redraw(); } };
     }
     const back = $('[data-co-back]', body);
     if (back) back.onclick = () => { ui.editing = null; ui.screen = indexOf(c, 'review') - 1; Company.redraw(); };

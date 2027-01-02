@@ -37,7 +37,7 @@ function start({ features, company, place = 'company', failRefresh = false, setu
     console, setInterval() {}, Promise,
     setTimeout: (fn, ms) => (ms >= 10_000 ? (cap = fn) : setTimeout(fn, ms)),
     document: { readyState: 'complete', hidden: false, addEventListener() {} },
-    location: { hash: '' }, addEventListener() {},
+    location: { hash: '', search: '' }, URLSearchParams, addEventListener() {},
     $: (s) => (s === '#app' ? app : { open: false, addEventListener() {} }),
     state,
     loadFigure: async () => {}, loadFeatures: async () => {}, api: async () => ({ done: true, savedTimezone: 'UTC' }),
@@ -45,7 +45,7 @@ function start({ features, company, place = 'company', failRefresh = false, setu
     refresh: async () => { seen.push(['refresh', booting()]); if (failRefresh) throw new Error('down'); },
     renderStatus() {}, opensSetup: () => setup, isWide: () => true, routeSub: () => undefined, showList() {}, showWhatsNew() {},
     deviceTimezone: () => null, pollLoginRequests() {}, pollBitwarden() {}, followFeed() {}, away: { on: false },
-    loginReq: {}, bwUi: {}, Push: { supported: () => false },
+    loginReq: {}, bwUi: {}, Push: { supported: () => false }, AiNotice: { start: async () => true },
     setView: (v) => seen.push(['view', v, booting()]),
     Company: { init: () => (state.features.includes('company') ? company : undefined), place: () => place },
   });

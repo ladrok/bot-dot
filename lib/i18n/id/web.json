@@ -2115,5 +2115,9 @@
   "Ask the Chief to fix it": "Minta Kepala Staf memperbaikinya",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} tidak bisa menyelesaikan “{task}”. Apa yang menghentikannya, dan bisakah kamu memperbaikinya?",
   "Add by address": "Tambah lewat alamat",
-  "Admin: update available": "Admin: pembaruan tersedia"
+  "Admin: update available": "Admin: pembaruan tersedia",
+  "Tap Continue on the notice in botdot first.": "Ketuk Lanjut di pemberitahuan data di botdot dulu.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Botmu mengirim pesanmu, filemu, dan apa yang dibacanya untukmu ke penyedia model AI yang dipakainya: Anthropic untuk Claude, OpenAI untuk ChatGPT, Mistral, Google, atau penyedia lain yang kamu hubungkan ke botdot. Pekerjaan di latar belakang, seperti menentukan siapa yang menjawab di grup atau meninjau ingatan bot, dapat dikirim ke penyedia model lain di akunmu. Jika Jev aktif di servermu, sebagian juga dikirim ke OpenRouter dan TypeSafe. Yang dibaca atau dilakukan bot di aplikasi yang kamu hubungkan lewat Composio akan melalui Composio, termasuk dalam tugas terjadwal dan saat servermu memeriksa aplikasi itu secara otomatis. Dalam percakapan suara, yang kamu ucapkan dan balasannya juga dikirim ke ElevenLabs.",
+  "Continue": "Lanjut",
+  "Not sent: {why}": "Tidak terkirim: {why}"
 }

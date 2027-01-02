@@ -1346,5 +1346,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} est maintenant sur botdot. Il en reste peut-être une partie sur l'ordinateur.",
   "A new version of botdot is available.": "Une nouvelle version de botdot est disponible.",
   "A new version of botdot has been available for {n} days.": { "one": "Une nouvelle version de botdot est disponible depuis {n} jour.", "many": "Une nouvelle version de botdot est disponible depuis {n} de jours.", "other": "Une nouvelle version de botdot est disponible depuis {n} jours." },
-  "To update this server, open Admin → Update on the web.": "Pour mettre à jour ce serveur, ouvre Admin → Update dans le navigateur."
+  "To update this server, open Admin → Update on the web.": "Pour mettre à jour ce serveur, ouvre Admin → Update dans le navigateur.",
+  "Tap Continue on the notice in botdot first.": "Touche d'abord « Continuer » sous l'avis dans botdot."
 }

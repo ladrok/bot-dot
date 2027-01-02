@@ -18,7 +18,7 @@ function page(fetch) {
   const beside = element({}, { classes: ['hidden'] });
   const above = element({}, { classes: ['hidden'] });
   const doc = element({ '#away': beside, '.away-line': [above] });
-  const ctx = vm.createContext({ ...words, ...finders(doc), fetch, console: { warn() {} }, JSON, Object, Error, Promise, ...late });
+  const ctx = vm.createContext({ ...words, AiNotice: { allow: async () => {} }, ...finders(doc), fetch, console: { warn() {} }, JSON, Object, Error, Promise, ...late });
   vm.runInContext(`${cut('const AWAY_AFTER_MS', 'function esc(s)')}\nthis.api = api; this.away = away; this.setAway = setAway;`, ctx);
   const shown = () => [!beside.classList.contains('hidden'), !above.classList.contains('hidden')];
   return { ctx, shown };

@@ -1318,5 +1318,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name}: 이제 botdot 서버에 있어요. 일부가 아직 컴퓨터에 남아 있을 수 있어요.",
   "A new version of botdot is available.": "botdot의 새 버전이 나왔어요.",
   "A new version of botdot has been available for {n} days.": { "other": "botdot의 새 버전이 나온 지 {n}일 됐어요." },
-  "To update this server, open Admin → Update on the web.": "이 서버를 업데이트하려면 웹에서 관리자 → Update를 여세요."
+  "To update this server, open Admin → Update on the web.": "이 서버를 업데이트하려면 웹에서 관리자 → Update를 여세요.",
+  "Tap Continue on the notice in botdot first.": "먼저 botdot 안내 화면에서 '계속'을 탭하세요."
 }

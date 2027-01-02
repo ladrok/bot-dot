@@ -113,6 +113,7 @@ function trackStandIn(server) {
 // without waiting for it to answer (a server that is not expected to). account: the account it serves; its socket is
 // <dir>/fd/<account>/botdot.sock, where a real front door with FRONT_DOOR_SOCKETS=<dir>/fd looks for it.
 async function startServer({ dir, env = {}, broker = false, wait = true, account = 'tester', tries = 3, firstPort } = {}) {
+  require('./browser/noticed').acceptNotice(); // a browser check's page: past the AI notice
   dir ||= fs.mkdtempSync(path.join(os.tmpdir(), SCRATCH_PREFIX));
   if (path.basename(dir).startsWith(SCRATCH_PREFIX)) scratchDirs.add(dir);
   const data = path.join(dir, 'data');

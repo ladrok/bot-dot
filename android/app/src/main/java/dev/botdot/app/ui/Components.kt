@@ -1,5 +1,6 @@
 package dev.botdot.app.ui
 
+import dev.botdot.app.data.AiNotice
 import dev.botdot.app.data.ClaudeHeld
 import dev.botdot.app.data.HeldLines
 import dev.botdot.app.data.without
@@ -133,6 +134,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -861,7 +864,7 @@ fun Working(label: String, steps: List<String>) {
 
 /** Files attached in a message box: uploaded right away, sent with the message. */
 class PendingFiles(private val scope: CoroutineScope, private val context: Context, val api: () -> Api?, private val target: () -> String, private val onFailed: (String) -> Unit) {
-    data class Item(val key: Int, val name: String, val size: Long?, val status: String, val attachment: Attachment? = null, val error: String? = null)
+    data class Item(val key: Int, val name: String, val size: Long?, val status: String, val attachment: Attachment? = null, val error: String? = null, val waits: Uri? = null)
 
     val items = mutableStateListOf<Item>()
     private var nextKey = 0
@@ -874,19 +877,35 @@ class PendingFiles(private val scope: CoroutineScope, private val context: Conte
             if (api() !== a) return@launch // the account changed while the provider described the file
             val item = Item(nextKey++, name, size, "uploading")
             items += item
-            launch {
-                val done = runCatching { a.upload(context.contentResolver, uri, target()) }
-                val idx = items.indexOfFirst { it.key == item.key } // it may have been removed meanwhile
-                if (idx >= 0) items[idx] = item.copy(
-                    status = if (done.isSuccess) "ready" else "failed",
-                    attachment = done.getOrNull(),
-                    error = done.exceptionOrNull()?.message,
-                )
-                done.exceptionOrNull()?.let { e ->
-                    onFailed(if (e is SecurityException) tr("botdot can't open {name}: the app that shared it didn't allow it.", "name" to item.name) else "${item.name}: " + (e.message ?: tr("couldn't upload")))
-                }
-            }
+            launch { upload(a, item, uri) }
         } }
+    }
+
+    /** Whether it went. One the AI notice held back keeps its address ([Item.waits]), for [again]. */
+    private suspend fun upload(a: Api, item: Item, uri: Uri): Boolean {
+        val done = runCatching { a.upload(context.contentResolver, uri, target()) }
+        val e = done.exceptionOrNull()
+        val idx = items.indexOfFirst { it.key == item.key } // it may have been removed meanwhile
+        if (idx >= 0) items[idx] = item.copy(
+            status = if (done.isSuccess) "ready" else "failed",
+            attachment = done.getOrNull(),
+            error = e?.message,
+            waits = uri.takeIf { AiNotice.isRefusal(e) },
+        )
+        if (e != null) onFailed(if (e is SecurityException) tr("botdot can't open {name}: the app that shared it didn't allow it.", "name" to item.name) else "${item.name}: " + (e.message ?: tr("couldn't upload")))
+        return done.isSuccess
+    }
+
+    /** Files the AI notice held back: the message does not go without them. */
+    val waiting get() = items.any { it.waits != null }
+    /** Uploads those now, which shows the notice again until it is accepted; [then] once all of them went. */
+    fun again(then: () -> Unit) {
+        val a = api() ?: return
+        val going = items.filter { it.waits != null }
+        for (item in going) items[items.indexOf(item)] = item.copy(status = "uploading", error = null, waits = null)
+        scope.launch {
+            if (going.map { async { upload(a, it.copy(error = null, waits = null), it.waits!!) } }.awaitAll().all { it }) then()
+        }
     }
 
     fun remove(key: Int) { items.removeAll { it.key == key } }
@@ -975,6 +994,8 @@ fun Composer(
         }
         DisposableEffect(outbox) { onDispose { outbox.leave(typed) } }
     }
+    var here by remember { mutableStateOf(true) } // false once the chat was left: its text waits for the next box then
+    DisposableEffect(Unit) { onDispose { here = false } }
     // The selection belongs to this draft. Leave the text and cursor alone.
     val quotes = LocalQuote.current
     val focus = remember { FocusRequester() }
@@ -1084,7 +1105,7 @@ fun Composer(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Mic, contentDescription = tr("Voice conversation"), tint = p.muted, modifier = Modifier.size(22.dp)) }
                     // One message at a time: while one is on its way, Send waits for it.
-                    val canSend = !outbox.sending && (text.text.isNotBlank() || files?.items?.any { it.status == "ready" } == true)
+                    val canSend = !outbox.sending && (text.text.isNotBlank() || files?.items?.any { it.status == "ready" || it.waits != null } == true)
                     // Send (or Stop) is tapped over 48 dp, Android's least, and drawn as the 36 dp circle inside it (#1113).
                     Box(
                         Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
@@ -1092,10 +1113,19 @@ fun Composer(
                             if (files?.uploading == true) return@clickable onError(STILL_UPLOADING)
                             if (!canSend) return@clickable
                             // The box empties at once, for the next message; a message that did not go comes back (above).
-                            val t = Quote.message(text.text.trim(), refs)
-                            outbox.references = emptyList()
-                            text = TextFieldValue() // no edit: sent as it failed, the message keeps its key (the send takes the line away)
-                            onSend(t, files?.take().orEmpty())
+                            val go = {
+                                val t = Quote.message(text.text.trim(), outbox.references)
+                                outbox.references = emptyList()
+                                text = TextFieldValue() // no edit: sent as it failed, the message keeps its key (the send takes the line away)
+                                onSend(t, files?.take().orEmpty())
+                            }
+                            if (files?.waiting == true) files.again {
+                                when { // as at the tap: the box may have changed while they went up
+                                    !here -> Unit
+                                    files.uploading -> onError(STILL_UPLOADING)
+                                    text.text.isNotBlank() || files.items.any { it.status == "ready" } -> go()
+                                }
+                            } else go()
                         },
                         contentAlignment = Alignment.Center,
                     ) {

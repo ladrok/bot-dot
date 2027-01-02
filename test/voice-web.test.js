@@ -23,7 +23,7 @@ const el = (parts = {}) => ({ parts, dataset: {}, classList: { add() {}, remove(
 // slow: what is asked of /api/voice/speak waits (log.fetches, each with its signal and a resolve()) until it is aborted or resolved.
 // The fillers are asked of the same route but never counted as the reply's pieces: log.fillerFetches has them, answered at once,
 // and their audio is 'blob:filler:<text>'.
-function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null, microphone = true } = {}) {
+function page({ features = ['voice-conversation'], key = '…wxyz', language = 'pl', slow = false, voice = null, microphone = true, notice = true } = {}) {
   const log = { sockets: [], sent: [], unsaid: [], spoken: [], fetches: [], fillerFetches: [], toasts: [], stopped: 0, plays: [], playAt: [], paused: 0, revoked: [], console: [] };
   const own = { voice };
   const FILLERS = new Set();
@@ -48,6 +48,7 @@ function page({ features = ['voice-conversation'], key = '…wxyz', language = '
   form.parts['.composer-box'] = { before() {} };
   const stream = { getAudioTracks: () => [{ enabled: true }], getTracks: () => [{ stop() { log.stopped++; } }] };
   const ctx = vm.createContext({
+    AiNotice: { ask: async () => notice, refused: () => 'the notice first' },
     state: { features, runs: [], chatId: 'c1' }, chiefTurns: new Map(), tr: (s) => s, toast: (m) => log.toasts.push(m), I18n: { language }, refresh: async () => {}, queuedIn: () => [],
     api: async (p) => (p === '/voice' ? { key, voice: own.voice } : p === '/voice/token' ? { token: 'sutkn_x' } : {}),
     $: (sel, root) => root?.parts?.[sel] ?? null,
@@ -123,6 +124,14 @@ test('web: starting opens the microphone with echo cancelling and the socket wit
   p.Voice.hangUp();
   assert.equal(p.ws().closed, true);
   assert.equal(p.log.stopped, 1, 'the microphone is released');
+});
+
+test('web: before the AI notice is accepted a conversation does not start: no microphone, no token', async () => {
+  const p = page({ notice: false });
+  await open(p);
+  assert.deepEqual(p.log.toasts, ['the notice first']);
+  assert.equal(p.log.constraints, undefined);
+  assert.equal(p.log.sockets.length, 0);
 });
 
 test("web: a window with no navigator.mediaDevices says it can't use the microphone, and hangs up, not a TypeError", async () => {

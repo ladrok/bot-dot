@@ -826,6 +826,10 @@ a.file-mention:hover { background: color-mix(in srgb, currentColor 16%, transpar
 #ask-first { width: min(440px, calc(100% - 24px)); }
 #ask-first .modal-body p { margin: 0; color: var(--muted); }
 #ask-first .modal-foot { border-top: 0; }
+#ai-notice { width: min(480px, calc(100% - 24px)); }
+#ai-notice .modal-body { padding-top: var(--sp-24); }
+#ai-notice .modal-body p { margin: 0; line-height: 1.5; }
+#ai-notice .modal-foot { border-top: 0; }
 .btn.ghost { background: transparent; }
 .btn.ghost:hover { background: var(--sunk); }
 .btn.sm { padding: var(--sp-4) var(--sp-12); font-size: var(--fs-12); }

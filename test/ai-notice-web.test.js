@@ -21,16 +21,50 @@ test('the page and the phones have one notice: its text, its version and what wa
 
 test('what goes to a bot waits for the notice; what the page sends by itself, settings and reading do not', () => {
   const waits = ['/bots/b1/run', '/chief/chats', '/chief/chats/c1/messages', '/group-chats/g1/messages', '/uploads?to=b1', '/asks/a1', '/asks/batch/b', '/vault/requests/r1',
-    '/voice/token', '/voice/speak', '/bots/b1/workspace/upload?path=x', '/company/decisions?project=p', '/dashboard/tiles/t/act', '/bots/b1/computer/done', '/bots/b1/jobs/j/run', '/drops', '/settings', '/bots/b1/pages/p/keep', '/a-route-of-tomorrow'];
+    '/voice/token', '/voice/speak', '/bots/b1/workspace/upload?path=x', '/company/decisions?project=p', '/dashboard/tiles/t/act', '/bots/b1/computer/done', '/bots/b1/jobs/j/run', '/drops', '/settings', '/bots/b1/pages/p/keep', '/vault', '/vault/v1', '/vault/ssh-keys', '/memory/pending/m', '/projects', '/skills/import/confirm',
+    '/a-route-of-tomorrow', '/bots/b1/skills/board', '/bots/b1/workspace/data', '/memory/stop', '/projects/versions/2'];
   for (const p of waits) assert.equal(AiNotice.sends('POST', `/api${p}`), true, p);
   assert.equal(AiNotice.sends('PUT', '/api/bots/b1'), true);
   assert.equal(AiNotice.sends('PATCH', '/api/company'), true);
-  const not = ['/presence', '/read', '/push/subscriptions', '/whats-new/seen', '/settings/computer', '/setup/claude/login', '/vault', '/vault/bitwarden/unlock', '/dashboard/refresh', '/dashboard/live',
-    '/dashboard/tiles/t/move', '/bots/b1/computer', '/runs/r1/stop', '/chief/chats/c1/choices-dismissed', '/group-chats/g/stop-here', '/chief/chats/c1/messages/3/rating', '/company/chief-chat?project=p', '/company/layout', '/voice/key', '/backups/download'];
+  const not = ['/presence', '/read', '/push/subscriptions', '/whats-new/seen', '/settings/computer', '/setup/claude/login', '/vault/bitwarden/unlock', '/dashboard/refresh', '/dashboard/live',
+    '/dashboard/tiles/t/move', '/bots/b1/pages/p/data', '/bots/b1/pages/p/board', '/bots/b1/pages/p/versions/2', '/bots/b1/file-comments/discard', '/bots/b1/computer', '/runs/r1/stop', '/chief/chats/c1/choices-dismissed', '/group-chats/g/stop-here', '/chief/chats/c1/messages/3/rating', '/company/chief-chat?project=p', '/company/layout', '/voice/key', '/backups/download'];
   for (const p of not) assert.equal(AiNotice.sends('POST', `/api${p}`), false, p);
   for (const m of [undefined, 'GET', 'DELETE']) assert.equal(AiNotice.sends(m, '/api/chief/chats/c1/messages'), false, `${m}: reading, and taking away`);
   assert.equal(AiNotice.sends('POST', '/front-door/rooms/r1/messages'), true);
   for (const p of ['/front-door/rooms/r1/read', '/front-door/rooms', '/front-door/feedback', '/sign-out']) assert.equal(AiNotice.sends('POST', p), false, p);
+});
+
+// Everything the page sends past the notice, as its files write it: one more here is a decision, never a side effect of the list.
+test('the page\'s own requests that go without the notice are these', () => {
+  const past = new Set();
+  for (const f of fs.readdirSync(path.join(__dirname, '../public')).filter((x) => x.endsWith('.js'))) {
+    for (const [, address, method] of read(f).matchAll(/(?:\bapi|\bat)\((`(?:[^`$]|\$\{[^}]*\})*`|'[^']*')\)?, \{ method: '(POST|PUT|PATCH)'/g)) {
+      const p = address.slice(1, -1).replace(/\$\{[^}]*\}/g, '1');
+      if (p.startsWith('/') && !AiNotice.sends(method, `/api${p}`)) past.add(`${method} ${p}`);
+    }
+  }
+  assert.deepEqual([...past].sort(), [
+    'POST /backups/download', 'POST /backups/restore', 'POST /bots/1/computer', 'POST /bots/1/computer/desktop', 'POST /bots/1/computer/move',
+    'POST /chief/chats/1/dismiss', 'POST /chief/chats/1/stop', 'POST /company/chief-chat', 'POST /computer/1', 'POST /connectors/connect',
+    'POST /connectors/servers', 'POST /cron/preview', 'POST /dashboard/refresh', 'POST /dashboard/tiles/1/move', 'POST /export/google-docs',
+    'POST /group-chats/1/stop', 'POST /group-chats/1/stop-here', 'POST /groups/rename', 'POST /presence', 'POST /proxies', 'POST /proxies/1/test',
+    'POST /proxies/test', 'POST /push/subscriptions', 'POST /read', 'POST /runs/1/stop', 'POST /settings/own-pc/line',
+    'POST /settings/refresh-models1', 'POST /setup/chatgpt/login', 'POST /setup/chatgpt/login/paste', 'POST /setup/claude/code',
+    'POST /setup/claude/login', 'POST /setup/claude/provider/models', 'POST /storage/check', 'POST /storage/clear-caches',
+    'POST /vault/bitwarden/lock', 'POST /vault/bitwarden/setup', 'POST /vault/bitwarden/sync', 'POST /vault/bitwarden/unlock', 'POST /whats-new/seen',
+    'PUT /chief/chats/1/messages/1/rating', 'PUT /company/layout', 'PUT /connectors/apps/1/bots', 'PUT /connectors/key',
+    'PUT /connectors/servers/1/bots', 'PUT /dashboard/layout', 'PUT /dashboard/tiles/1/size', 'PUT /proxies/1', 'PUT /proxies/default',
+    'PUT /settings/boat-key', 'PUT /settings/boat-size', 'PUT /settings/chief-name', 'PUT /settings/computer', 'PUT /setup', 'PUT /setup/claude/key',
+    'PUT /setup/claude/provider', 'PUT /setup/claude/use', 'PUT /voice/key', 'PUT /voice/voices',
+  ]);
+});
+
+test('the page loads the notice before what sends, and the service worker loads it too', () => {
+  const scripts = [...read('index.html').matchAll(/<script src="\/([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(scripts.includes('ai-notice.js') && scripts.indexOf('ai-notice.js') < scripts.indexOf('app.js'));
+  const loaded = [];
+  vm.runInNewContext(read('sw.js'), { self: { addEventListener() {} }, importScripts: (...s) => loaded.push(...s) });
+  assert.ok(loaded.includes('/ai-notice.js'));
 });
 
 // The notice in a stand-in page. `storage`: what the browser keeps, or null where it keeps nothing.
@@ -115,6 +149,7 @@ test('every way the page sends passes the notice first', async () => {
   assert.match(read('computers.js'), /setupDrop\(\{[^\n]*consent: AiNotice\.ask/);
   const drop = fs.readFileSync(path.join(__dirname, '../screen/viewer/drop.js'), 'utf8');
   assert.ok(drop.indexOf('if (!await consent())') > 0 && drop.indexOf('if (!await consent())') < drop.indexOf('await fetch('));
+  assert.match(drop, /consent = async \(\) => false/, 'a page from before the notice, still open, sends nothing and breaks nothing');
   // Nothing else of the page posts on its own: these are the backup, the exports, the front door's forms and a voice
   // conversation's audio, which starts after the notice (voice.js).
   const posts = fs.readdirSync(path.join(__dirname, '../public')).filter((f) => f.endsWith('.js'))

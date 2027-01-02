@@ -16,18 +16,21 @@ const text = () => tr('Your bots send your messages, files and what they read fo
 const refused = () => tr('Tap Continue on the notice in botdot first.');
 
 // The requests that bring a bot nothing of yours: what the page sends by itself, settings, sign-ins, how things are laid
-// out. Every other one that is not a GET or a DELETE waits for the notice: also /settings itself and a bot's own, which carry
-// the instructions written there. The same list as AiNotice.QUIET of android/shared.
+// out, each with its whole address. Every other one that is not a GET or a DELETE waits for the notice: also /settings itself
+// and a bot's own, which carry the instructions written there, and a saved login, whose name and username the bots see. The same list as AiNotice.QUIET of android/shared.
 const QUIET = [
   /^\/(presence|read|push|whats-new|setup|proxies|storage|backups|export|connectors|groups|cron|voice\/key|voice\/voices)(\/|$)/,
   /^\/settings\//,
-  /^\/vault(?!\/requests\/)/,
+  /^\/vault\/bitwarden\//,
   /^\/dashboard\/(layout|refresh|live)$/,
   /^\/dashboard\/tiles\/[^/]+\/(move|size)$/,
-  /^\/bots\/[^/]+\/computer(\/desktop|\/move)?$/,
+  /^\/bots\/[^/]+\/computer(\/desktop|\/move|\/stop)?$/,
   /^\/computer\//,
-  /^\/company\/layout$/,
-  /\/(rating|dismiss|stop|stop-here|chief-chat|choices-dismissed|data|board|discard|versions\/\d+)$/,
+  /^\/company\/(layout|chief-chat|dispatch\/stop)$/,
+  /^\/(runs|group-chats|chief\/chats)\/[^/]+\/(stop|stop-here|dismiss|choices-dismissed)$/,
+  /^\/chief\/chats\/[^/]+\/messages\/\d+\/(rating|choices-dismissed)$/,
+  /^\/bots\/[^/]+\/pages\/[^/]+\/(data|board|versions\/\d+)$/,
+  /^\/bots\/[^/]+\/file-comments\/discard$/,
 ];
 
 // Whether a request (its address on this botdot, "/api/…" or "/front-door/…") takes something to the bots.
@@ -91,7 +94,7 @@ function start() {
   return ask();
 }
 
-const api = { VERSION, KEY, CACHE, QUIET, sends, accepted, acceptedForWorker, ask, allow, start, refused };
+const api = { VERSION, KEY, CACHE, QUIET, sends, accepted, acceptedForWorker, ask, allow, start, tellWorker, refused };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.AiNotice = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

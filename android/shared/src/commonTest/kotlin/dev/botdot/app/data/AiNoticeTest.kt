@@ -87,6 +87,7 @@ class AiNoticeTest {
             p.shown()
             p.consent.later()
             val e = assertIs<ApiException>(sent.await().exceptionOrNull())
+            assertTrue(AiNotice.isRefusal(e))
             assertEquals("Not sent: Tap Continue on the notice in botdot first. Your message is still here.", sendNote(e), "the line above the message box")
         }
         assertEquals(emptyList(), p.asked)
@@ -107,9 +108,9 @@ class AiNoticeTest {
     }
 
     @Test fun whatGoesToABotWaitsAndReadingAndSettingsDoNot() {
-        for (path in listOf("/bots/b/run", "/chief/chats/c/messages", "/uploads?to=b", "/asks/a", "/vault/requests/r", "/voice/token", "/settings", "/company/decisions?project=p"))
+        for (path in listOf("/bots/b/run", "/chief/chats/c/messages", "/uploads?to=b", "/asks/a", "/vault/requests/r", "/voice/token", "/settings", "/company/decisions?project=p", "/vault", "/bots/b/skills/board", "/bots/b/workspace/data"))
             assertTrue(AiNotice.sends("POST", "/api$path"), path)
-        for (path in listOf("/presence", "/read", "/settings/computer", "/vault", "/dashboard/refresh", "/runs/r/stop", "/company/chief-chat?project=p", "/bots/b/computer"))
+        for (path in listOf("/presence", "/read", "/settings/computer", "/vault/bitwarden/unlock", "/bots/b/pages/p/data", "/chief/chats/c/messages/3/rating", "/dashboard/refresh", "/runs/r/stop", "/company/chief-chat?project=p", "/bots/b/computer"))
             assertFalse(AiNotice.sends("POST", "/api$path"), path)
         assertFalse(AiNotice.sends("GET", "/api/bots/b/run"))
         assertFalse(AiNotice.sends("DELETE", "/api/group-chats/g/messages/m"))

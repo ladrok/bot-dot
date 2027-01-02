@@ -96,6 +96,7 @@ async function layoutKnown() {
 setTimeout(endBoot, BOOT_CAP_MS);
 // An answer tapped in a notification before the AI notice was accepted: the worker did not send it (sw.js), its chat is opened.
 function sayUnsent() {
+  if (AiNotice.accepted()) { AiNotice.tellWorker(); return toast(tr('Not sent'), true); } // only the worker did not know
   AiNotice.ask();
   toast(tr('Not sent: {why}', { why: AiNotice.refused() }), true); // over the notice
 }
@@ -149,6 +150,7 @@ function sayUnsent() {
   }
   const noticed = AiNotice.start(); // who gets what you send (ai-notice.js), before the rest; the chats load behind it
   if (!needsSetup) noticed.then(showWhatsNew); // after an update: what changed, once (whats-new.js)
+  noticed.then((yes) => { if (yes && state.view === 'company') Company.redraw(); }); // a project's setup goes on by itself
   if (needsSetup) endBoot(); else layoutKnown().finally(endBoot); // setup needs no projects
   state.routed = true; // from now on the address opens what it names (the listener above)
   // No time zone of its own yet (#756): the botdot takes this device's, once, so bots say times in the owner's time.

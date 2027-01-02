@@ -12,7 +12,7 @@
 // whose drags count, and the `signal` that ends it.
 const NOTE_MS = 6000;
 
-export function setupDrop({ allowed, consent, config = null, overlay = document.getElementById('drop'), note = document.getElementById('drop-note'), area = window, signal }) {
+export function setupDrop({ allowed, consent = async () => false, config = null, overlay = document.getElementById('drop'), note = document.getElementById('drop-note'), area = window, signal }) {
   const hint = overlay.querySelector('p');
   let drop = config;
   try { drop ||= JSON.parse(overlay.dataset.drop || ''); } catch { return; }

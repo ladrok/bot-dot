@@ -28,22 +28,28 @@ object AiNotice {
     suspend fun asks(settings: Settings): Boolean = !settings.aiNoticeSeenNow()
 
     val refused: String get() = tr("Tap Continue on the notice in botdot first.")
+    /** Whether a request failed only because the notice is not accepted yet: it can go once it is. */
+    fun isRefusal(e: Throwable?): Boolean = e is ApiException && e.status == 0 && e.message == refused
 
     /**
      * The requests that bring a bot nothing of the owner's: what an app sends by itself, settings, sign-ins, how things are
-     * laid out. Every other one that is not a GET or a DELETE waits for the notice: also /settings itself and a bot's own,
-     * which carry the instructions written there. The same list as QUIET of public/ai-notice.js.
+     * laid out, each with its whole address. Every other one that is not a GET or a DELETE waits for the notice: also /settings
+     * itself and a bot's own, which carry the instructions written there, and a saved login, whose name and username the
+     * bots see. The same list as QUIET of public/ai-notice.js.
      */
     private val QUIET = listOf(
         Regex("""^/(presence|read|push|whats-new|setup|proxies|storage|backups|export|connectors|groups|cron|voice/key|voice/voices)(/|$)"""),
         Regex("""^/settings/"""),
-        Regex("""^/vault(?!/requests/)"""),
+        Regex("""^/vault/bitwarden/"""),
         Regex("""^/dashboard/(layout|refresh|live)$"""),
         Regex("""^/dashboard/tiles/[^/]+/(move|size)$"""),
-        Regex("""^/bots/[^/]+/computer(/desktop|/move)?$"""),
+        Regex("""^/bots/[^/]+/computer(/desktop|/move|/stop)?$"""),
         Regex("""^/computer/"""),
-        Regex("""^/company/layout$"""),
-        Regex("""/(rating|dismiss|stop|stop-here|chief-chat|choices-dismissed|data|board|discard|versions/\d+)$"""),
+        Regex("""^/company/(layout|chief-chat|dispatch/stop)$"""),
+        Regex("""^/(runs|group-chats|chief/chats)/[^/]+/(stop|stop-here|dismiss|choices-dismissed)$"""),
+        Regex("""^/chief/chats/[^/]+/messages/\d+/(rating|choices-dismissed)$"""),
+        Regex("""^/bots/[^/]+/pages/[^/]+/(data|board|versions/\d+)$"""),
+        Regex("""^/bots/[^/]+/file-comments/discard$"""),
     )
     private val ROOM_MESSAGE = Regex("""^/front-door/rooms/[^/]+/messages$""")
 

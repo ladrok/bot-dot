@@ -104,7 +104,7 @@ test('every chip has its line in every language; the apps get no field that is t
   for (const old of [{ kind: 'created', text: 'Created Mailer', waits: 'Gmail waits for your OK' }, { kind: 'updated', text: 'Mailer' }]) assert.deepEqual(chips.shown(old, 'pl'), old, 'stored before this: as it was');
 });
 
-test("a memory chip and a group's, whose line the Chief reads too, are shown from the data kept beside the line", () => {
+test("a memory chip and a group's, whose line the Chief reads too, are shown from the data kept beside the line", (t) => {
   const note = (over) => ({ id: 'n1', owner: 'b1', source: 'owner', text: 'Use npm: always', ...over });
   const names = { b1: 'Coder', b2: 'Ann' };
   const say = (kind, text) => (lang) => chips.shown({ kind, ...chips.chipOf(text) }, lang).text;
@@ -114,11 +114,18 @@ test("a memory chip and a group's, whose line the Chief reads too, are shown fro
     assert.equal(everywhere(say('memory', text), ['Use npm: always']), text);
     assert.equal(chips.textOf(saidParts(n, { names })), text, 'the same English');
   }
+  // A day says its year unless that is this one, so the clock is set: the year before the note's days, then their own.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-20T12:00:00Z') });
   const more = note({ until: '2027-03-14', on: '2027-03-01', yearly: true });
   const unpinned = [more, note({ id: 'n2', text: 'Old' })];
-  const long = chips.write(saidParts(more, { names, unpinned }), chiefChip('edit', more, { names, unpinned, said: true }));
+  const written = () => chips.write(saidParts(more, { names, unpinned }), chiefChip('edit', more, { names, unpinned, said: true }));
+  const long = written();
   assert.match(long, /^Changed what you said for Coder until Sun 14 Mar 2027 on Mon 1 Mar 2027, every year, not pinned: Use npm: always · unpinned/);
-  assert.match(say('memory', long)('pl'), /^Zmieniono twoje słowa dla Coder: Use npm: always · do .*14 mar.* · .*1 mar.*, co roku · nieprzypięta · odpięta „Old”$/);
+  assert.match(say('memory', long)('pl'), /^Zmieniono twoje słowa dla Coder: Use npm: always · do .*14 mar.* 2027 · .*1 mar.* 2027, co roku · nieprzypięta · odpięta „Old”$/);
+  t.mock.timers.setTime(Date.parse('2027-01-02T12:00:00Z'));
+  assert.match(written(), /^Changed what you said for Coder until Sun 14 Mar on Mon 1 Mar, every year, not pinned: Use npm: always · unpinned/);
+  assert.doesNotMatch(say('memory', long)('pl'), /2027/, 'a stored line is shown by the day it is read');
+  t.mock.timers.reset();
   for (const action of ['add', 'edit', 'remove']) for (const guarded of action === 'add' ? [false] : [false, true]) {
     const p = { action, guarded, text: 'Use npm', current: { text: 'Use npm' } };
     assert.equal(everywhere(say('memory', chips.write(waitingParts(p))), ['Use npm']), waitingChip(p));

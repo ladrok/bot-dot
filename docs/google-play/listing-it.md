@@ -14,7 +14,7 @@ botdot
 Un team di bot IA che gestisci in chat, sul tuo server
 ```
 
-## Full description (4000): 2224
+## Full description (4000): 2494
 
 ```
 botdot è l'app Android di botdot, software open source che ti dà un team di bot IA da gestire in chat.
@@ -28,17 +28,17 @@ Cosa puoi fare nell'app
 • Gruppi: metti da due a sei bot in una chat. Scrivi una volta, e rispondono e si passano il lavoro.
 • Progetti: un obiettivo, un team di bot con un responsabile, una chat del team, obiettivi misurabili e un calendario delle cose da fare.
 • Pagine: un bot scrive una pagina per te e la tiene aggiornata secondo una pianificazione, con numeri e grafici in tempo reale.
-• Il computer dei bot: ogni bot che lo usa ha lì il suo schermo e il suo browser, sul tuo server o su un PC virtuale esterno.
+• Il computer dei bot: ogni bot che lo usa ha lì il suo schermo e il suo browser, sul tuo server o su un Boat PC.
 • Notifiche quando un bot risponde, finisce o ha bisogno di te, inviate direttamente dal tuo botdot, senza servizi push in mezzo.
 
 Ti serve un account botdot
 L'app si collega a un server botdot e senza non mostra niente. Installa botdot sul tuo server o VM Linux con un solo comando (open source, licenza MIT: github.com/ladrok/bot-dot), o usa un account che ti dà l'amministratore di un server botdot.
 
 Il tuo account IA
-Ogni bot funziona con Claude Code. Ogni account accede con il proprio abbonamento Claude o la propria chiave API Anthropic, oppure usa un altro provider di modelli a sua scelta. botdot è un progetto open source indipendente, non realizzato da Anthropic né affiliato ad essa.
+I bot funzionano con Claude Code o con un altro motore di IA, a seconda del modello. Ogni account accede con il proprio abbonamento Claude o la propria chiave API Anthropic, oppure usa un altro provider di modelli a sua scelta. botdot è un progetto open source indipendente, non realizzato da Anthropic né affiliato ad essa.
 
 Privacy
-L'app comunica solo con il server botdot a cui accedi. Niente analisi, niente pubblicità, nessun tracciamento. L'accesso usa una passkey sulla pagina del tuo server.
+L'app comunica con il server botdot a cui accedi. L'unica eccezione è la voce: se parli con un bot usando la tua chiave ElevenLabs, il tuo telefono invia ciò che dici direttamente alla trascrizione vocale di ElevenLabs, e le risposte vengono lette da ElevenLabs passando dal tuo server. Niente analisi, niente pubblicità, nessun tracciamento. L'accesso usa una passkey sulla pagina del tuo server.
 ```
 
 ## Category, tags and contact details

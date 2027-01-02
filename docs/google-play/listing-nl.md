@@ -14,7 +14,7 @@ botdot
 Een team van AI-bots dat je via chat aanstuurt, op je eigen server
 ```
 
-## Full description (4000): 2231
+## Full description (4000): 2491
 
 ```
 botdot is de Android-app voor botdot, opensourcesoftware die je een team van AI-bots geeft dat je via chat aanstuurt.
@@ -28,17 +28,17 @@ Wat je in de app kunt doen
 • Groepen: zet twee tot zes bots in één chat. Schrijf één keer, en ze antwoorden en geven het werk aan elkaar door.
 • Projecten: één doel, een team van bots met een teamleider, een teamchat, doelen die je kunt tellen en een agenda met to-do's.
 • Pagina's: een bot schrijft een pagina voor je en houdt die volgens een schema bij, met live cijfers en grafieken.
-• De computer van de bots: elke bot die hem gebruikt, heeft daar een eigen scherm en browser, op je server of op een externe virtuele pc.
+• De computer van de bots: elke bot die hem gebruikt, heeft daar een eigen scherm en browser, op je server of op een Boat PC.
 • Meldingen als een bot antwoordt, klaar is of op je wacht, rechtstreeks vanaf je botdot, zonder pushdienst ertussen.
 
 Je hebt een botdot-account nodig
 De app maakt verbinding met een botdot-server en toont niets zonder. Installeer botdot met één opdracht op je eigen Linux-server of VM (open source, MIT-licentie: github.com/ladrok/bot-dot), of gebruik een account dat de beheerder van een botdot-server je geeft.
 
 Je AI-account
-Elke bot draait op Claude Code. Elk account logt in met een eigen Claude-abonnement of Anthropic API-sleutel, of gebruikt een andere modelprovider naar keuze. botdot is een onafhankelijk opensourceproject, niet gemaakt door of verbonden aan Anthropic.
+Bots draaien op Claude Code of een andere AI-engine, afhankelijk van het model. Elk account logt in met een eigen Claude-abonnement of Anthropic API-sleutel, of gebruikt een andere modelprovider naar keuze. botdot is een onafhankelijk opensourceproject, niet gemaakt door of verbonden aan Anthropic.
 
 Privacy
-De app praat alleen met de botdot-server waarop je inlogt. Geen analytics, geen advertenties, geen tracking. Inloggen gebeurt met een passkey op de eigen pagina van je server.
+De app praat met de botdot-server waarop je inlogt. De enige uitzondering is spraak: praat je met een bot met je eigen ElevenLabs-sleutel, dan stuurt je telefoon wat je zegt rechtstreeks naar de spraakherkenning van ElevenLabs, en ElevenLabs spreekt de antwoorden uit via je server. Geen analytics, geen advertenties, geen tracking. Inloggen gebeurt met een passkey op de eigen pagina van je server.
 ```
 
 ## Category, tags and contact details

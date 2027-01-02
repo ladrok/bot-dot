@@ -1,6 +1,6 @@
 # ADR-322: after three yeses to the same kind of step, the Chief asks to do it by itself from then on
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1950](https://github.com/ladrok/bot-dot/issues/1950), wave 3 of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) and [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (a look only reads) for the one step the owner has allowed, as [ADR 188](188-the-chief-runs-a-failed-approved-job-again-by-itself.md) did for one other; [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap on the card is the ok: for a kind the owner has allowed by a standing order, botdot makes that tap itself)
 - **Keeps:** [ADR 292](292-an-offer-the-owner-declined-is-one-record-and-stays-away-for-90-days.md) (a no to the question holds it back for 90 days; the owner's yeses are counted from its record), [ADR 308](308-a-look-can-prepare-the-answer-to-an-invitation-as-a-card.md) (the answer to an invitation reaches the organiser: it never stands), [ADR 047](047-the-chief-uses-connected-apps-in-the-owners-turns-and-every-write-waits-for-an-ok.md) (every write that reaches someone waits for an ok)

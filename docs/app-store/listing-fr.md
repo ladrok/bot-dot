@@ -41,7 +41,7 @@ Il te faut un compte botdot
 L'appli se connecte à un serveur botdot et n'affiche rien sans lui. Installe botdot sur ton propre serveur Linux ou ta VM en une commande (open source, licence MIT : github.com/ladrok/bot-dot), ou utilise un compte que t'a donné l'administrateur d'un serveur botdot.
 
 Ton compte IA
-Chaque bot fonctionne avec Claude Code. Chaque compte se connecte avec son propre abonnement Claude ou sa clé API Anthropic, ou utilise un autre fournisseur de modèles de son choix. botdot est un projet open source indépendant, ni créé par Anthropic ni affilié à Anthropic.
+Les bots fonctionnent avec Claude Code ou un autre moteur d'IA, selon le modèle. Chaque compte se connecte avec son propre abonnement Claude ou sa clé API Anthropic, ou utilise un autre fournisseur de modèles de son choix. botdot est un projet open source indépendant, ni créé par Anthropic ni affilié à Anthropic.
 
 Confidentialité
 L'appli parle au serveur botdot auquel tu te connectes. La seule exception, c'est la voix : si tu parles à un bot avec ta propre clé ElevenLabs, ton iPhone envoie ce que tu dis directement à la reconnaissance vocale d'ElevenLabs, et ElevenLabs lit les réponses à voix haute en passant par ton serveur. Pas de statistiques, pas de publicité, pas de pistage. La connexion se fait avec une clé d'accès, sur la page de ton propre serveur.

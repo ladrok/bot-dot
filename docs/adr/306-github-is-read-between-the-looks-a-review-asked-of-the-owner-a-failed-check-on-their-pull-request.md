@@ -1,6 +1,6 @@
 # ADR-306: GitHub is read between the looks: a review asked of the owner, a failed check on their pull request
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1946](https://github.com/ladrok/bot-dot/issues/1946), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `github`, read with the reads of P7), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (an entry of the list may be a read of several calls that gives finished items of its own kind, and what is read is kept by the entry's name)
 - **Followed by:** [ADR 319](319-gitlab-is-read-between-the-looks-a-review-asked-of-the-owner-a-failed-pipeline-on-their-merge-request.md) (the same for GitLab: a review asked of the owner, a failed pipeline on their merge request)

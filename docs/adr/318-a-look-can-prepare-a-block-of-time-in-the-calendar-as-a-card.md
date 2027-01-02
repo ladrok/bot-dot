@@ -1,6 +1,6 @@
 # ADR-318: A look can prepare a block of time in the calendar as a card
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1944](https://github.com/ladrok/bot-dot/issues/1944), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Builds on:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap on a prepared action's card is the OK for exactly what the card shows; this is its fourth kind, after the mail, the invitation and the to-do of ADR 317) and [ADR 308](308-a-look-can-prepare-the-answer-to-an-invitation-as-a-card.md) (a kind with no draft beside it is drawn from a card the server hands out as data: this kind needs no app change)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look writes nothing: the owner's tap does), [ADR 004](004-pieces-as-restricted-shape-lists.md) and [ADR 014](014-botdots-memory-is-the-only-memory-a-bot-keeps.md) (nothing a bot, the Chief or a calendar writes is trusted as markup: the card's lines are drawn as text), [ADR 003](003-one-figure-definition-for-all-apps.md) (what must look the same everywhere is data the server hands out)

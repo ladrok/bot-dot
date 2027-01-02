@@ -1,6 +1,6 @@
 # ADR-325: A tile shows on Home what the owner chose there
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#2078](https://github.com/ladrok/bot-dot/issues/2078)
 - **Amends:** [ADR 283](283-a-wide-window-is-a-list-and-one-main-panel.md) (Home draws the Board's tiles "as large values"), [ADR 323](323-the-owner-resizes-a-board-tile-where-it-stands.md) (one size per tile, no Home-only look)
 - **Builds on:** [ADR 004](004-pieces-as-restricted-shape-lists.md) (what Claude writes is blocks the server checks and the apps draw)

@@ -16,7 +16,7 @@ botdot
 A team of AI bots you run by chat, on your own server
 ```
 
-## Full description (4000): 2046
+## Full description (4000): 2284
 
 ```
 botdot is the Android app for botdot, open source software that gives you a team of AI bots you run by chat.
@@ -37,10 +37,10 @@ You need a botdot account
 The app connects to a botdot server and shows nothing without one. Install botdot on your own Linux server or VM with one command (open source, MIT licence: github.com/ladrok/bot-dot), or use an account the admin of a botdot server gives you.
 
 Your AI account
-Every bot runs on Claude Code. Each account signs in with its own Claude subscription or Anthropic API key, or uses another model provider it chooses. botdot is an independent open source project, not made by or affiliated with Anthropic.
+Bots run on Claude Code or another AI engine, depending on the model. Each account signs in with its own Claude subscription or Anthropic API key, or uses another model provider it chooses. botdot is an independent open source project, not made by or affiliated with Anthropic.
 
 Privacy
-The app talks only to the botdot server you sign in to. No analytics, no ads, no tracking. Sign-in uses a passkey on your server's own page.
+The app talks to the botdot server you sign in to. The one exception is voice: if you talk to a bot with your own ElevenLabs key, your phone sends what you say straight to ElevenLabs' speech to text, and ElevenLabs speaks the replies through your server. No analytics, no ads, no tracking. Sign-in uses a passkey on your server's own page.
 ```
 
 ## Category and tags

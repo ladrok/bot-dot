@@ -1,6 +1,6 @@
 # ADR-283: A wide window is a list and one main panel
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-05)
 - **Owning task:** [#1856](https://github.com/ladrok/bot-dot/issues/1856), of the spec [#1853](https://github.com/ladrok/bot-dot/issues/1853)
 - **Builds on:** [ADR 005](005-read-positions-on-the-server.md) (one open chat: untouched)
 - **Amends:** [ADR 132](132-home-and-projects-are-spaces-of-one-view.md): the rail and the spaces stand, but from 1001 px Home opens on its Home page, not the Chief's chat, and Home's chat fills the main panel rather than a column at a fixed place; a project keeps its chat column

@@ -1,6 +1,6 @@
 # ADR-314: the owner's due tasks in Todoist, Linear and Asana are read between the looks
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1948](https://github.com/ladrok/bot-dot/issues/1948), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `task`, from a task of the owner's in a connected app that is due), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (an entry of the one list may be read less often than the rest, and may take more than one read action)
 - **Changed by:** [ADR 316](316-the-owners-due-tasks-in-google-tasks-jira-clickup-and-trello-are-read-the-same-way.md) (Google Tasks, Jira, ClickUp and Trello join the `task` kind; the cap of 5 items counts all seven apps)

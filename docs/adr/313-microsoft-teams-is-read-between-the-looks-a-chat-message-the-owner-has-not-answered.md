@@ -1,6 +1,6 @@
 # ADR-313: Microsoft Teams is read between the looks: a chat message the owner has not answered
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1953](https://github.com/ladrok/bot-dot/issues/1953), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind, `teams`, read with the reads of P7), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (an entry of the list may be a read of several calls that gives finished items of its own kind and keeps a memory between rounds, and what is read is kept by the entry's name)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (no model reads Teams in a look: a look is given the record only), [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (one voice, the day's limit), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (only reads)

@@ -41,7 +41,7 @@ Kamu perlu akun botdot
 Aplikasi ini terhubung ke server botdot dan tidak menampilkan apa pun tanpanya. Pasang botdot di server atau VM Linux-mu sendiri dengan satu perintah (open source, lisensi MIT: github.com/ladrok/bot-dot), atau pakai akun dari admin server botdot.
 
 Akun AI-mu
-Setiap bot berjalan di Claude Code. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.
+Bot berjalan di Claude Code atau mesin AI lain, tergantung modelnya. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.
 
 Privasi
 Aplikasi ini berkomunikasi dengan server botdot tempat kamu masuk. Satu-satunya pengecualian adalah suara: jika kamu berbicara dengan bot memakai kunci ElevenLabs milikmu sendiri, iPhone-mu mengirim ucapanmu langsung ke layanan ucapan-ke-teks ElevenLabs, dan balasannya dibacakan oleh ElevenLabs lewat servermu. Tanpa analitik, tanpa iklan, tanpa pelacakan. Login memakai passkey di halaman server milikmu sendiri.

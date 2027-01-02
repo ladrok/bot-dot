@@ -1,6 +1,6 @@
 # ADR-300: An unasked message's answers are on its notification and sent through the chat's own route
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1932](https://github.com/ladrok/bot-dot/issues/1932), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Keeps:** [ADR 150](150-iphone-notifications-go-sealed-through-a-project-relay.md) (what goes to an iPhone is sealed), [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (an urgent message rings as urgent), [ADR 288](288-a-typed-answer-to-the-chiefs-own-question-is-the-owners-word.md) (a tap on an answer is the Chief's text, a typed answer the owner's: the notification's tap is a tap)
 

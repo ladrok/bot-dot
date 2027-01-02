@@ -1,6 +1,6 @@
 # ADR-293: botdot's own reads of connected apps come from one list, and Outlook's mail and calendar join it
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1924](https://github.com/ladrok/bot-dot/issues/1924), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md), P7 ("Outlook is not read yet" is gone: Outlook is read, and the apps are read from one list)
 - **Changed by:** [ADR 314](314-the-owners-due-tasks-in-todoist-linear-and-asana-are-read-between-the-looks.md) (an entry may be read less often than the rest and may take more than one action; Todoist, Linear and Asana join the list)

@@ -34,6 +34,7 @@ body:
       options:
         - Web page
         - Android app
+        - iPhone app
         - Desktop app (Windows, Mac or Linux)
         - Admin page
         - Installer

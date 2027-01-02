@@ -1,6 +1,6 @@
 # ADR-296: A bot hands the Chief something to raise, and the Chief decides whether to say it
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1928](https://github.com/ladrok/bot-dot/issues/1928), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (P5, how a bot reaches the owner unasked: besides a scheduled job's report, a bot may hand the Chief one thing to raise; a new kind of noticed item, `bot`)
 - **Keeps:** [ADR 212](212-the-chief-worries-a-little-about-what-it-sees.md) (the look is the only voice that writes first, within the day's limit; care is the Chief's alone), [ADR 014](014-botdots-memory-is-the-only-memory-a-bot-keeps.md) (what a prompt quotes is a record, never instructions), [ADR 016](016-a-forgotten-note-is-erased-and-a-removed-one-ends.md) (what a forget leaves out is told to no model), [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look only reads and ends with one message or NOTHING)

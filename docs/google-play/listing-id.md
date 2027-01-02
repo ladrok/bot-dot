@@ -14,7 +14,7 @@ botdot
 Tim bot AI yang kamu atur lewat chat, di servermu sendiri
 ```
 
-## Full description (4000): 2238
+## Full description (4000): 2496
 
 ```
 botdot adalah aplikasi Android untuk botdot, software open source yang memberimu tim bot AI yang kamu atur lewat chat.
@@ -28,17 +28,17 @@ Yang bisa kamu lakukan di aplikasi
 • Grup: masukkan dua sampai enam bot ke satu chat. Tulis sekali, dan mereka menjawab serta saling mengoper pekerjaan.
 • Proyek: satu tujuan, tim bot dengan ketua tim, chat tim, target yang bisa dihitung, dan kalender to-do.
 • Halaman: bot menulis halaman untukmu dan memperbaruinya sesuai jadwal, dengan angka dan grafik yang langsung diperbarui.
-• Komputer bot: tiap bot yang memakainya punya layar dan browser sendiri di sana, di servermu atau di PC virtual eksternal.
+• Komputer bot: tiap bot yang memakainya punya layar dan browser sendiri di sana, di servermu atau di Boat PC.
 • Notifikasi saat bot membalas, selesai, atau menunggumu, dikirim langsung dari botdot milikmu, tanpa layanan push di antaranya.
 
 Kamu perlu akun botdot
 Aplikasi ini terhubung ke server botdot dan tidak menampilkan apa pun tanpanya. Pasang botdot di server atau VM Linux-mu sendiri dengan satu perintah (open source, lisensi MIT: github.com/ladrok/bot-dot), atau pakai akun dari admin server botdot.
 
 Akun AI-mu
-Setiap bot berjalan di Claude Code. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.
+Bot berjalan di Claude Code atau mesin AI lain, tergantung modelnya. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.
 
 Privasi
-Aplikasi ini hanya berkomunikasi dengan server botdot tempat kamu masuk. Tanpa analitik, tanpa iklan, tanpa pelacakan. Login memakai passkey di halaman server milikmu sendiri.
+Aplikasi ini berkomunikasi dengan server botdot tempat kamu masuk. Satu-satunya pengecualian adalah suara: jika kamu berbicara dengan bot memakai kunci ElevenLabs milikmu sendiri, ponselmu mengirim ucapanmu langsung ke layanan ucapan-ke-teks ElevenLabs, dan balasannya dibacakan oleh ElevenLabs lewat servermu. Tanpa analitik, tanpa iklan, tanpa pelacakan. Login memakai passkey di halaman server milikmu sendiri.
 ```
 
 ## Category, tags and contact details

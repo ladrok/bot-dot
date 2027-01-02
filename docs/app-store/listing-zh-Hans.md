@@ -41,7 +41,7 @@ botdot
 应用会连接到 botdot 服务器，没有服务器就什么都不显示。用一条命令把 botdot 安装到你自己的 Linux 服务器或虚拟机上（开源，MIT 许可证：github.com/ladrok/bot-dot），或使用 botdot 服务器管理员给你的账号。
 
 你的 AI 账号
-每个机器人都运行在 Claude Code 上。每个账号用自己的 Claude 订阅或 Anthropic API 密钥登录，或使用它选择的其他模型服务商。botdot 是独立的开源项目，并非由 Anthropic 制作，也与 Anthropic 无关联。
+机器人运行在 Claude Code 或其他 AI 引擎上，取决于所用模型。每个账号用自己的 Claude 订阅或 Anthropic API 密钥登录，或使用它选择的其他模型服务商。botdot 是独立的开源项目，并非由 Anthropic 制作，也与 Anthropic 无关联。
 
 隐私
 应用与你登录的 botdot 服务器通信。唯一的例外是语音：如果你用自己的 ElevenLabs 密钥和机器人对话，iPhone 会把你说的话直接发送到 ElevenLabs 的语音转文字服务，回复则由 ElevenLabs 通过你的服务器朗读出来。没有分析，没有广告，没有跟踪。登录使用你服务器自己页面上的通行密钥。

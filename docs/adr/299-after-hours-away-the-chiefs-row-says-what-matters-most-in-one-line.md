@@ -1,6 +1,6 @@
 # ADR-299: After hours away, the Chief's row says what matters most in one line
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1930](https://github.com/ladrok/bot-dot/issues/1930), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916); covers [#1844](https://github.com/ladrok/bot-dot/issues/1844) and [#1846](https://github.com/ladrok/bot-dot/issues/1846)
 - **Keeps:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) and [ADR 248](248-a-bot-that-waits-watches-and-botdot-wakes-it.md) (the look is the Chief's only unasked voice: this line is not a voice, see below), [ADR 185](185-a-card-that-holds-nothing-waits-for-the-morning-brief.md) (which cards a run waits on, and which wait for the brief, is `waitsForBrief`), [ADR 005](005-read-positions-on-the-server.md) (what is read is the server's read positions)
 

@@ -28,7 +28,7 @@ All questions **None** or **No**, except:
 
 - Unrestricted web access: **No** (links open in Safari).
 - User-generated content / messaging: **Yes**, the user chats with their own bots, and with other people of the same botdot in shared rooms and groups.
-- AI-generated content: **Yes**, bot replies come from Claude through the user's own botdot; in a voice conversation the reply is read aloud by ElevenLabs.
+- AI-generated content: **Yes**, bot replies come from the AI model the account uses (Claude or another provider's), through the user's own botdot; in a voice conversation the reply is read aloud by ElevenLabs.
 
 Then pick the age rating Apple proposes, at least **18+** (the service's terms are for adults).
 
@@ -48,7 +48,7 @@ botdot is the iPhone app for a botdot server, where the user's AI bots run. The 
 3. Read the notice about data sent to AI (guideline 5.1.2(i)) and tap Continue.
 4. Open the Chief of Staff and send a message: a bot replies in under a minute. Home shows the bots, Needs you and the Board.
 
-Account deletion (5.1.1(v)): Home, the ... menu, Delete account. On the demo account it goes through every step but keeps the account, so the next reviewer can still sign in.
+Account deletion (5.1.1(v)): Settings, Delete account. On the demo account it goes through every step but keeps the account, so the next reviewer can still sign in.
 
 The app has no in-app purchases and sells nothing. Sign-in is a passkey on the user's own server, not a third-party login.
 ```

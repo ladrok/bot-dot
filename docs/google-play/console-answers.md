@@ -25,7 +25,7 @@ No, the app has no ads.
 - Violence, sexuality, language, controlled substances, gambling: **No**.
 - Users can interact or exchange information: **Yes** (the user chats with their own bots; group chats and shared rooms with other people of the same server exist).
 - Shares the user's location: **No**. Allows purchases: **No**.
-- Generates content with AI: **Yes**, bot replies come from Claude through the user's own server.
+- Generates content with AI: **Yes**, bot replies come from the AI model the account uses (Claude or another provider's), through the user's own server.
 
 ## Target audience and content
 
@@ -33,9 +33,9 @@ No, the app has no ads.
 
 ## Data safety
 
-Data that leaves the phone goes only to the server the user signs in to, which the user runs or chooses. Google counts that as collected, so it is declared, never as shared.
+Data that leaves the phone goes to the server the user signs in to, which the user runs or chooses. Google counts that as collected, so it is declared, not as shared. The one exception is a voice conversation (ADR 328): the phone streams what the owner says to ElevenLabs, with the owner's own key, so voice recordings are declared as shared too.
 
-- Does the app collect or share user data? **Yes**, collected.
+- Does the app collect or share user data? **Yes**, collected; voice recordings are also shared.
 - Is all data encrypted in transit? **Yes** (HTTPS only: the app allows no plain HTTP connection).
 - Can users request deletion? **Yes**, deletion URL: `https://botdot.app/account-deletion` (the site's page; [delete-account.md](delete-account.md) is its source here)
 

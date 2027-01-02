@@ -39,6 +39,9 @@ Status: **ok** = newest stable, **behind** = a newer stable exists, **held** = b
 | Docker CLI and Compose | `docker:29.7.2-cli` by digest | `Dockerfile:12` | 29.9.3 | behind |
 | micromamba | 2.9.0, sha256 per arch | `Dockerfile:17`-`25` | 2.9.0-0 on GitHub (2.10.0 on conda-forge) | ok |
 | Claude Code | `@anthropic-ai/claude-code@2.1.331` | `Dockerfile:52` | 2.1.331 | ok |
+| Codex | `@openai/codex@0.177.3` | `Dockerfile` | not checked | |
+| uv | `ghcr.io/astral-sh/uv:0.9.21` by digest | `Dockerfile` (`UV_IMAGE`) | not checked | |
+| Antigravity CLI | 1.5.29, downloaded from its GitHub release | `lib/agy-runtime.js` | not checked | |
 | Bitwarden CLI | `@bitwarden/cli@2026.9.0` | `Dockerfile:52` | 2026.10.1 | behind |
 | bge-m3 embedding model | sha256 `aa473d…` | `Dockerfile:66` | n/a | ok |
 | apt: ca-certificates, curl, git, openssh-client, python3, tzdata, tini | unpinned | `Dockerfile:34` | n/a | unpinned |
@@ -114,6 +117,11 @@ The server itself has no npm dependencies.
 | androidx.datastore | 1.2.1 | `:8` | 1.3.0 | behind |
 | androidx.core | 1.19.1 | `:9` | not checked | |
 | OkHttp | 5.5.0 | `:10` | 5.5.1 | behind (patch) |
+| Ktor | 3.6.1 | `ktor` | not checked | |
+| kotlinx-datetime | 0.8.0 | `datetime` | not checked | |
+| kotlinx-io | 0.9.3 | `kotlinxIo` | not checked | |
+| atomicfu | 0.33.0 | `atomicfu` | not checked | |
+| SKIE | 0.10.16 | `skie` | not checked | |
 | kotlinx.serialization | 1.11.0 | `:11` | 1.12.0 | behind |
 | kotlinx.coroutines | 1.11.0 | `:12` | 1.11.0 | ok |
 | Reorderable | 3.1.0 | `:13` | 3.1.0 | ok |
@@ -175,6 +183,7 @@ All actions are pinned by commit SHA with the tag in a comment.
 | docker/setup-buildx-action | v4.4.1 (`f87e59…`), buildx v0.38.1 (`images.yml:84`, `:145`, `:331`) | v4.4.1, buildx 0.38.1 | ok |
 | gradle/actions/setup-gradle | v5.0.2 (`072319…`) | v6.4.1 | held: v6 moved its caching into a closed-source component with its own terms of use |
 | reactivecircus/android-emulator-runner | v2.38.0 (`a421e4…`) | v2.38.0 | ok |
+| anthropics/claude-code-action | v1.0.276 (`f3b070…`) | not checked | |
 | Trivy scanner | `aquasec/trivy@sha256:8f6bb9…` = 0.76.2 (`images.yml:233`, `deploy/test-critical-scan.sh`, `deploy/test-layer-secret-scan.sh`) | 0.76.2 | ok |
 | Node in CI | 24 (`setup-node`), `node:24-bookworm-slim` = 24.22.2 by digest (`tests.yml:115`) | 24.22.2 | ok |
 | skopeo | runner's apt (`images.yml:168`) | n/a | unpinned |

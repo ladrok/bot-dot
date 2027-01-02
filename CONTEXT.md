@@ -1,6 +1,6 @@
 # botdot
 
-A messenger-style app for a team of AI bots, run by a Chief of Staff. Each person has an account on a machine that holds one or more; their account's botdot server holds their bots and data, and the web page and the Android and desktop apps are windows onto it. On Linux, the owner uses the web page; the botdot server and the account's computer still run on Linux.
+A messenger-style app for a team of AI bots, run by a Chief of Staff. Each person has an account on a machine that holds one or more; their account's botdot server holds their bots and data, and the web page and the Android, iOS and desktop apps are windows onto it. The botdot server and the account's computer run on Linux.
 
 ## Language
 
@@ -155,7 +155,7 @@ A lasting page a bot writes for the user in Markdown (a report, a memo, an overv
 _Avoid_: artifact, document, report (for the page itself)
 
 **Interactive page**:
-A bot's page that is a small site it built on its computer, or the Chief built from the owner's ask ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)) (views, filters, a kanban), shown in a sandbox on an address of its own that can't see the account or reach the internet, with its versions ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)). The one kind of page that is HTML.
+A bot's page that is a small site it built on its computer, or the Chief built from the owner's ask ([ADR 354](docs/adr/354-the-chief-asks-at-most-three-questions-then-builds-an-app-onto-the-board.md)) (views, filters, a kanban), shown in a sandbox on an address of its own that can't see the account but may load from the internet over https ([ADR 363](docs/adr/363-an-interactive-page-may-reach-the-internet-over-https.md)), with its versions ([ADR 072](docs/adr/072-an-interactive-page-is-a-bots-static-site-sandboxed-on-an-address-of-its-own.md)). The one kind of page that is HTML.
 _Avoid_: artifact, website (in what the user reads). "App" is what the user installs on a phone; of an interactive page only as an App card.
 
 **App card**:
@@ -195,7 +195,7 @@ The one line under the Chief's row after the app was away for 4 hours or more: w
 _Avoid_: summary, digest, notification, banner
 
 **Home-screen widget**:
-Android's own word, used only for this: the small panel the owner puts on the phone's home screen. In one row it shows the head of each bot with something in Needs you, in its colour and hat, never a number (more than five end in a mark for "more"), and under them the first line of the Chief's latest unasked message; a tap opens that bot's chat or the Chief's. With nothing waiting it shows the Chief's head and name. It is a window: nothing can be answered or changed from it (ADR 301).
+The phones' own word, used only for this: the small panel the owner puts on the phone's home screen. In one row it shows the head of each bot with something in Needs you, in its colour and hat, never a number (more than five end in a mark for "more"), and under them the first line of the Chief's latest unasked message; a tap opens that bot's chat or the Chief's. With nothing waiting it shows the Chief's head and name. It is a window: nothing can be answered or changed from it (ADR 301).
 _Avoid_: tile (a tile is on the Board), card
 
 **Working line**:
@@ -211,7 +211,7 @@ A bot's, the Chief of Staff's or a group member's reply as it is being written, 
 _Avoid_: streaming message, typing indicator, partial reply
 
 **Voice conversation**:
-The owner talking to one bot, or to the Chief of Staff, hands-free and back and forth, in that bot's chat or a Chief chat on the web page: what they say is heard by ElevenLabs' speech to text and sent as their message (marked as spoken), and each finished sentence of the reply draft is read aloud. It needs the owner's own ElevenLabs key, saved in Settings. A spoken message is an ordinary message of the chat and an ordinary run of the bot, or an ordinary turn of the Chief. While the reply gets going the voice says a short **filler** ("Mhm.", "One moment.", later "Still on it."), or, after a long silence, what the bot is doing now in the first person ("Saving a file on my computer.") when its working line is one of botdot's fixed phrases: not a message, never in the chat and never sent to the bot or the Chief, and no name of a site, file or bot is ever said. ADR 328.
+The owner talking to one bot, or to the Chief of Staff, hands-free and back and forth, in that bot's chat or a Chief chat on the web page and in the phone apps: what they say is heard by ElevenLabs' speech to text and sent as their message (marked as spoken), and each finished sentence of the reply draft is read aloud. It needs the owner's own ElevenLabs key, saved in Settings. A spoken message is an ordinary message of the chat and an ordinary run of the bot, or an ordinary turn of the Chief. While the reply gets going the voice says a short **filler** ("Mhm.", "One moment.", later "Still on it."), or, after a long silence, what the bot is doing now in the first person ("Saving a file on my computer.") when its working line is one of botdot's fixed phrases: not a message, never in the chat and never sent to the bot or the Chief, and no name of a site, file or bot is ever said. ADR 328.
 _Avoid_: call (a call is a job's), voice chat, dictation, voice mode
 
 **Answer view**:
@@ -243,7 +243,7 @@ Every fourth look of the kind that offers one bot or scheduled job for what the 
 _Avoid_: monthly look, quarterly review (a project's review is another thing)
 
 **Appearance**:
-How the web page and the Android app are drawn on one device: System (the default, light on a light device and dark on a dark one), Light or Dark whatever the device says. The owner chooses it in Settings, on the web page and in the Android app, and it is kept on that device only, never in the account, so a phone and a computer may differ. The desktop app shows the web page, so it has the web page's choice. The admin page follows the web page's choice in the same browser. The sign-in page, the drop page and the offline page follow the device. See `docs/decisions/2026-12-06-the-appearance-is-chosen-in-settings-system-light-or-dark.md` and `docs/decisions/2026-12-15-the-admin-page-follows-the-web-pages-appearance.md`.
+How the web page and the phone apps are drawn on one device: System (the default, light on a light device and dark on a dark one), Light or Dark whatever the device says. The owner chooses it in Settings, on the web page and in the phone apps, and it is kept on that device only, never in the account, so a phone and a computer may differ. The desktop app shows the web page, so it has the web page's choice. The admin page follows the web page's choice in the same browser. The sign-in page, the drop page and the offline page follow the device. See `docs/decisions/2026-12-06-the-appearance-is-chosen-in-settings-system-light-or-dark.md` and `docs/decisions/2026-12-15-the-admin-page-follows-the-web-pages-appearance.md`.
 _Avoid_: theme (the stylesheet's and the code's word for the colours themselves), dark mode switch, look (a Chief of Staff's own turn)
 
 **Unasked message**:
@@ -405,7 +405,7 @@ Where the admin creates and revokes sign-up links, suspends or deletes accounts,
 _Avoid_: dashboard (the Board's old name), admin panel, console
 
 **Feedback**:
-A bug report or a feature request an owner sends the admin of their machine with the icon beside Settings, on the web page or in the Android app. It holds only what they typed and up to three screenshots they added on purpose, and the admin reads it on the admin page and sees each screenshot whole. On a managed machine the fleet console is that admin, and its operator reads it there ([ADR 164](docs/adr/164-a-managed-machines-feedback-goes-to-the-fleet-console-through-an-outbox.md)). Where the machine says yes to Feedback to the developers, it goes to botdot's developers instead, and the owner sees its status ([ADR 259](docs/adr/259-feedback-goes-to-botdots-developers-through-a-relay-when-the-machine-says-yes.md)).
+A bug report or a feature request an owner sends the admin of their machine with the icon beside Settings, on the web page or in the phone apps. It holds only what they typed and up to three screenshots they added on purpose, and the admin reads it on the admin page and sees each screenshot whole. On a managed machine the fleet console is that admin, and its operator reads it there ([ADR 164](docs/adr/164-a-managed-machines-feedback-goes-to-the-fleet-console-through-an-outbox.md)). Where the machine says yes to Feedback to the developers, it goes to botdot's developers instead, and the owner sees its status ([ADR 259](docs/adr/259-feedback-goes-to-botdots-developers-through-a-relay-when-the-machine-says-yes.md)).
 _Avoid_: ticket, issue, support request, bug report (for both kinds)
 
 **Feedback to the developers**:
@@ -421,7 +421,7 @@ Where one Feedback stands, as its owner sees it in My reports: Sent, Seen, Fixed
 _Avoid_: ticket state, resolution
 
 **What's new**:
-A short note per release, written by hand, that the web page and the Android app show once after an update: a title and 2 to 4 points in plain words. Closed once, it is gone in every app of the account.
+A short note per release, written by hand, that the web page and the phone apps show once after an update: a title and 2 to 4 points in plain words. Closed once, it is gone in every app of the account.
 _Avoid_: changelog, release notes, patch notes
 
 **Share**:

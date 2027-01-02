@@ -1,6 +1,6 @@
 # ADR-308: A look can prepare the answer to an invitation as a card
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1942](https://github.com/ladrok/bot-dot/issues/1942), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Builds on:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap on a prepared action's card is the OK for exactly what the card shows; this is its second kind)
 - **Keeps:** [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) and [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (a look writes nothing: the owner's tap does), [ADR 004](004-pieces-as-restricted-shape-lists.md) and [ADR 014](014-botdots-memory-is-the-only-memory-a-bot-keeps.md) (nothing a bot, the Chief or a calendar writes is trusted as markup: the card's lines are drawn as text), [ADR 003](003-one-figure-definition-for-all-apps.md) (what must look the same everywhere is data the server hands out)

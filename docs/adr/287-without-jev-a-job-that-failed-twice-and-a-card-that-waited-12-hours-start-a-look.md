@@ -1,6 +1,6 @@
 # ADR-287: Without Jev, a job that failed twice and a card that waited 12 hours start a look
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-06)
 - **Owning task:** [#1918](https://github.com/ladrok/bot-dot/issues/1918), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) ("Without Jev nothing is asked and it waits for the next look")
 - **Keeps:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (the weight-3 rule, the rules of a look, learning per kind), [ADR 082](082-the-admin-chooses-haiku-or-jev-to-pick-who-answers-in-a-group.md) (Jev is the admin's choice)

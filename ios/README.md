@@ -19,7 +19,7 @@ Native SwiftUI on the Android app's shared data layer ([ADR 242](../docs/adr/242
 ## Layout
 
 ```
-project.yml       the Xcode project: the app, its notification extension and its tests; iOS 26 and later
+project.yml       the Xcode project: the app, its notification, share and widget extensions, and its tests; iOS 26 and later
 BotDot/           the app (app.botdot): the address and sign-in screens, Home (HomeView: Needs you, with Allow and No
                   on a permission, the Board's numbers with note tiles (BoardCards, the shared BoardGrid), "All" or
                   "Waiting on me", the bots and groups as keys in sections in the owner's order (KeypadView.swift:
@@ -82,13 +82,14 @@ BotDot/           the app (app.botdot): the address and sign-in screens, Home (H
                   bot's settings and Feedback; Settings has Delete account
 BotDotNotify/     the notification service extension (app.botdot.notify): opens a push's seal (Seal.swift, CryptoKit) with the
                   key in the shared Keychain group (PushKey.swift) and shows botdot's words and buttons; no shared layer
+BotDotShare/      the share extension (app.botdot.share)
 BotDotWidget/     the home-screen widget (app.botdot.widget, ADR 301): the heads that wait and the Chief's line, as the app
                   keeps them in the App Group (WidgetShelf, the shared layer's WidgetFollow), read again four times a day
 BotDotTests/      XCTest: Swift reaches the shared layer and gets the Android app's answers, a project's board draws; the
                   extension's opener reads the seals the server made (test/fixtures/push-seals.json)
 ```
 
-The app and its extension share the App Group `group.app.botdot` and a Keychain access group, for the session and what a push needs.
+The app and its extensions share the App Group `group.app.botdot` and a Keychain access group, for the session and what a push needs.
 
 ## Notifications
 

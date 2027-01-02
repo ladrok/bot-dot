@@ -1,6 +1,6 @@
 # ADR-321: The to-do card can add to the owner's own list in Todoist or Google Tasks
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1958](https://github.com/ladrok/bot-dot/issues/1958), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 317](317-a-look-can-prepare-a-to-do-or-a-reminder-from-a-mail-as-a-card.md) (its to-do card wrote to no connected app, and a card with no project was a reminder; with Todoist or Google Tasks connected it now puts the task in the owner's own list there)
 - **Builds on:** [ADR 291](291-the-tap-on-a-prepared-action-card-is-the-ok-for-exactly-what-the-card-shows.md) (the tap is the OK for exactly what the card shows: here, a write to a named app), [ADR 308](308-a-look-can-prepare-the-answer-to-an-invitation-as-a-card.md) (the card made for one connection, and the tap that goes through that account and no other), and [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) / [ADR 314](314-the-owners-due-tasks-in-todoist-linear-and-asana-are-read-between-the-looks.md) (Todoist and Google Tasks are apps botdot already reaches through Composio, under the slugs `todoist` and `googletasks` and the names the reads use, `lib/task-reads.js`)

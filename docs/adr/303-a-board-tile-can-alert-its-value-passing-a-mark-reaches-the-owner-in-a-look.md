@@ -1,6 +1,6 @@
 # ADR-303: A Board tile can alert: its value passing a mark reaches the owner in a look
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1935](https://github.com/ladrok/bot-dot/issues/1935), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 175](175-botdot-notices-between-the-looks-and-starts-one-when-it-cannot-wait.md) (a new kind of noticed item, `tile`)
 - **Keeps:** [ADR 006](006-a-look-is-its-own-read-only-chief-session.md) (the look only reads and says), [ADR 013](013-a-change-to-an-approved-job-waits-beside-it.md) (a change that waits beside an approved tile), [ADR 248](248-a-bot-that-waits-watches-and-botdot-wakes-it.md) (a watch is another thing and stays), [ADR 003](003-one-figure-definition-for-all-apps.md) (what must look the same is data the server hands out)

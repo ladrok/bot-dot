@@ -1,6 +1,6 @@
 # ADR-316: the owner's due tasks in Google Tasks, Jira, ClickUp and Trello are read the same way
 
-- **Status:** Proposed (the owner accepts it on merge)
+- **Status:** Accepted (by the owner's merge, 2026-12-07)
 - **Owning task:** [#1956](https://github.com/ladrok/bot-dot/issues/1956), part of [#1916](https://github.com/ladrok/bot-dot/issues/1916)
 - **Changes:** [ADR 314](314-the-owners-due-tasks-in-todoist-linear-and-asana-are-read-between-the-looks.md) (four more apps join its `task` kind; an entry's `read` may keep what it asked between reads, as ADR 313's does)
 - **Keeps:** ADR 314 (the item, its weights, its key, the 15 minutes, the cap of 5 items with 2 places for tasks due today, care's count), [ADR 293](293-botdots-reads-of-connected-apps-come-from-one-list-and-outlooks-mail-and-calendar-join-it.md) (one list of reads, each run only as a plain read), [ADR 070](070-a-look-reads-the-owners-mail-and-calendar-read-only.md) (the server's own reads, no model, only reads)

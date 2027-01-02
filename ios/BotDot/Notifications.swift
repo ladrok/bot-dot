@@ -117,40 +117,52 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         var answerKey: String?
     }
 
-    func handle(_ t: Tapped) async {
+    /// What a button says while the notice is not accepted (AiNotice), as after an update that asks again: nothing goes to
+    /// the bots from a notification either.
+    private static var noticeFirst: String { tr("Not sent. Open botdot and tap Continue on the notice first.") }
+
+    /// Nil, or why a button's answer did not go, which a notification says in its place.
+    @discardableResult
+    func handle(_ t: Tapped) async -> String? {
+        let failed: String?
         switch t.action {
         case UNNotificationDefaultActionIdentifier:
             model?.open(PushNotices.shared.opens(target: t.target, thread: t.thread))
+            return nil
         case PushNotices.shared.REPLY, PushNotices.shared.YES, PushNotices.shared.NO:
-            await answer(t)
+            failed = await SharedAddress.noticeSeen ? answer(t) : Self.noticeFirst
         default:
             // An answer of an unasked Chief message: the chat's own send, with the message's key (ADR 300).
-            if let i = PushNotices.shared.answerIndex(action: t.action)?.intValue { await answer(t, at: i) }
-            // otherwise dismissed
+            guard let i = PushNotices.shared.answerIndex(action: t.action)?.intValue else { return nil } // dismissed
+            failed = await SharedAddress.noticeSeen ? answer(t, at: i) : Self.noticeFirst
         }
+        if let failed { say(failed, t) }
+        return failed
     }
 
-    /// Reply, Approve or Decline, sent to the botdot this phone is set to. One that fails says so in its place.
-    private func answer(_ t: Tapped) async {
-        guard let tag = t.tag, let api = await model?.apiNow() else { return say(tr("Not connected to botdot"), t) }
+    /// Reply, Approve or Decline, sent to the botdot this phone is set to. Returns why it did not go.
+    private func answer(_ t: Tapped) async -> String? {
+        guard let tag = t.tag, let api = await model?.apiNow() else { return tr("Not connected to botdot") }
         do {
             if t.action == PushNotices.shared.REPLY {
                 try await PushNotices.shared.reply(api: api, chat: tag, text: t.text ?? "", key: UUID().uuidString.lowercased())
             } else {
                 try await PushNotices.shared.answer(api: api, tag: tag, yes: t.action == PushNotices.shared.YES)
             }
+            return nil
         } catch {
-            say(tr("That didn't work: {why}", ["why": error.localizedDescription]), t)
+            return tr("That didn't work: {why}", ["why": error.localizedDescription])
         }
     }
 
     /// An answer tapped in the notification of a Chief message: sent as its chat's own button sends it, with the message's key, so a tap here and one there send once.
-    private func answer(_ t: Tapped, at i: Int) async {
-        guard let chat = t.tag, t.answers.indices.contains(i), let key = t.answerKey, let api = await model?.apiNow() else { return say(tr("Not connected to botdot"), t) }
+    private func answer(_ t: Tapped, at i: Int) async -> String? {
+        guard let chat = t.tag, t.answers.indices.contains(i), let key = t.answerKey, let api = await model?.apiNow() else { return tr("Not connected to botdot") }
         do {
             try await PushNotices.shared.sendAnswer(api: api, chat: chat, text: t.answers[i], key: key)
+            return nil
         } catch {
-            say(tr("That didn't work: {why}", ["why": error.localizedDescription]), t)
+            return tr("That didn't work: {why}", ["why": error.localizedDescription])
         }
     }
 

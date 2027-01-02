@@ -2113,7 +2113,7 @@
   "Add by address": "주소로 추가",
   "Admin: update available": "관리자: 업데이트 있음",
   "Tap Continue on the notice in botdot first.": "먼저 botdot 안내 화면에서 '계속'을 탭하세요.",
-  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "봇은 내 메시지와 파일, 나를 위해 읽은 내용을 사용하는 AI 모델의 제공자에게 보내요. Claude는 Anthropic, ChatGPT는 OpenAI이고, 그 밖에 Mistral, Google 또는 내가 botdot에 연결한 다른 제공자예요. 서버에서 Jev를 쓰면 일부 내용은 OpenRouter와 TypeSafe로도 전송돼요. 음성 대화에서는 내가 한 말과 답변이 ElevenLabs로도 전송돼요.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "봇은 내 메시지와 파일, 나를 위해 읽은 내용을 사용하는 AI 모델의 제공자에게 보내요. Claude는 Anthropic, ChatGPT는 OpenAI이고, 그 밖에 Mistral, Google 또는 내가 botdot에 연결한 다른 제공자예요. 그룹에서 누가 답할지 정하거나 봇의 기억을 점검하는 것 같은 백그라운드 작업의 내용은 내 계정의 다른 모델 제공자에게 전송될 수 있어요. 서버에서 Jev를 쓰면 일부 내용은 OpenRouter와 TypeSafe로도 전송돼요. 음성 대화에서는 내가 한 말과 답변이 ElevenLabs로도 전송돼요.",
   "Continue": "계속",
   "Not sent: {why}": "보내지 못했어요: {why}"
 }

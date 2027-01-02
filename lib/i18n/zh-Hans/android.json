@@ -383,7 +383,7 @@
   "Maximum": "最大值",
   "Your account is being deleted.": "你的账号正在删除中。",
   "Your account is deleted.": "你的账号已删除。",
-  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "机器人会把你的消息、文件以及它们为你读取的内容发送给所用 AI 模型的服务商：Claude 对应 Anthropic，ChatGPT 对应 OpenAI，还有 Mistral、Google，或你连接到 botdot 的其他服务商。如果你的服务器启用了 Jev，部分内容也会发送给 OpenRouter 和 TypeSafe。在语音对话中，你说的话和回复也会发送给 ElevenLabs。",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "机器人会把你的消息、文件以及它们为你读取的内容发送给所用 AI 模型的服务商：Claude 对应 Anthropic，ChatGPT 对应 OpenAI，还有 Mistral、Google，或你连接到 botdot 的其他服务商。后台工作（例如决定群组里由谁回答，或整理机器人的记忆）的内容可能会发送给你账号中其他模型的服务商。如果你的服务器启用了 Jev，部分内容也会发送给 OpenRouter 和 TypeSafe。在语音对话中，你说的话和回复也会发送给 ElevenLabs。",
   "Not sent. Open botdot and tap Continue on the notice first.": "未发送。请先打开 botdot，在数据说明页上点按“继续”。",
   "Continue": "继续",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "无法连接 botdot。请检查网络连接，如果你在用 Tailscale，也检查一下它。（{why}）",

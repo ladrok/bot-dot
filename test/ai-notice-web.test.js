@@ -14,7 +14,7 @@ const KT = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMai
 test('the page and the phones have one notice: its text, its version and what waits for it', () => {
   assert.equal(AiNotice.VERSION, Number(KT.match(/const val VERSION = (\d+)/)[1]), 'raised together, so that everyone is asked again');
   const facts = KT.match(/tr\("(Your bots send .+?)"\)/)[1];
-  assert.ok(read('ai-notice.js').includes(`tr('${facts}')`));
+  assert.ok(read('ai-notice.js').includes(`tr('${facts.replaceAll("'", "\\'")}')`));
   const quiet = [...KT.slice(KT.indexOf('val QUIET'), KT.indexOf('val ROOM_MESSAGE')).matchAll(/Regex\("""(.+?)"""\)/g)].map((m) => m[1]);
   assert.deepEqual(AiNotice.QUIET.map((r) => r.source.replaceAll('\\/', '/')), quiet);
 });

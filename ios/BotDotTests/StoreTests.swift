@@ -98,7 +98,7 @@ final class StoreTests: XCTestCase {
     }
 
     func testTheNoticeBeforeTheFirstMessageSaysWhereItGoes() {
-        XCTAssertEqual(AiNotice.shared.text, "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.")
+        XCTAssertEqual(AiNotice.shared.text, "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.")
     }
 
     /// On the smallest phone's screen the whole notice shows at once, without scrolling.

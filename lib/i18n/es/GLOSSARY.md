@@ -101,5 +101,6 @@ The Spanish glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engl
 | your OK (a card waits for it) | tu aprobación ("Espera tu aprobación") |
 | quiet hours | horas de silencio |
 | Let {bot} … ? (a card's question) | ¿Permitir a {bot} …? with an infinitive, so that the same words also follow "Pide …" ("Pide navegar por la web") |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | qué app usas / versión de botdot / ID aleatorio / su propio token aleatorio / nombre de tu cuenta / fecha y hora / autoalojada / gestionada |
 
 - **On / Off → "Sí" / "No".** One English word is the state of Copias de seguridad, Notificaciones, Habilidades, a tile and a report's rhythm: "Activado" / "Desactivado" agreed with the masculine alone, and a yes and a no agree with nothing.

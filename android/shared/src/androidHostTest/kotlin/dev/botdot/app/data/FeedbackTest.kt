@@ -73,6 +73,7 @@ class FeedbackTest {
             val body = Api.JSON.parseToJsonElement(r.body!!.utf8()).jsonObject
             assertEquals(kind.wire, body["kind"]!!.jsonPrimitive.content)
             assertEquals(text, body["text"]!!.jsonPrimitive.content)
+            assertEquals("only what the owner put in the form", setOf("kind", "text"), body.keys)
         }
         assertEquals(listOf("Bug", "Feature request"), Feedback.Kind.entries.map { it.label })
     }

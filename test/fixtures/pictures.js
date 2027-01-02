@@ -40,8 +40,16 @@ function parts(b) {
   else for (let at = 12; at < b.length; at += 8 + b.readUInt32LE(at + 4) + (b.readUInt32LE(at + 4) % 2)) names.push(b.toString('latin1', at, at + 4));
   return names;
 }
+// The colour profile in the picture `b`, and its tags by name.
+function profile(b) {
+  const at = b.indexOf(b[0] === 0xff ? 'ICC_PROFILE' : b[0] === 0x89 ? 'iCCP' : 'ICCP');
+  if (b[0] === 0xff) return b.subarray(at + 14, at - 2 + b.readUInt16BE(at - 2));
+  if (b[0] === 0x89) return zlib.inflateSync(b.subarray(b.indexOf(0, at + 4) + 2, at + 4 + b.readUInt32BE(at - 4)));
+  return b.subarray(at + 8, at + 8 + b.readUInt32LE(at + 4));
+}
+const tags = (p) => Object.fromEntries(Array.from({ length: p.readUInt32BE(128) }, (_, n) => 132 + n * 12).map((at) => [p.toString('latin1', at, at + 4), p.subarray(p.readUInt32BE(at + 4), p.readUInt32BE(at + 4) + p.readUInt32BE(at + 8)).toString('hex')]));
 const KEPT = {
-  jpg: ['e0', 'e1', 'e2', 'db', 'db', 'c0', 'c4', 'c4', 'c4', 'c4', 'da'],
+  jpg: ['e0', 'e2', 'e1', 'db', 'db', 'c0', 'c4', 'c4', 'c4', 'c4', 'da'],
   png: ['IHDR', 'iCCP', 'eXIf', 'IDAT', 'IEND'],
   webp: ['VP8X', 'ICCP', 'VP8 ', 'EXIF'],
 };
@@ -53,14 +61,17 @@ function assertClean(ext, b) {
   assert.ok(!b.includes(GPS_ENTRY), `${ext}: no GPS entry is left`);
   assert.deepEqual(parts(b), KEPT[ext]);
   assert.ok(b.includes(TURN), `${ext}: the rotation is kept`);
-  const same = (from, to, what) => assert.ok(from > 0 && to > from && b.includes(was.subarray(from, to)), `${ext}: ${what} is kept as it was`);
-  if (ext === 'jpg') {
-    same(was.indexOf('ICC_PROFILE') - 4, was.indexOf('ICC_PROFILE') - 2 + was.readUInt16BE(was.indexOf('ICC_PROFILE') - 2), 'the colour profile');
-    same(was.indexOf(Buffer.from('ffdb', 'hex')), was.indexOf('HIDDEN-TAIL'), 'the picture');
-  } else if (ext === 'png') {
-    same(was.indexOf('iCCP'), was.indexOf('iCCP') + 4 + was.readUInt32BE(was.indexOf('iCCP') - 4) + 4, 'the colour profile');
-    same(was.indexOf('IDAT'), was.indexOf('IDAT') + 4 + was.readUInt32BE(was.indexOf('IDAT') - 4) + 4, 'the picture');
-  } else same(was.indexOf('ICCP'), was.indexOf('EXIF'), 'the colour profile and the picture');
+  const old = profile(was), now = profile(b), HIDDEN = Buffer.from('HIDDEN', 'utf16le').swap16();
+  assert.ok(old.includes(HIDDEN), 'the sample names a screen');
+  assert.ok(!now.includes(HIDDEN), `${ext}: the colour profile names no screen`);
+  const { desc, cprt, ...colours } = tags(now), { desc: _desc, cprt: _cprt, ...before } = tags(old);
+  assert.ok(desc && cprt, 'the two texts a profile must have');
+  assert.equal(Object.keys(colours).length, 9);
+  assert.deepEqual(colours, before, `${ext}: the colours of the profile are kept`);
+  const same = (from, to) => assert.ok(from > 0 && to > from && b.includes(was.subarray(from, to)), `${ext}: the picture is kept as it was`);
+  if (ext === 'jpg') same(was.indexOf(Buffer.from('ffdb', 'hex')), was.indexOf('HIDDEN-TAIL'));
+  else if (ext === 'png') same(was.indexOf('IDAT'), was.indexOf('IDAT') + 8 + was.readUInt32BE(was.indexOf('IDAT') - 4));
+  else same(was.indexOf('VP8 '), was.indexOf('EXIF'));
 }
 
 module.exports = { PNG, JPEG, WEBP, chunk, photos, assertClean };

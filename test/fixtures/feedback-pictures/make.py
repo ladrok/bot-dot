@@ -10,6 +10,7 @@ im = Image.new('RGB', (48, 32), (30, 120, 220))
 im.paste((220, 40, 40), (0, 0, 24, 16))
 im.paste((250, 210, 40), (24, 16, 48, 32))
 icc = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+icc = icc.replace('built-in'.encode('utf-16-be'), 'HIDDEN-S'.encode('utf-16-be'))  # a screen's name, say
 exif = Image.Exif()
 exif[0x010F] = 'HIDDEN-MAKER'
 exif[0x0112] = 6

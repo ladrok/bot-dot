@@ -9,6 +9,7 @@ const path = require('path');
 const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn } = require('./front-door-helpers');
 const pictures = require('./fixtures/pictures');
+const PNG = pictures.PNG();
 const { waitFor } = require('./helpers');
 
 const cleanups = [];
@@ -137,7 +138,7 @@ test('a report goes to the relay with only its kind, text, app, version and scre
   const sent = await earlier.post('/front-door/feedback', {
     kind: 'bug',
     text: 'cal here: my bot Mailer and tax helper fail, and Mailerless stays. Email a@b.co',
-    screenshots: [{ data: pictures.PNG().toString('base64') }],
+    screenshots: [{ data: PNG.toString('base64') }],
   });
   assert.equal(sent.status, 201, sent.text);
   await waitFor(() => m.relay.reports().length === 1, { what: 'the report to reach the relay' });
@@ -148,7 +149,7 @@ test('a report goes to the relay with only its kind, text, app, version and scre
   assert.equal(got.body.kind, 'bug');
   assert.equal(got.body.app, 'web');
   assert.equal(got.body.version, 'abc1234');
-  assert.deepEqual(got.body.screenshots, [{ type: 'image/png', data: pictures.PNG().toString('base64') }]);
+  assert.deepEqual(got.body.screenshots, [{ type: 'image/png', data: PNG.toString('base64') }]);
   assert.match(got.body.text, /^\[account\] here: my bot \[bot\] and \[bot\] fail, and Mailerless stays\./);
   // Kept on the machine with the relay's id beside it, and not listed for the admin; the earlier report stays.
   await waitFor(() => keptFile(m.door).find((f) => f.id === sent.data.id)?.relayId === 'r-1', { what: 'the relay id to be kept' });

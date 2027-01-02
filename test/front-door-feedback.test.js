@@ -85,6 +85,8 @@ test('the 11th report from one account within an hour is refused; another accoun
   const more = await eve.post('/front-door/feedback', { kind: 'feature', text: 'Idea 11' });
   assert.equal(more.status, 429);
   assert.match(more.data.error, /10 reports in the last hour/);
+  // The limit comes first: what is no picture at all is not looked at.
+  assert.equal((await eve.post('/front-door/feedback', { kind: 'bug', text: 'Idea 12', screenshots: [{ data: 'not base64!' }] })).status, 429);
   assert.equal((await (await admin()).post('/front-door/feedback', { kind: 'bug', text: 'Mine still goes' })).status, 201);
 });
 
@@ -238,6 +240,8 @@ test('a fourth screenshot, one over 5 MB, an SVG, a GIF and text named a PNG are
   };
   await refused([shot(PNG()), shot(PNG()), shot(PNG()), shot(PNG())], /4 screenshots: at most 3/);
   await refused([shot(PNG(store.SCREENSHOT_BYTES + 1))], /Screenshot 1 is 5\.0 MB: each can be at most 5 MB/);
+  // Of 5 MB as sent, and over it with the end it lacks.
+  await refused([shot(JPEG(store.SCREENSHOT_BYTES + 2).subarray(0, -2))], /Screenshot 1 is 5\.0 MB: each can be at most 5 MB/);
   await refused([shot(PNG()), shot(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/png')], /Screenshot 2 isn't a PNG, JPEG or WebP/);
   await refused([shot(Buffer.from('GIF89a\x01\x00\x01\x00'))], /isn't a PNG, JPEG or WebP/);
   await refused([shot(Buffer.from('just some text, named shot.png'), 'image/png')], /isn't a PNG, JPEG or WebP/);

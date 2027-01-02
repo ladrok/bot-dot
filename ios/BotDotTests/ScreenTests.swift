@@ -1,4 +1,5 @@
 import XCTest
+import Observation
 import BotdotShared
 @testable import BotDot
 
@@ -8,15 +9,27 @@ import BotdotShared
 final class ScreenTests: XCTestCase {
     /// [server]: the cookie tests read the session kept for an address, and ask botdot nothing.
     private func model(session: Session? = nil, server: String? = nil) -> ScreenModel {
-        let api = server.map { Api(baseUrl: $0, session: session, quietMs: 1_000) } ?? unreachableApi(session: session)
+        let api = server.map { Api(baseUrl: $0, session: session, quietMs: 1_000) } ?? unreachableApi(session: session, port: 1)
         return ScreenModel(home: HomeStore(api: api), botId: "b")
+    }
+
+    /// Waits for the change to [wanted] itself. The timeout only ends a screen that never gets there: the two requests it
+    /// makes are refused at once.
+    private func reaches(_ wanted: String, _ model: ScreenModel) async {
+        let reached = expectation(description: "the screen is \(wanted)")
+        @MainActor func look() {
+            guard model.state?.state != wanted else { return reached.fulfill() }
+            withObservationTracking { _ = model.state } onChange: { Task { @MainActor in look() } }
+        }
+        look()
+        await fulfillment(of: [reached], timeout: 30)
     }
 
     func testAComputerThatCannotBeReachedSaysWhyAndOffersNoDone() async throws {
         let model = model()
         model.start()
         defer { model.stop() }
-        for _ in 0..<250 where model.state?.state != ComputerScreen.shared.ERROR { try await Task.sleep(for: .milliseconds(20)) }
+        await reaches(ComputerScreen.shared.ERROR, model)
         let state = try XCTUnwrap(model.state)
         XCTAssertEqual(state.state, ComputerScreen.shared.ERROR)
         XCTAssertNil(state.url, "no page while its computer is not running")

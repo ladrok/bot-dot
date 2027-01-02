@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,6 +98,21 @@ class ComputerScreenTest {
         assertEquals("No free computer.", s.errorLine)
         assertNull(s.url)
         assertEquals("Couldn't start its computer.", ComputerScreen.errorLine(null))
+    }
+
+    @Test fun aBotdotThatCannotBeReachedEndsTheCheckWithWhy() = runTest {
+        val asked = CompletableDeferred<Unit>()
+        val refused = CompletableDeferred<Unit>()
+        val botdot = FakeBotdot { asked.complete(Unit); refused.await(); throw IOException("Connection refused") }
+        val desk = desk(botdot)
+        asked.await()
+        assertEquals(ComputerScreen.CHECKING, desk.state.value.state, "only while the first request has no answer")
+        refused.complete(Unit)
+        val s = desk.settled()
+        assertEquals(ComputerScreen.ERROR, s.state)
+        assertEquals("Can't reach botdot. Check the connection, or Tailscale if you use it. (Connection refused)", s.errorLine)
+        assertNull(s.url)
+        assertFalse(s.handBack)
     }
 
     @Test fun itsOwnScreenOffIsStartedOnlyWhenAsked() = runTest {

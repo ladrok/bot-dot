@@ -11,6 +11,7 @@ const passkey = require('./fixtures/soft-passkey');
 const { startFrontDoor, standIn, seenOf } = require('./front-door-helpers');
 const store = require('../lib/front-door/store');
 const pages = require('../lib/front-door/pages');
+const { PNG, JPEG, WEBP, photos, assertClean } = require('./fixtures/pictures');
 
 let door, status;
 const stands = {};
@@ -162,10 +163,7 @@ test("a suspended account sends no Feedback, a body that is no object is refused
   assert.equal(kept().some((f) => f.account === 'ivy'), false);
 });
 
-// Screenshots (#223): pictures by their first bytes, of any size wanted.
-const PNG = (size = 64) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(Math.max(0, size - 8), 1)]);
-const JPEG = (size = 64) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 4, 2)]);
-const WEBP = (size = 64) => Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(size - 12, 3)]);
+// Screenshots (#223).
 const shot = (bytes, type) => ({ data: bytes.toString('base64'), ...(type ? { type } : {}) });
 const shotsDir = () => path.join(door.data, 'feedback-screenshots');
 const shotFiles = (id) => (fs.existsSync(shotsDir()) ? fs.readdirSync(shotsDir()).filter((n) => n.startsWith(id)) : []);
@@ -195,6 +193,30 @@ test('a bug with two screenshots: the admin page lists both, each opens with the
   assert.equal(fs.statSync(path.join(shotsDir(), `${sent.data.id}-0`)).mode & 0o777, 0o600);
   // The session says Feedback takes screenshots.
   assert.equal((await jon.get('/front-door/session')).data.feedbackScreenshots, true);
+});
+
+test("the admin's copy of a photo holds no place, notes or date, and keeps its pixels, colours and rotation", async () => {
+  const pia = await owner('pia');
+  const sent = await pia.post('/front-door/feedback', { kind: 'bug', text: 'Photos', screenshots: photos.map((p) => shot(p.bytes)) });
+  assert.equal(sent.status, 201, sent.text);
+  const b = await admin();
+  const listed = (await b.get('/admin/feedback')).data.reports.find((f) => f.id === sent.data.id);
+  for (const [n, { ext }] of photos.entries()) {
+    const got = (await b.get(`/admin/feedback/${sent.data.id}/screenshot/${n}`)).bytes;
+    assertClean(ext, got);
+    assert.equal(listed.screenshots[n].size, got.length);
+    assert.ok(fs.readFileSync(path.join(shotsDir(), `${sent.data.id}-${n}`)).equals(got), 'the file on the disk is the clean one');
+  }
+});
+
+test('a damaged picture is refused in plain words, and nothing of its report is kept', async () => {
+  const quin = await owner('quin');
+  for (const { ext, bytes } of photos) {
+    const r = await quin.post('/front-door/feedback', { kind: 'bug', text: 'Broken', screenshots: [shot(PNG()), shot(bytes.subarray(0, bytes.length >> 1))] });
+    assert.equal(r.status, 400, `${ext}: ${r.text}`);
+    assert.match(r.data.error, /Screenshot 2 can't be read: the file may be damaged/);
+  }
+  assert.equal(kept().filter((f) => f.account === 'quin').length, 0);
 });
 
 test('only the admin opens a screenshot: another session gets 404, none is asked to sign in, and no botdot server sees it', async () => {

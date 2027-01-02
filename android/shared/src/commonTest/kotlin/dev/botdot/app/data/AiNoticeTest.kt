@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,6 +30,12 @@ class AiNoticeTest {
         assertFalse(AiNotice.asks(settings), "and stays accepted")
         assertEquals("Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.", AiNotice.text)
         assertEquals("Continue", AiNotice.go)
+    }
+
+    @Test fun anAcceptanceOfTheVersionBeforeIsAskedAgain() = runTest {
+        val store = Memory()
+        store.edit { it[intPreferencesKey("ai_notice_version")] = AiNotice.VERSION - 1 }
+        assertTrue(AiNotice.asks(Settings(store)))
     }
 
     @Test fun whoAcceptedTheNoticeThatNamedOnlyAnthropicIsAskedOnceMore() = runTest {

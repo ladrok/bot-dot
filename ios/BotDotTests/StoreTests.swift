@@ -73,14 +73,16 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(kept.boolValue)
     }
 
-    /// Accepted when it named only Anthropic and ElevenLabs: both the app and a share ask once more.
-    func testAnAcceptanceOfTheFirstNoticeDoesNotCoverThisOne() throws {
+    /// An earlier notice was accepted, such as the first, which named only Anthropic and ElevenLabs: both the app and a share ask once more.
+    func testAnAcceptanceOfAnEarlierNoticeDoesNotCoverThisOne() throws {
         let before = SharedAddress.noticeSeen
         let group = try XCTUnwrap(UserDefaults(suiteName: "group.app.botdot"))
         defer { SharedAddress.noticeSeen = before; group.removeObject(forKey: "app.botdot.ai-notice") }
         group.removeObject(forKey: "app.botdot.ai-notice.version")
         group.set(true, forKey: "app.botdot.ai-notice") // as the first version kept it
         XCTAssertFalse(SharedAddress.noticeSeen)
+        group.set(Int(AiNotice.shared.VERSION) - 1, forKey: "app.botdot.ai-notice.version")
+        XCTAssertFalse(SharedAddress.noticeSeen, "nor does any version before this one")
         SharedAddress.noticeSeen = true
         XCTAssertTrue(SharedAddress.noticeSeen)
     }

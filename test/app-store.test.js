@@ -58,9 +58,12 @@ test('App Privacy names every data type the privacy manifests declare, and no tr
   assert.match(answers, /^`https:\/\/botdot\.app\/privacy`$/m);
 });
 
+/** A type's entry in a privacy manifest: linked to the user, no tracking, for App Functionality alone. */
+const declared = (type) => new RegExp(`<string>NSPrivacyCollectedDataType${type}</string>\\s*<key>NSPrivacyCollectedDataTypeLinked</key>\\s*<true/>\\s*<key>NSPrivacyCollectedDataTypeTracking</key>\\s*<false/>\\s*<key>NSPrivacyCollectedDataTypePurposes</key>\\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>`);
+
 test('the voice conversation\'s audio is declared, and the answers and the AI notice name where it goes (#2455)', () => {
   const manifest = fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8');
-  assert.match(manifest, /<string>NSPrivacyCollectedDataTypeAudioData<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string><\/array>/);
+  assert.match(manifest, declared('AudioData'));
   assert.match(read('connect-answers.md'), /\| User Content → Audio Data [^\n]*ElevenLabs[^\n]*\| `NSPrivacyCollectedDataTypeAudioData` \| Yes \| No \| App Functionality \|/);
   const notice = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
   assert.match(notice, /tr\("[^"]*In a voice conversation, what you say and the replies also go to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
@@ -80,6 +83,21 @@ test('the AI notice names the provider of every engine, in every language, and s
   for (const [where, said] of Object.entries({ en: text, ...texts, 'the App Review row': row })) {
     for (const company of [...Object.values(PROVIDERS), ...JEV, 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
   }
+});
+
+test('App Privacy declares a Boat PC\'s screen, interactive pages and Feedback to the developers', () => {
+  const answers = read('connect-answers.md');
+  assert.match(answers, /\| User Content → Other User Content [^\n]*Boat PC[^\n]*interactive page[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(answers, /\| User Content → Customer Support [^\n]*Feedback[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(answers, /\| User Content → Photos or Videos [^\n]*Feedback[^\n]*\| Yes \| No \| App Functionality \|/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('CustomerSupport'));
+});
+
+test('App Privacy declares the email address a saved login can hold', () => {
+  const types = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/VaultTypes.kt'), 'utf8');
+  assert.match(types, /Type\(LOGIN, tr\("Login"\), tr\("Username or email"\)/, 'the field that asks for it');
+  assert.match(read('connect-answers.md'), /\| Contact Info → Email Address [^\n]*\| `NSPrivacyCollectedDataTypeEmailAddress` \| Yes \| No \| App Functionality \|/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../ios/BotDot/PrivacyInfo.xcprivacy'), 'utf8'), declared('EmailAddress'));
 });
 
 test('the app links the same privacy policy App Store Connect names, on the address screen and in Settings (5.1.1(i))', () => {

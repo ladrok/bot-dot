@@ -43,7 +43,7 @@ The installer skips these machine settings. To change them later, sign in as the
 | --- | --- |
 | **Composio** | A [project key](https://platform.composio.dev) lets people connect Gmail, GitHub and other apps in **Settings → Apps**. Each person signs in to their own apps, but the project key can access all of them. |
 | **boat.dev** | A [boat.dev key](https://boat.dev/dashboard?tab=api-keys) makes a paid cloud computer available as the **Boat PC**. |
-| **Decision model** | Select **Jev latest** and add an [OpenRouter key](https://openrouter.ai/settings/keys) to let Jev choose who replies in groups. This sends group messages and context to OpenRouter and TypeSafe. |
+| **Decision model** | Select **Jev latest** and add an [OpenRouter key](https://openrouter.ai/settings/keys) to let Jev make short decisions, such as who replies in a group. This sends short texts to OpenRouter and TypeSafe: group messages that name no bot, messages to a bot at work, and things botdot noticed, such as a new mail's subject or a waiting card, with some context. With **Wake bots only when needed** on, it also sends notes between bots and calls to jobs. |
 
 **Share a Composio project only among people who trust each other.** Accounts with their own key keep it. Switching projects requires reconnecting apps. [How the machine key works](adr/206-the-machines-composio-key-goes-to-every-account.md)
 

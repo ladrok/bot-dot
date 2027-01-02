@@ -44,7 +44,7 @@ Dein KI-Konto
 Bots laufen je nach Modell mit Claude Code oder einer anderen KI-Engine. Jedes Konto meldet sich mit seinem eigenen Claude-Abo oder Anthropic-API-Schlüssel an oder nutzt einen anderen Modellanbieter seiner Wahl. botdot ist ein unabhängiges Open-Source-Projekt, nicht von Anthropic entwickelt und nicht mit Anthropic verbunden.
 
 Datenschutz
-Die App spricht mit dem botdot-Server, bei dem du dich anmeldest. Die eine Ausnahme ist die Sprache: Sprichst du mit deinem eigenen ElevenLabs-Schlüssel mit einem Bot, schickt dein iPhone das Gesagte direkt an die Spracherkennung von ElevenLabs, und die Antworten spricht ElevenLabs über deinen Server. Keine Analysen, keine Werbung, kein Tracking. Die Anmeldung nutzt einen Passkey auf der eigenen Seite deines Servers.
+Die App spricht mit dem botdot-Server, bei dem du dich anmeldest. Einige Funktionen verbinden sich auch mit anderen Diensten. Sprachgespräche: Sprichst du mit deinem eigenen ElevenLabs-Schlüssel mit einem Bot, schickt dein iPhone das Gesagte direkt an die Spracherkennung von ElevenLabs, und die Antworten spricht ElevenLabs über deinen Server. Der Bildschirm eines Boat PC und die interaktiven Seiten deiner Bots verbinden sich direkt mit anderen Diensten und Websites. Keine Analysen, keine Werbung, kein Tracking. Die Anmeldung nutzt einen Passkey auf der eigenen Seite deines Servers.
 ```
 
 ## Keywords (100)

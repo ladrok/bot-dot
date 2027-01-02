@@ -39,6 +39,8 @@ for (const file of fs.readdirSync(DIR).filter((f) => /^listing-.+\.md$/.test(f))
     assert.doesNotMatch(block(md, 'Keywords'), /, /, 'keywords are separated by commas alone');
     // Voice goes to ElevenLabs (VoiceConversation, ios/BotDot/VoiceAudio.swift): the privacy paragraph says so (#2455).
     assert.match(block(md, 'Description'), /ElevenLabs/, `${file} says where voice goes`);
+    // A Boat PC's screen (ios/BotDot/BoatView.swift) and a bot's interactive page (ADR 363) connect directly too: one sentence names both.
+    assert.match(block(md, 'Description').split('\n').find((l) => l.includes('ElevenLabs')), /Boat PC/, `${file} says what else connects directly`);
     for (const heading of ['Support URL', 'Marketing URL']) assert.match(block(md, heading), /^https:\/\/\S+$/);
   });
 }

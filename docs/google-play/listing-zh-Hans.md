@@ -14,7 +14,7 @@ botdot
 用聊天指挥的一支 AI 机器人团队，运行在你自己的服务器上
 ```
 
-## Full description (4000): 990
+## Full description (4000): 1034
 
 ```
 这是 botdot 的 Android 应用。botdot 是开源软件，给你一支用聊天指挥的 AI 机器人团队。
@@ -38,5 +38,5 @@ botdot
 机器人运行在 Claude Code 或其他 AI 引擎上，取决于所用模型。每个账号用自己的 Claude 订阅或 Anthropic API 密钥登录，或使用它选择的其他模型服务商。botdot 是独立的开源项目，并非由 Anthropic 制作，也与 Anthropic 无关联。
 
 隐私
-应用与你登录的 botdot 服务器通信。唯一的例外是语音：如果你用自己的 ElevenLabs 密钥和机器人对话，手机会把你说的话直接发送到 ElevenLabs 的语音转文字服务，回复则由 ElevenLabs 通过你的服务器朗读出来。没有分析，没有广告，没有跟踪。登录使用你服务器自己页面上的通行密钥。
+应用与你登录的 botdot 服务器通信。部分功能还会直接连接其他服务。语音：如果你用自己的 ElevenLabs 密钥和机器人对话，手机会把你说的话直接发送到 ElevenLabs 的语音转文字服务，回复则由 ElevenLabs 通过你的服务器朗读出来。Boat PC 的屏幕和机器人制作的互动页面会直接连接其他服务和网站。没有分析，没有广告，没有跟踪。登录使用你服务器自己页面上的通行密钥。
 ```

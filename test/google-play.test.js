@@ -42,6 +42,8 @@ for (const file of LISTINGS) {
     const md = read(file);
     for (const [heading, max] of [['App name', 30], ['Short description', 80], ['Full description', 4000]]) {
       const text = block(md, heading);
+      // What the phone reaches besides the owner's server: voice, a Boat PC's screen and a bot's interactive page (ADR 328, 363).
+      if (heading === 'Full description') assert.match(text.split('\n').at(-1), /ElevenLabs.*Boat PC/s, `${file} says what else connects directly`);
       assert.ok(text.trim().length > 0, `${file} ${heading} is empty`);
       assert.ok([...text].length <= max, `${file} ${heading}: ${[...text].length} > ${max}`);
       // The heading says the block's length, so whoever pastes it sees the count without counting.

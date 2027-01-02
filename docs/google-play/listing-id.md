@@ -14,7 +14,7 @@ botdot
 Tim bot AI yang kamu atur lewat chat, di servermu sendiri
 ```
 
-## Full description (4000): 2496
+## Full description (4000): 2613
 
 ```
 botdot adalah aplikasi Android untuk botdot, software open source yang memberimu tim bot AI yang kamu atur lewat chat.
@@ -38,7 +38,7 @@ Akun AI-mu
 Bot berjalan di Claude Code atau mesin AI lain, tergantung modelnya. Tiap akun masuk dengan langganan Claude atau kunci API Anthropic miliknya sendiri, atau memakai penyedia model lain yang dipilihnya. botdot adalah proyek open source independen, tidak dibuat oleh atau berafiliasi dengan Anthropic.
 
 Privasi
-Aplikasi ini berkomunikasi dengan server botdot tempat kamu masuk. Satu-satunya pengecualian adalah suara: jika kamu berbicara dengan bot memakai kunci ElevenLabs milikmu sendiri, ponselmu mengirim ucapanmu langsung ke layanan ucapan-ke-teks ElevenLabs, dan balasannya dibacakan oleh ElevenLabs lewat servermu. Tanpa analitik, tanpa iklan, tanpa pelacakan. Login memakai passkey di halaman server milikmu sendiri.
+Aplikasi ini berkomunikasi dengan server botdot tempat kamu masuk. Beberapa fitur juga terhubung ke tempat lain. Suara: jika kamu berbicara dengan bot memakai kunci ElevenLabs milikmu sendiri, ponselmu mengirim ucapanmu langsung ke layanan ucapan-ke-teks ElevenLabs, dan balasannya dibacakan oleh ElevenLabs lewat servermu. Layar Boat PC dan halaman interaktif buatan bot-botmu terhubung langsung ke layanan dan situs web lain. Tanpa analitik, tanpa iklan, tanpa pelacakan. Login memakai passkey di halaman server milikmu sendiri.
 ```
 
 ## Category, tags and contact details

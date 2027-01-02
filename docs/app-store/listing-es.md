@@ -44,7 +44,7 @@ Tu cuenta de IA
 Los bots funcionan con Claude Code u otro motor de IA, según el modelo. Cada cuenta inicia sesión con su propia suscripción de Claude o clave de API de Anthropic, o usa otro proveedor de modelos que elija. botdot es un proyecto independiente de código abierto, no creado por Anthropic ni afiliado a ella.
 
 Privacidad
-La app se comunica con el servidor de botdot en el que inicias sesión. La única excepción es la voz: si hablas con un bot usando tu propia clave de ElevenLabs, tu iPhone envía lo que dices directamente a la transcripción de voz de ElevenLabs, y ElevenLabs pone voz a las respuestas a través de tu servidor. Sin analíticas, sin anuncios, sin rastreo. El inicio de sesión usa una llave de acceso en la página de tu propio servidor.
+La app se comunica con el servidor de botdot en el que inicias sesión. Algunas funciones también se conectan a otros sitios. Voz: si hablas con un bot usando tu propia clave de ElevenLabs, tu iPhone envía lo que dices directamente a la transcripción de voz de ElevenLabs, y ElevenLabs pone voz a las respuestas a través de tu servidor. La pantalla de un Boat PC y las páginas interactivas que crean tus bots se conectan directamente a otros servicios y sitios web. Sin analíticas, sin anuncios, sin rastreo. El inicio de sesión usa una llave de acceso en la página de tu propio servidor.
 ```
 
 ## Keywords (100)

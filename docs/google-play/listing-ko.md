@@ -14,7 +14,7 @@ botdot
 채팅으로 움직이는 AI 봇 팀. 내 서버에서 직접 운영하세요
 ```
 
-## Full description (4000): 1254
+## Full description (4000): 1312
 
 ```
 채팅으로 움직이는 AI 봇 팀을 만들어 주는 오픈 소스 소프트웨어, botdot의 Android 앱이에요.
@@ -38,7 +38,7 @@ AI 계정
 봇은 모델에 따라 Claude Code나 다른 AI 엔진으로 실행돼요. 각 계정은 자신의 Claude 구독이나 Anthropic API 키로 로그인하거나, 직접 고른 다른 모델 제공자를 써요. botdot은 독립 오픈 소스 프로젝트이며, Anthropic이 만들거나 Anthropic과 제휴한 제품이 아니에요.
 
 개인정보
-앱은 내가 로그인한 botdot 서버와 통신해요. 단 하나의 예외는 음성이에요. 내 ElevenLabs 키로 봇과 대화하면, 내가 한 말은 휴대폰에서 ElevenLabs 음성 인식으로 바로 전송되고, 답변은 내 서버를 거쳐 ElevenLabs가 읽어 줘요. 분석, 광고, 추적이 없어요. 로그인은 내 서버 자체 페이지에서 패스키로 해요.
+앱은 내가 로그인한 botdot 서버와 통신해요. 일부 기능은 다른 곳에도 직접 연결돼요. 내 ElevenLabs 키로 봇과 대화하면, 내가 한 말은 휴대폰에서 ElevenLabs 음성 인식으로 바로 전송되고, 답변은 내 서버를 거쳐 ElevenLabs가 읽어 줘요. Boat PC 화면과 봇이 만든 인터랙티브 페이지는 다른 서비스와 웹사이트에 직접 연결돼요. 분석, 광고, 추적이 없어요. 로그인은 내 서버 자체 페이지에서 패스키로 해요.
 ```
 
 Category, tags and contact details are the same as in [listing-en.md](listing-en.md).

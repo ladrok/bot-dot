@@ -14,7 +14,7 @@ botdot
 Uma equipe de bots de IA comandada pelo chat, no seu próprio servidor
 ```
 
-## Full description (4000): 2561
+## Full description (4000): 2712
 
 ```
 botdot é o app Android do botdot, um software de código aberto que dá a você uma equipe de bots de IA comandada pelo chat.
@@ -38,7 +38,7 @@ Sua conta de IA
 Os bots rodam no Claude Code ou em outro motor de IA, dependendo do modelo. Cada conta entra com a própria assinatura do Claude ou chave de API da Anthropic, ou usa outro provedor de modelos que escolher. O botdot é um projeto independente de código aberto, não feito pela Anthropic nem afiliado a ela.
 
 Privacidade
-O app fala com o servidor botdot em que você entra. A única exceção é a voz: se você conversa com um bot usando sua própria chave da ElevenLabs, o celular envia o que você fala direto para a transcrição de voz da ElevenLabs, e a ElevenLabs lê as respostas em voz alta passando pelo seu servidor. Sem análises, sem anúncios, sem rastreamento. O login usa uma chave de acesso na própria página do seu servidor.
+O app fala com o servidor botdot em que você entra. Alguns recursos também se conectam a outros serviços. Voz: se você conversa com um bot usando sua própria chave da ElevenLabs, o celular envia o que você fala direto para a transcrição de voz da ElevenLabs, e a ElevenLabs lê as respostas em voz alta passando pelo seu servidor. A tela de um Boat PC e as páginas interativas que seus bots criam se conectam diretamente a outros serviços e sites. Sem análises, sem anúncios, sem rastreamento. O login usa uma chave de acesso na própria página do seu servidor.
 ```
 
 ## Category, tags and contact details

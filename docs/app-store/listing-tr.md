@@ -44,7 +44,7 @@ Yapay zekâ hesabın
 Botlar, modele göre Claude Code ya da başka bir yapay zekâ motoru üzerinde çalışır. Her hesap kendi Claude aboneliği ya da Anthropic API anahtarıyla giriş yapar veya kendi seçtiği başka bir model sağlayıcısını kullanır. botdot bağımsız, açık kaynaklı bir projedir; Anthropic tarafından yapılmamıştır ve Anthropic ile bağlantılı değildir.
 
 Gizlilik
-Uygulama, giriş yaptığın botdot sunucusuyla konuşur. Tek istisna sestir: Kendi ElevenLabs anahtarınla bir botla konuşursan, iPhone'un, söylediklerini doğrudan ElevenLabs'in konuşmayı metne çeviren servisine gönderir ve yanıtları ElevenLabs sunucun üzerinden seslendirir. Analiz yok, reklam yok, takip yok. Giriş, sunucunun kendi sayfasında bir geçiş anahtarıyla yapılır.
+Uygulama, giriş yaptığın botdot sunucusuyla konuşur. Bazı özellikler başka yerlere de bağlanır. Ses: Kendi ElevenLabs anahtarınla bir botla konuşursan, iPhone'un, söylediklerini doğrudan ElevenLabs'in konuşmayı metne çeviren servisine gönderir ve yanıtları ElevenLabs sunucun üzerinden seslendirir. Boat PC ekranı ve botlarının yaptığı etkileşimli sayfalar doğrudan başka servislere ve web sitelerine bağlanır. Analiz yok, reklam yok, takip yok. Giriş, sunucunun kendi sayfasında bir geçiş anahtarıyla yapılır.
 ```
 
 ## Keywords (100)

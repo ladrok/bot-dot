@@ -44,7 +44,7 @@ Je AI-account
 Bots draaien op Claude Code of een andere AI-engine, afhankelijk van het model. Elk account logt in met een eigen Claude-abonnement of Anthropic API-sleutel, of gebruikt een andere modelprovider naar keuze. botdot is een onafhankelijk opensourceproject, niet gemaakt door of verbonden aan Anthropic.
 
 Privacy
-De app praat met de botdot-server waarop je inlogt. De enige uitzondering is spraak: praat je met een bot met je eigen ElevenLabs-sleutel, dan stuurt je iPhone wat je zegt rechtstreeks naar de spraakherkenning van ElevenLabs, en ElevenLabs spreekt de antwoorden uit via je server. Geen analytics, geen advertenties, geen tracking. Inloggen gebeurt met een passkey op de eigen pagina van je server.
+De app praat met de botdot-server waarop je inlogt. Sommige functies maken ook verbinding met andere diensten. Spraak: praat je met een bot met je eigen ElevenLabs-sleutel, dan stuurt je iPhone wat je zegt rechtstreeks naar de spraakherkenning van ElevenLabs, en ElevenLabs spreekt de antwoorden uit via je server. Het scherm van een Boat PC en de interactieve pagina's die je bots maken, maken rechtstreeks verbinding met andere diensten en websites. Geen analytics, geen advertenties, geen tracking. Inloggen gebeurt met een passkey op de eigen pagina van je server.
 ```
 
 ## Keywords (100)

@@ -44,7 +44,7 @@ Your AI account
 Bots run on Claude Code or another AI engine, depending on the model. Each account signs in with its own Claude subscription or Anthropic API key, or uses another model provider it chooses. botdot is an independent open source project, not made by or affiliated with Anthropic.
 
 Privacy
-The app talks to the botdot server you sign in to. The one exception is voice: if you talk to a bot with your own ElevenLabs key, your iPhone sends what you say straight to ElevenLabs' speech to text, and ElevenLabs speaks the replies through your server. No analytics, no ads, no tracking. Sign-in uses a passkey on your server's own page.
+The app talks to the botdot server you sign in to. Some features also connect elsewhere. Voice: if you talk to a bot with your own ElevenLabs key, your iPhone sends what you say straight to ElevenLabs' speech to text, and ElevenLabs speaks the replies through your server. The screen of a Boat PC and the interactive pages your bots make connect straight to other services and websites. No analytics, no ads, no tracking. Sign-in uses a passkey on your server's own page.
 ```
 
 ## Keywords (100)

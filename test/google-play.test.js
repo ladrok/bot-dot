@@ -158,7 +158,10 @@ test('the policy and the Play answers name the provider of every engine, who get
   assert.match(answers, /Jev on, short texts to OpenRouter and TypeSafe/);
   assert.match(policy, /\*\*Composio, only if you connect an app through it\.\*\*[^\n]*what that action needs[^\n]*by itself[^\n]*random id[^\n]*server's address[^\n]*every other account/);
   assert.match(answers, /connects an app through Composio/);
-  assert.match(answers, /one the user starts and expects[^\n]*prominent in-app disclosure and consent[^\n]*is the owner's decision/);
+  // The owner's decision of 2 January 2027: not declared as shared, on both of Google's exceptions, once Android shows the notice.
+  const all = read('console-answers.md');
+  for (const words of [/\*\*Not declared as shared \(the owner's decision, 2 January 2027\)/, /\*\*An action the user starts and expects/, /\*\*A prominent in-app disclosure and consent\*\*/,
+    /do not submit the form with this left out until the Android version that shows the AI notice is live/, /timed reads through Composio are the less certain part[^\n]*does not name Composio/]) assert.match(all, words);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {

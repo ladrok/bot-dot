@@ -121,7 +121,6 @@ test('the policy, the deletion page and the answers name what connects elsewhere
   // Both forms declare boat.dev, interactive pages and Feedback to the developers (the owner, 2 January 2027).
   assert.match(answers, /\| App activity → Other user-generated content [^\n]*Feedback[^\n]*\| Yes \| Yes \(boat\.dev; the websites an interactive page sends to\) \| No \| App functionality, Analytics \|/);
   assert.match(answers, /\| Personal info → User IDs [^\n]*\| Yes \| No \| No \| App functionality, Account management \|/);
-  assert.match(answers, /\| Personal info → Email address [^\n]*\| Yes \| No \| Yes \| App functionality \|/);
   assert.match(policy, /logins you save in Passwords \(a username or email address/);
   // Of the audio types only what is said in a voice conversation goes to ElevenLabs.
   assert.match(answers, /\| Audio files → Voice or sound recordings [^\n]*\| Yes \| Yes \(ElevenLabs[^\n]*\| Yes \| App functionality \|/);
@@ -166,9 +165,14 @@ test('the policy and the Play answers name the provider of every engine, who get
 
 test('Data safety says where the username of a saved login goes, and promises no more about its password than is true', () => {
   const answers = read('console-answers.md');
-  assert.match(answers, /\| Personal info → Email address [^\n]*"Username or email"/);
+  // The owner's decision of 2 January 2027: shared, in the row, in its explanation and where the page says what is not.
+  assert.match(answers, /\| Personal info → Email address [^\n|]*"Username or email"[^\n|]*\| Yes \| Yes \(the providers of the account's AI models\) \| Yes \| App functionality \|/);
+  assert.match(answers, /not as shared, with one exception: the username of a saved login/);
+  assert.match(answers, /None of this is declared as shared, except the username of a saved login/);
+  assert.match(answers, /\*\*Not declared as shared [^\n]*The one exception is the username of a saved login, declared as shared/);
   const where = answers.slice(answers.indexOf('\n**Email address** is there'), answers.indexOf('\n**Analytics** is there'));
-  for (const words of [/Bitwarden/, /additional sites/, /script job, a Board tile, a project's card/, /boat\.dev/, /another server/, /AI model provider[^\n]*Chief of Staff/, /off-site backup[^\n]*, encrypted before it leaves/, /not a guarantee/]) assert.match(where, words);
+  for (const words of [/It is \*\*Shared: Yes\*\*, with the providers of the account's AI models, for App functionality/, /The reason for Yes is the Chief of Staff's list[^\n]*the notice does not name saved logins/, /Bitwarden/, /additional sites/, /script job, a Board tile, a project's card/, /boat\.dev/, /another server/, /AI model provider[^\n]*Chief of Staff/, /off-site backup[^\n]*, encrypted before it leaves/, /not a guarantee/]) assert.match(where, words);
+  assert.doesNotMatch(where, /Shared: No/);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {

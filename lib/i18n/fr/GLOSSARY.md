@@ -75,6 +75,7 @@ The French glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says what each Engli
 | the web page | le navigateur ("dans le navigateur"), so that "page" stays a Page |
 | the Android app / the iPhone app / the desktop app | l'appli Android / l'appli iPhone / l'appli de bureau |
 | the owner / you | tu |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | l'appli que tu utilises / version de botdot / ID aléatoire / son propre jeton aléatoire / nom de ton compte / la date et l'heure / auto-hébergée / gérée |
 
 ## Choices worth knowing
 

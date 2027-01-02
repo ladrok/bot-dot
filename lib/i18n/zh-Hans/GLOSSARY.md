@@ -87,3 +87,4 @@ The Simplified Chinese glossary: [lib/i18n/GLOSSARY.md](../GLOSSARY.md) says wha
 | the web page | 网页版 ("在网页版上"), so that 页面 stays a bot's page |
 | the Android app / the iPhone app / the desktop app | Android 应用 / iPhone 应用 / 桌面应用 |
 | the owner / you | 你 |
+| which app you use / botdot's version / a random id / its own random token / your account's name / the time / self-hosted machine / a managed one | 哪种应用 / botdot 的版本 / 随机 ID / 它自己的随机令牌 / 账号名称 / 时间 / 自托管 / 代管 |

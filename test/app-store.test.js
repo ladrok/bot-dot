@@ -82,7 +82,7 @@ test('the AI notice names the provider of every engine, in every language, and s
   const texts = Object.fromEntries(LANGUAGES.map((code) => [code, JSON.parse(fs.readFileSync(path.join(__dirname, '../lib/i18n', code, 'android.json'), 'utf8'))[text]]));
   const row = read('README.md').split('\n').find((l) => l.startsWith('| 5.1.2(i) '));
   for (const [where, said] of Object.entries({ en: text, ...texts, 'the App Review row': row })) {
-    for (const company of [...Object.values(PROVIDERS), ...JEV, 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
+    for (const company of [...Object.values(PROVIDERS), ...JEV, 'Composio', 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
   }
 });
 

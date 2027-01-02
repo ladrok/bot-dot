@@ -6,7 +6,8 @@ package dev.botdot.app.data
  * place, Codex to OpenAI or a custom connection, Vibe to Mistral, Antigravity to Google), background work to
  * the provider of another model of the account where that differs (who answers in a group and its notes: the background
  * model, ADR 357; the memory review: its own model, reviewLlm in lib/bots.js), short decisions to Jev where the server's admin or operator chose it (TypeSafe on
- * OpenRouter, ADR 082), and a voice conversation to ElevenLabs,
+ * OpenRouter, ADR 082), what is read or done in an app connected through Composio, also by a job or by botdot's own timed
+ * reads (lib/connectors.js, lib/app-signals.js), and a voice conversation to ElevenLabs,
  * which hears the owner and reads the replies aloud (ADR 328, #2455). Accepted once on the device
  * ([Settings.setAiNoticeSeen]); the iPhone shows it once signed in, before any screen, and its share extension before it sends.
  * Android shows it once signed in too, and again before what would go to a bot ([AiConsent]); the web page and the desktop
@@ -20,7 +21,7 @@ object AiNotice {
     const val VERSION = 2
 
     val text: String get() =
-        tr("Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.")
+        tr("Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.")
     val go: String get() = tr("Continue")
 
     /** Whether the notice shows first: not once this [VERSION] was accepted on this device. */

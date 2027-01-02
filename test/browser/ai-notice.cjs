@@ -2,7 +2,7 @@
 // A browser that never saw it: the notice is over the page when it opens, over What's new too. "Not now" leaves the chats to
 // read and nothing is sent by the page itself; a message then shows the notice again, and after "Not now" stays in its
 // box under a line that says why. Continue sends it, and a new page does not ask. Another tab's Continue closes it here.
-// Phone and desktop sizes, light and dark. Scratch data only.
+// Desktop, phone and smallest phone sizes, light and dark. Scratch data only.
 process.env.NOTICE = 'ask';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -19,7 +19,7 @@ const SHOTS = process.argv[2];
     const bot = await makeBot(srv, { name: 'Weekly Planner' });
     browser = await playwright[process.env.BROWSER || 'chromium'].launch({ headless: true });
     const errors = [];
-    for (const [w, h] of [[1280, 800], [390, 844]]) for (const colorScheme of ['light', 'dark']) {
+    for (const [w, h] of [[1280, 800], [390, 844], [320, 568]]) for (const colorScheme of ['light', 'dark']) {
       const at = `${w}-${colorScheme}`;
       const context = await browser.newContext({ viewport: { width: w, height: h }, colorScheme });
       const page = await context.newPage();

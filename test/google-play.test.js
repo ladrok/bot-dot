@@ -114,6 +114,18 @@ test('the privacy policy names every permission the Play build asks for', () => 
   }
 });
 
+test('the policy, the deletion page and the answers name what connects elsewhere and what a deletion leaves', () => {
+  const policy = read('privacy.md'), deletion = read('delete-account.md'), answers = read('console-answers.md');
+  const apple = fs.readFileSync(path.join(__dirname, '../docs/app-store/connect-answers.md'), 'utf8');
+  for (const text of [policy, answers, apple]) for (const words of [/ElevenLabs/, /Boat PC/, /interactive page/i, /Feedback to the developers/]) assert.match(text, words);
+  // The iPhone app and the App Store link to this policy too; its notifications go through the project's relay (ADR 150).
+  assert.match(policy, /Notifications on an iPhone\.[^\n]*relay/);
+  for (const text of [policy, deletion]) for (const words of [/[Oo]ff-site backup/, /14 days/, /Boat PCs/, /within 7 days/]) assert.match(text, words);
+  // iOS keeps an app's Keychain when the app is removed (ios/BotDot/KeychainSessions.swift).
+  for (const text of [policy, deletion]) assert.match(text, /sign out before you remove the app/);
+  for (const dir of ['google-play', 'app-store']) assert.match(fs.readFileSync(path.join(__dirname, '../docs', dir, 'listing-en.md'), 'utf8'), /interactive pages your bots make connect straight to other services/);
+});
+
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {
   const answers = read('console-answers.md');
   assert.match(answers, /`https:\/\/botdot\.app\/privacy`/);

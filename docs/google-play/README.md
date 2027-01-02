@@ -7,7 +7,7 @@ How the app gets from this repository to Google Play ([ADR 173](../adr/173-the-a
 | [listing-en.md](listing-en.md), [listing-pl.md](listing-pl.md) | The store listing texts, one file per language: `listing-<code>.md` ([ADR 280](../adr/280-a-language-is-a-folder-of-lib-i18n-and-the-registry-lists-every-one.md)) |
 | [captions/](captions/) | Each language's words on the pictures, `captions/<code>.json`: the feature graphic's line (`feature`) and each screenshot's caption (`screenshots`); `captions.cjs` reads them |
 | [console-answers.md](console-answers.md) | The answers for Play Console's App content forms: Data safety, content rating, foreground service, App access |
-| [privacy.md](privacy.md) | The privacy policy (its URL goes in Play Console) |
+| [privacy.md](privacy.md) | The privacy policy of the Android and iPhone apps (its URL goes in Play Console) |
 | [delete-account.md](delete-account.md) | How an account is deleted (Play asks for this URL) |
 | [graphics/](graphics/) | The 512 × 512 icon and the 1024 × 500 feature graphic, English and Polish kept here (`make.cjs` draws one for every language with captions) |
 | [screenshots/](screenshots/) | The phone screenshots: `raw/` as the app shows them, `en/` and `pl/` with a caption kept here (`drive.cjs`, `caption.cjs`, which captions every language with captions) |

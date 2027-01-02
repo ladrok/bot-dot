@@ -44,7 +44,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(keep());
 });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name !== KEPT) await caches.delete(name);
+  for (const name of await caches.keys()) if (name !== KEPT && name !== self.AiNotice?.CACHE) await caches.delete(name);
   await self.clients.claim();
 })()));
 
@@ -119,18 +119,20 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = e.notification.data?.target || 'app';
   e.waitUntil((async () => {
-    if (e.action && await sendAnswer(e.notification.data, e.action)) return;
+    // Nothing goes to the bots before the AI notice is accepted (ai-notice.js): the page opens instead, says so and shows it.
+    const unsent = !!e.action && !await self.AiNotice.acceptedForWorker();
+    if (e.action && !unsent && await sendAnswer(e.notification.data, e.action)) return;
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const page = pages.find((c) => new URL(c.url).origin === self.location.origin);
     if (page) {
-      page.postMessage({ type: 'open', target });
+      page.postMessage({ type: 'open', target, ...(unsent ? { unsent } : {}) });
       return page.focus();
     }
-    return self.clients.openWindow(`/${hashOf(target)}`);
+    return self.clients.openWindow(`/${unsent ? '?unsent' : ''}${hashOf(target)}`);
   })());
 });
 
-if (typeof importScripts === 'function') importScripts('/push.js');
+if (typeof importScripts === 'function') importScripts('/push.js', '/ai-notice.js');
 
 // The push service renewed the subscription: botdot is given the new one.
 self.addEventListener('pushsubscriptionchange', (e) => {

@@ -1694,5 +1694,6 @@
   "Ask the Chief to fix it": "Den Stabschef um Hilfe bitten",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} konnte „{task}“ nicht abschließen. Was hat es gestoppt, und kannst du es beheben?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Dein Stabschef hat diesen vorgeschlagen. Prüfe die Adresse, gib seinen Schlüssel ein, falls er einen braucht, und tippe auf „Hinzufügen“.",
-  "Add by address": "Per Adresse hinzufügen"
+  "Add by address": "Per Adresse hinzufügen",
+  "Tap Continue on the notice in botdot first.": "Tippe zuerst in botdot beim Hinweis auf „Weiter“."
 }

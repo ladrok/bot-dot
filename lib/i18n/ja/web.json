@@ -2111,5 +2111,9 @@
   "Ask the Chief to fix it": "チーフに直してもらう",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}は「{task}」を完了できませんでした。何が原因で止まったのか、直せますか？",
   "Add by address": "アドレスで追加",
-  "Admin: update available": "管理者：アップデートがあります"
+  "Admin: update available": "管理者：アップデートがあります",
+  "Tap Continue on the notice in botdot first.": "先にbotdotのお知らせで「続ける」をタップしてください。",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "ボットは、あなたのメッセージやファイル、あなたのために読んだ内容を、使っているAIモデルのプロバイダーに送信します。ClaudeはAnthropic、ChatGPTはOpenAI、ほかにMistral、Google、またはあなたがbotdotに接続した別のプロバイダーです。サーバーでJevが有効な場合、その一部はOpenRouterとTypeSafeにも送信されます。音声会話では、話した内容と返信がElevenLabsにも送信されます。",
+  "Continue": "続ける",
+  "Not sent: {why}": "送信できませんでした：{why}"
 }

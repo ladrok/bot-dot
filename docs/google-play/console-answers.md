@@ -16,7 +16,7 @@ No, the app has no ads.
 
 - Name: `Demo server`
 - Username: `demo` (the sign-in page has only a code; Play's field needs a value). Password: the review demo code (ADR 216), typed in by the owner. It is not kept in this repository or in botdot's Vault.
-- Instructions: `botdot connects to the user's own botdot server. Open the app, enter https://demo.botdot.app and tap Connect. On the sign-in page, enter the password above under "Demo access code" and tap Open demo. Open the Chief of Staff and send a message: a bot replies in under a minute. Delete account (Settings) goes through every step on the demo account but keeps it, so the next reviewer can still sign in.`
+- Instructions: `botdot connects to the user's own botdot server. Open the app, enter https://demo.botdot.app and tap Connect. On the sign-in page, enter the password above under "Demo access code" and tap Open demo. Read the notice about data sent to AI providers and tap Continue. Open the Chief of Staff and send a message: a bot replies in under a minute. Delete account (Settings) goes through every step on the demo account but keeps it, so the next reviewer can still sign in.`
 - Before submitting: the demo server runs a release with #1465 (the demo account survives Delete account and Sign out everywhere), installed with `BOT_DOT_DEMO_CODE_SHA256`.
 
 ## Content rating (IARC questionnaire)

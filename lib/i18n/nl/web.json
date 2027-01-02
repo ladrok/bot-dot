@@ -2169,5 +2169,9 @@
   "Ask the Chief to fix it": "De Chef vragen het te herstellen",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} kon “{task}” niet afmaken. Wat hield het tegen, en kun je het oplossen?",
   "Add by address": "Toevoegen via adres",
-  "Admin: update available": "Beheer: update beschikbaar"
+  "Admin: update available": "Beheer: update beschikbaar",
+  "Tap Continue on the notice in botdot first.": "Tik in botdot eerst op Doorgaan onder de mededeling.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Je bots sturen je berichten, je bestanden en wat ze voor je lezen naar de provider van het AI-model dat ze gebruiken: Anthropic voor Claude, OpenAI voor ChatGPT, Mistral, Google of een andere provider die je aan botdot koppelt. Staat Jev aan op je server, dan gaat een deel ook naar OpenRouter en TypeSafe. In een spraakgesprek gaan wat je zegt en de antwoorden ook naar ElevenLabs.",
+  "Continue": "Doorgaan",
+  "Not sent: {why}": "Niet verstuurd: {why}"
 }

@@ -853,5 +853,7 @@
   "Ask the Chief to fix it": "Попросить Шефа исправить",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} не смог закончить «{task}». Что его остановило, и можешь ли ты это исправить?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Этот сервер предложил ваш Начальник штаба. Проверьте адрес, при необходимости укажите ключ и нажмите «Добавить».",
-  "Add by address": "Добавить по адресу"
+  "Add by address": "Добавить по адресу",
+  "Tap Continue on the notice in botdot first.": "Сначала нажмите «Продолжить» под уведомлением о данных в botdot.",
+  "Not now": "Не сейчас"
 }

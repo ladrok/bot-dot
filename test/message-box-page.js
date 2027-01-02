@@ -12,6 +12,8 @@ function loadMessageBox(ctx) {
     toast() {}, askFirst: async () => true, looksLikeSecret: () => false, matchMedia: () => ({ matches: false }), statusWords: (s) => `Status ${s}` };
   for (const [name, value] of Object.entries(stand)) if (vm.runInContext(`typeof ${name}`, ctx) === 'undefined') ctx[name] = value;
   const parts = { Quote: () => read('quote.js'), Mentions: () => read('mentions.js'), FileMentions: () => read('file-mentions.js'),
+    AiNotice: () => 'globalThis.AiNotice = { allow: async () => {} }',
+    sendBytes: () => cut('async function sendBytes', '// A message box grows'),
     messageKey: () => cut('const messageKey = ', '// Copy a whole message'),
     fileChipHTML: () => cut('const fmtSize = ', "// The owner's files on a message"), MessageBox: () => read('message-box.js') };
   for (const [name, code] of Object.entries(parts)) if (vm.runInContext(`typeof ${name}`, ctx) === 'undefined') vm.runInContext(code(), ctx);

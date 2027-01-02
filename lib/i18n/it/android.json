@@ -853,5 +853,7 @@
   "Ask the Chief to fix it": "Chiedi al Capo di risolverlo",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} non è riuscito a finire “{task}”. Cosa l'ha fermato, e puoi risolverlo?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Te l'ha suggerito il tuo Capo dello staff. Controlla l'indirizzo, aggiungi la chiave se serve, poi premi Aggiungi.",
-  "Add by address": "Aggiungi con indirizzo"
+  "Add by address": "Aggiungi con indirizzo",
+  "Tap Continue on the notice in botdot first.": "Tocca prima Continua nell'avviso in botdot.",
+  "Not now": "Non ora"
 }

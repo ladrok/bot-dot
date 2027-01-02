@@ -1318,5 +1318,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name}は今botdot上にあります。一部がまだコンピューター上に残っているかもしれません。",
   "A new version of botdot is available.": "botdotの新しいバージョンがあります。",
   "A new version of botdot has been available for {n} days.": { "other": "botdotの新しいバージョンが出てから{n}日たちました。" },
-  "To update this server, open Admin → Update on the web.": "このサーバーをアップデートするには、Web版で「管理者」→「Update」を開いてください。"
+  "To update this server, open Admin → Update on the web.": "このサーバーをアップデートするには、Web版で「管理者」→「Update」を開いてください。",
+  "Tap Continue on the notice in botdot first.": "先にbotdotのお知らせで「続ける」をタップしてください。"
 }

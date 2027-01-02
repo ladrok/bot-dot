@@ -89,13 +89,7 @@ const MessageBox = (() => {
         if (held.length >= 10) { toast(tr('Attach at most 10 files at a time.'), true); break; }
         const f = { key: Math.random().toString(36).slice(2), name: file.name, size: file.size, status: 'uploading' };
         held.push(f);
-        fetch(`/api/uploads?to=${encodeURIComponent(to)}`, {
-          method: 'POST',
-          headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
-          body: file,
-        }).then(async (r) => {
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(d.error || statusWords(r.status));
+        sendBytes(`/api/uploads?to=${encodeURIComponent(to)}`, file).then((d) => {
           Object.assign(f, d, { name: file.name, status: 'ready' });
         }).catch((e) => { f.status = 'failed'; toast(`${file.name}: ${e.message}`, true); }).finally(() => { f.redraw?.(); delete f.redraw; });
       }

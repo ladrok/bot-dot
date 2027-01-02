@@ -481,7 +481,7 @@ test('web: the box wired to the real senders keeps a failed message, in the Chie
 function reaching(reply) {
   const awayLine = element({}, { classes: ['hidden'] });
   const doc = element({ '.away-line': [awayLine] });
-  const ctx = vm.createContext({ ...words, ...finders(doc), fetch: (...a) => reply.now(...a), JSON, Object, Error, Promise, setTimeout: (f) => { f(); return 0; }, clearTimeout() {} });
+  const ctx = vm.createContext({ AiNotice: { allow: async () => {} }, ...words, ...finders(doc), fetch: (...a) => reply.now(...a), JSON, Object, Error, Promise, setTimeout: (f) => { f(); return 0; }, clearTimeout() {} });
   vm.runInContext(`${cut('const AWAY_AFTER_MS', 'function esc(s)')}\nthis.api = api;`, ctx);
   const send = (text) => ctx.api('/chief/chats/c1/messages', { method: 'POST', body: { text } });
   return { send, api: ctx.api, away: () => !awayLine.classList.contains('hidden') };

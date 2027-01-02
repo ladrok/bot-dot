@@ -2227,5 +2227,9 @@
   "Ask the Chief to fix it": "Pedir al Jefe que lo arregle",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} no pudo terminar “{task}”. ¿Qué lo detuvo y puedes arreglarlo?",
   "Add by address": "Añadir por dirección",
-  "Admin: update available": "Administración: actualización disponible"
+  "Admin: update available": "Administración: actualización disponible",
+  "Tap Continue on the notice in botdot first.": "Toca primero Continuar en el aviso de botdot.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Tus bots envían tus mensajes, tus archivos y lo que leen por ti al proveedor del modelo de IA que usan: Anthropic para Claude, OpenAI para ChatGPT, Mistral, Google u otro proveedor que conectes a botdot. Si tu servidor usa Jev, una parte también llega a OpenRouter y TypeSafe. En una conversación por voz, lo que dices y las respuestas también llegan a ElevenLabs.",
+  "Continue": "Continuar",
+  "Not sent: {why}": "No se envió: {why}"
 }

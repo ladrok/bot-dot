@@ -10,6 +10,8 @@ Already have a server? Open its address in your browser, the [desktop app](deskt
 2. In **Setup**, [connect one model](install-linux.md#connect-one-model). When **Model connected** appears, you can name your Chief of Staff. Leave the field blank to keep the default.
 3. Choose **Meet your Chief of Staff**. Try “Make a Board list called Shopping with leeks, potatoes and cheese.” This first request needs no connected apps. Open the [Board](#board) and ask the Chief to add another item.
 
+The first time you open botdot in a browser or app, a notice names the AI providers that get your messages and files. Choose **Continue** to start. On the web, in the desktop app and on Android, **Not now** leaves your chats readable, and the notice comes back when you send something.
+
 If you connected more than one provider, ask the Chief “Which model and provider will you use?” You can [choose a model for one bot or the whole account](#settings-model-and-reasoning-level).
 
 **Running the server?** At first sign-in, expand **Optional admin settings** in the browser to configure [Composio, boat.dev, Jev or Feedback](install-linux.md#optional-services). You can skip all four. Open **Admin** (the shield near **Settings**) or go to `/admin` on your server to [invite people, manage accounts and set up backups](install-linux.md#manage-your-server).

@@ -7,6 +7,8 @@ package dev.botdot.app.data
  * server's admin or operator chose it (TypeSafe on OpenRouter, ADR 082), and a voice conversation to ElevenLabs,
  * which hears the owner and reads the replies aloud (ADR 328, #2455). Accepted once on the device
  * ([Settings.setAiNoticeSeen]); the iPhone shows it once signed in, before any screen, and its share extension before it sends.
+ * Android shows it once signed in too, and again before what would go to a bot ([AiConsent]); the web page and the desktop
+ * app have their own copy (public/ai-notice.js, held to this one by test/ai-notice-web.test.js).
  */
 object AiNotice {
     /**
@@ -23,4 +25,31 @@ object AiNotice {
     @Throws(Exception::class)
     suspend fun asks(settings: Settings): Boolean = !settings.aiNoticeSeenNow()
 
+    val refused: String get() = tr("Tap Continue on the notice in botdot first.")
+
+    /**
+     * The requests that bring a bot nothing of the owner's: what an app sends by itself, settings, sign-ins, how things are
+     * laid out. Every other one that is not a GET or a DELETE waits for the notice: also /settings itself and a bot's own,
+     * which carry the instructions written there. The same list as QUIET of public/ai-notice.js.
+     */
+    private val QUIET = listOf(
+        Regex("""^/(presence|read|push|whats-new|setup|proxies|storage|backups|export|connectors|groups|cron|voice/key|voice/voices)(/|$)"""),
+        Regex("""^/settings/"""),
+        Regex("""^/vault(?!/requests/)"""),
+        Regex("""^/dashboard/(layout|refresh|live)$"""),
+        Regex("""^/dashboard/tiles/[^/]+/(move|size)$"""),
+        Regex("""^/bots/[^/]+/computer(/desktop|/move)?$"""),
+        Regex("""^/computer/"""),
+        Regex("""^/company/layout$"""),
+        Regex("""/(rating|dismiss|stop|stop-here|chief-chat|choices-dismissed|data|board|discard|versions/\d+)$"""),
+    )
+    private val ROOM_MESSAGE = Regex("""^/front-door/rooms/[^/]+/messages$""")
+
+    /** Whether a request ([address] on the botdot server, "/api/…" or "/front-door/…") takes something to the bots. */
+    fun sends(method: String, address: String): Boolean {
+        if (method.uppercase() in setOf("GET", "HEAD", "DELETE")) return false
+        val path = address.substringBefore('?')
+        if (path.startsWith("/api/")) return QUIET.none { it.containsMatchIn(path.removePrefix("/api")) }
+        return ROOM_MESSAGE.matches(path)
+    }
 }

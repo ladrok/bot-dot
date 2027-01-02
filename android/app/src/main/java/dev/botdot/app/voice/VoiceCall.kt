@@ -34,6 +34,7 @@ import dev.botdot.app.data.VoiceConversation
 import dev.botdot.app.data.VoiceDraft
 import dev.botdot.app.data.VoiceInfo
 import dev.botdot.app.data.VoiceLine
+import dev.botdot.app.data.ApiException
 import dev.botdot.app.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -99,6 +100,14 @@ class VoiceCall(
     val on: Boolean get() = conversation != null
 
     fun start() {
+        scope.launch {
+            // The AI notice first, before the microphone opens (AiConsent).
+            try { app.aiConsent.ask() } catch (e: ApiException) { say(e.message.orEmpty()); return@launch }
+            begin()
+        }
+    }
+
+    private fun begin() {
         if (conversation != null) return
         val c = VoiceConversation(scope, app.voice.ports(send), chat, drafts, lines, now = { System.currentTimeMillis() })
         conversation = c

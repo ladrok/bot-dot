@@ -2111,5 +2111,9 @@
   "Ask the Chief to fix it": "请幕僚长修复",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
   "Add by address": "通过地址添加",
-  "Admin: update available": "管理：有可用更新"
+  "Admin: update available": "管理：有可用更新",
+  "Tap Continue on the notice in botdot first.": "请先在 botdot 的数据说明中点按“继续”。",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "机器人会把你的消息、文件以及它们为你读取的内容发送给所用 AI 模型的服务商：Claude 对应 Anthropic，ChatGPT 对应 OpenAI，还有 Mistral、Google，或你连接到 botdot 的其他服务商。如果你的服务器启用了 Jev，部分内容也会发送给 OpenRouter 和 TypeSafe。在语音对话中，你说的话和回复也会发送给 ElevenLabs。",
+  "Continue": "继续",
+  "Not sent: {why}": "未发送：{why}"
 }

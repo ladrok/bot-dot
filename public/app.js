@@ -126,6 +126,7 @@ const statusWords = (status) => status === 401 ? tr('Sign in again, then try onc
 
 async function api(path, opts = {}) {
   const unreached = () => Object.assign(new Error(tr("Can't reach botdot.")), { unreached: true });
+  if (opts.method) await AiNotice.allow(opts.method, `/api${path}`); // who gets it, before anything goes to a bot (ai-notice.js)
   let res;
   try {
     res = await fetch(`/api${path}`, {
@@ -153,6 +154,15 @@ async function api(path, opts = {}) {
       typeof data.state === 'string' ? { state: data.state } : {});
   }
   return data;
+}
+
+// A file's bytes to botdot, for a bot: what it answered, or the sentence of its refusal.
+async function sendBytes(address, file) {
+  await AiNotice.allow('POST', address);
+  const r = await fetch(address, { method: 'POST', headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }, body: file });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || statusWords(r.status));
+  return d;
 }
 
 // A message box grows with its text up to `cap` px. scrollHeight is a whole number but the text's height is not

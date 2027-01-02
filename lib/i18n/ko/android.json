@@ -807,5 +807,7 @@
   "Ask the Chief to fix it": "비서실장에게 고쳐 달라고 하기",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name}이(가) “{task}”을(를) 끝내지 못했어요. 무엇 때문에 멈췄는지, 고칠 수 있나요?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "비서실장이 추천한 서버예요. 주소를 확인하고 필요하면 키를 넣은 뒤 추가를 누르세요.",
-  "Add by address": "주소로 추가"
+  "Add by address": "주소로 추가",
+  "Tap Continue on the notice in botdot first.": "먼저 botdot 안내 화면에서 '계속'을 탭하세요.",
+  "Not now": "나중에"
 }

@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('vm');
-const { read, esc, words } = require('./web-page');
+const { read, cut, esc, words } = require('./web-page');
 
 const LIST = {
   root: 'server', path: '', more: 0, readOnly: false,
@@ -36,8 +36,9 @@ function page({ storage, answers = {}, features = ['files-explorer', 'document-v
     esc, toast: (t, bad) => toasts.push([t, !!bad]), askFirst: async (t) => { asked.push(t); return confirmed; }, askName: async (t) => { asked.push(t); return prompted; },
     fmtSize: (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`),
     state: { features, bots, computers }, Date, encodeURIComponent, setTimeout, clearTimeout, localStorage: storage || { getItem: () => null, setItem() {} },
-    matchMedia: () => ({ matches: false }), fetch, ...(document ? { document } : {}), ...words,
+    matchMedia: () => ({ matches: false }), fetch, statusWords: String, AiNotice: { allow: async () => {} }, ...(document ? { document } : {}), ...words,
   });
+  vm.runInContext(cut('async function sendBytes', '// A message box grows'), ctx);
   vm.runInContext(`${read('files.js')}\nthis.Files = Files;`, ctx);
   return { F: ctx.Files, calls, toasts, asked };
 }

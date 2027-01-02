@@ -13,6 +13,7 @@ const push = require('../lib/push');
 const apns = require('../lib/apns');
 const { startServer, feed, waitFor } = require('./helpers');
 const { read, cut, esc } = require('./web-page');
+const AiNotice = require('../public/ai-notice.js');
 const KEYED = 'answer-key-one';
 
 const SW = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
@@ -196,7 +197,8 @@ test('the seal of an iPhone holds the answers and their key', () => {
 
 // ---------- the web page's worker ----------
 
-function worker({ pages = [], maxActions, fetchImpl } = {}) {
+// `accepted`: the version of the AI notice this browser accepted, as the page left it for the worker (public/ai-notice.js).
+function worker({ pages = [], maxActions, fetchImpl, accepted = AiNotice.VERSION } = {}) {
   const on = {};
   const shown = [];
   const opened = [];
@@ -208,7 +210,9 @@ function worker({ pages = [], maxActions, fetchImpl } = {}) {
     registration: { showNotification: async (title, opts) => { shown.push({ title, ...opts }); } },
     clients: { claim: async () => {}, matchAll: async () => pages, openWindow: async (url) => { opened.push(url); } },
     Notification: { maxActions },
+    caches: { match: async (_, { cacheName }) => (cacheName === AiNotice.CACHE && accepted ? { text: async () => String(accepted) } : undefined) },
   };
+  vm.runInNewContext(read('ai-notice.js'), { globalThis: self });
   const fetchStandIn = fetchImpl || (async (url, opts) => { sent.push({ url, ...opts, body: JSON.parse(opts.body) }); return { ok: true, status: 201 }; });
   vm.runInNewContext(SW, { self, URL, fetch: fetchStandIn, Notification: self.Notification, JSON, Promise });
   const fire = async (type, e) => { let done; on[type]({ ...e, waitUntil: (p) => { done = p; } }); await done; };
@@ -261,6 +265,23 @@ test('an answer that did not go opens the chat, where its buttons are', async ()
   await taken.fire('push', pushOf({ answers: ['Yes', 'No'], answerKey: KEYED }));
   await taken.fire('notificationclick', { action: 'answer:0', notification: { data: taken.shown[0].data, close() {} } });
   assert.deepEqual(taken.opened, [], 'a 200 is the key taken before: the answer is in the chat');
+});
+
+test('before the AI notice is accepted an answer is not sent: the chat opens, and the page is told why', async () => {
+  for (const accepted of [0, AiNotice.VERSION - 1]) {
+    const page = { url: 'https://botdot.example/', postMessage: (m) => told.push({ ...m }), focus: async () => {} };
+    const told = [];
+    const w = worker({ maxActions: 2, accepted, pages: [page] });
+    await w.fire('push', pushOf({ answers: ['Yes', 'No'], answerKey: KEYED }));
+    await w.fire('notificationclick', { action: 'answer:0', notification: { data: w.shown[0].data, close() {} } });
+    assert.deepEqual(w.sent, []);
+    assert.deepEqual(told, [{ type: 'open', target: 'chief:c1', unsent: true }]);
+    await w.fire('notificationclick', { action: '', notification: { data: w.shown[0].data, close() {} } });
+    assert.deepEqual(told[1], { type: 'open', target: 'chief:c1' }, 'a tap on the notification itself opens it as before');
+    const closed = worker({ maxActions: 2, accepted });
+    await closed.fire('notificationclick', { action: 'answer:0', notification: { data: w.shown[0].data, close() {} } });
+    assert.deepEqual(closed.opened, ['/?unsent#chief/c1'], 'no page open: the new one is told in its address');
+  }
 });
 
 test('a tap on the notification itself, and an action it has no answer for, is a tap as before', async () => {

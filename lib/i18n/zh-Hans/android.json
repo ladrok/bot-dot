@@ -807,5 +807,7 @@
   "Ask the Chief to fix it": "请幕僚长修复",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "这是幕僚长推荐的。请检查地址，如需密钥就填上，然后点“添加”。",
-  "Add by address": "通过地址添加"
+  "Add by address": "通过地址添加",
+  "Tap Continue on the notice in botdot first.": "请先在 botdot 的数据说明中点按“继续”。",
+  "Not now": "暂不"
 }

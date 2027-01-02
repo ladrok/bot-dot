@@ -95,6 +95,7 @@ import dev.botdot.app.data.groupOfChat
 import dev.botdot.app.data.tr
 import dev.botdot.app.feed.FeedService
 import dev.botdot.app.feed.Notifier
+import dev.botdot.app.ui.AiNoticeDialog
 import dev.botdot.app.ui.BoatScreen
 import dev.botdot.app.ui.BotChatScreen
 import dev.botdot.app.ui.BotSettingsScreen
@@ -353,6 +354,11 @@ class MainActivity : ComponentActivity() {
                     val b = botsNow ?: return@LaunchedEffect
                     launch(app.notifying) { app.notifier.syncConversations(b, groupsNow) }
                 }
+                // Who gets what you send (AiNotice): over every screen once this phone is signed in (its bots were read), and again when something would go to a bot before it is accepted.
+                val signedIn = botsNow != null && server != null && server != "…" && signInFor != server && pausedFor != server && route != null && route != "connect" && route != "sign-in"
+                LaunchedEffect(signedIn) { if (signedIn) app.aiConsent.start() }
+                val notice by app.aiConsent.asking.collectAsState()
+                if (notice != null) AiNoticeDialog(onContinue = { app.scope.launch { app.aiConsent.accept() } }, onLater = { app.aiConsent.later() })
                 val projects = Spaces.projects(features, projectList, companyHeld?.company)
                 val projectIds = projects.map { it.id }
                 val spaceList = remember(projects, botsNow, waitingNow, groupsNow, needsHeld) { Spaces.list(projects, botsNow.orEmpty(), waitingNow, groupsNow.orEmpty(), needsHeld) }

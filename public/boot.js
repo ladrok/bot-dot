@@ -94,6 +94,11 @@ async function layoutKnown() {
   await state.companyRead;
 }
 setTimeout(endBoot, BOOT_CAP_MS);
+// An answer tapped in a notification before the AI notice was accepted: the worker did not send it (sw.js), its chat is opened.
+function sayUnsent() {
+  AiNotice.ask();
+  toast(tr('Not sent: {why}', { why: AiNotice.refused() }), true); // over the notice
+}
 
 (async () => {
   // What the first view needs is asked for at once and side by side (#1103), and each is awaited only where it is used:
@@ -138,7 +143,12 @@ setTimeout(endBoot, BOOT_CAP_MS);
     setView(known ? view : space, routeSub({ view, sub }));
     if (!known) showList(); // phones start on the contact list
   }
-  if (!needsSetup) showWhatsNew(); // after an update: what changed, once (whats-new.js)
+  if (new URLSearchParams(location.search).has('unsent')) { // opened by such a tap (sw.js); said once
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    sayUnsent();
+  }
+  const noticed = AiNotice.start(); // who gets what you send (ai-notice.js), before the rest; the chats load behind it
+  if (!needsSetup) noticed.then(showWhatsNew); // after an update: what changed, once (whats-new.js)
   if (needsSetup) endBoot(); else layoutKnown().finally(endBoot); // setup needs no projects
   state.routed = true; // from now on the address opens what it names (the listener above)
   // No time zone of its own yet (#756): the botdot takes this device's, once, so bots say times in the owner's time.
@@ -166,7 +176,10 @@ setTimeout(endBoot, BOOT_CAP_MS);
   // of them opens what it is about.
   if (state.features.includes('web-push') && Push.supported(window)) {
     Push.again(window, api);
-    Push.onTap(window, openTarget);
+    Push.onTap(window, (target, { unsent } = {}) => {
+      openTarget(target);
+      if (unsent) sayUnsent();
+    });
   }
   // A click on one of the desktop app's notifications (ADR 138): the app posts the target to this window itself.
   addEventListener('message', (e) => { if (e.source === window && e.origin === location.origin && e.data?.type === 'open') openTarget(e.data.target); });

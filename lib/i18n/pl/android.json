@@ -1716,5 +1716,6 @@
   "Ask the Chief to fix it": "Poproś Szefa o naprawę",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} nie dokończył „{task}”. Co go zatrzymało i czy możesz to naprawić?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Twój Szef sztabu zaproponował ten serwer. Sprawdź adres, wpisz jego klucz, jeśli go potrzebuje, i naciśnij Dodaj.",
-  "Add by address": "Dodaj przez adres"
+  "Add by address": "Dodaj przez adres",
+  "Tap Continue on the notice in botdot first.": "Najpierw stuknij Dalej pod informacją o danych w botdot."
 }

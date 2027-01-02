@@ -487,11 +487,7 @@ const Files = (() => {
 
   // ---------- uploads ----------
 
-  async function sendFile(c, place, dir, file, made = false) {
-    const r = await fetch(`/api${at(c, 'upload', dir, place)}${made ? '&folders=1' : ''}`, { method: 'POST', headers: { 'X-Bot-Dot': '1', 'X-File-Name': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }, body: file });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || statusWords(r.status));
-  }
+  const sendFile = (c, place, dir, file, made = false) => sendBytes(`/api${at(c, 'upload', dir, place)}${made ? '&folders=1' : ''}`, file);
   // `spot`: the place and folder the files were picked for, where every one of them goes.
   async function upload(c, files, spot = spotOf(c)) {
     if (files.length > MAX_FILES) toast(tr('Upload at most {n} files at a time.', { n: MAX_FILES }), true);

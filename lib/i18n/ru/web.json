@@ -2227,5 +2227,9 @@
   "Ask the Chief to fix it": "Попросить Шефа исправить",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} не смог закончить «{task}». Что его остановило, и можешь ли ты это исправить?",
   "Add by address": "Добавить по адресу",
-  "Admin: update available": "Админ-панель: доступно обновление"
+  "Admin: update available": "Админ-панель: доступно обновление",
+  "Tap Continue on the notice in botdot first.": "Сначала нажмите «Продолжить» под уведомлением о данных в botdot.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "Ваши боты отправляют ваши сообщения, файлы и то, что они для вас читают, провайдеру используемой ИИ-модели: Anthropic для Claude, OpenAI для ChatGPT, Mistral, Google или другому провайдеру, которого вы подключите к botdot. Если на вашем сервере включён Jev, часть данных передаётся также OpenRouter и TypeSafe. В голосовом разговоре то, что вы говорите, и ответы передаются также ElevenLabs.",
+  "Continue": "Продолжить",
+  "Not sent: {why}": "Не отправлено: {why}"
 }

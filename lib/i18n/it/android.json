@@ -399,7 +399,7 @@
   "Maximum": "Massimo",
   "Your account is being deleted.": "Il tuo account è in corso di eliminazione.",
   "Your account is deleted.": "Il tuo account è stato eliminato.",
-  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.": "I tuoi bot inviano i tuoi messaggi, i file e ciò che leggono per te al provider del modello di IA che usano: Anthropic per Claude, OpenAI per ChatGPT, Mistral, Google o un altro provider che colleghi a botdot. Se sul tuo server è attivo Jev, una parte va anche a OpenRouter e TypeSafe. In una conversazione vocale, ciò che dici e le risposte vanno anche a ElevenLabs.",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.": "I tuoi bot inviano i tuoi messaggi, i file e ciò che leggono per te al provider del modello di IA che usano: Anthropic per Claude, OpenAI per ChatGPT, Mistral, Google o un altro provider che colleghi a botdot. Il lavoro in background, come decidere chi risponde in un gruppo o rivedere la memoria di un bot, può andare al provider di un altro modello del tuo account. Se sul tuo server è attivo Jev, una parte va anche a OpenRouter e TypeSafe. Ciò che un bot legge o fa in un'app che colleghi con Composio passa da Composio, anche nelle attività pianificate e quando il tuo server controlla l'app da solo. In una conversazione vocale, ciò che dici e le risposte vanno anche a ElevenLabs.",
   "Not sent. Open botdot and tap Continue on the notice first.": "Non inviato. Apri botdot e tocca prima Continua nell'avviso.",
   "Continue": "Continua",
   "Can't reach botdot. Check the connection, or Tailscale if you use it. ({why})": "botdot non è raggiungibile. Controlla la connessione, o Tailscale se lo usi. ({why})",
@@ -853,5 +853,7 @@
   "Ask the Chief to fix it": "Chiedi al Capo di risolverlo",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} non è riuscito a finire “{task}”. Cosa l'ha fermato, e puoi risolverlo?",
   "Your Chief of Staff suggested this one. Check the address, add its key if it needs one, then press Add.": "Te l'ha suggerito il tuo Capo dello staff. Controlla l'indirizzo, aggiungi la chiave se serve, poi premi Aggiungi.",
-  "Add by address": "Aggiungi con indirizzo"
+  "Add by address": "Aggiungi con indirizzo",
+  "Tap Continue on the notice in botdot first.": "Tocca prima Continua nell'avviso in botdot.",
+  "Not now": "Non ora"
 }

@@ -161,7 +161,7 @@ test('the policy and the Play answers name the provider of every engine, who get
   // The owner's decision of 2 January 2027: not declared as shared, on both of Google's exceptions, once Android shows the notice.
   const all = read('console-answers.md');
   for (const words of [/\*\*Not declared as shared \(the owner's decision, 2 January 2027\)/, /\*\*An action the user starts and expects/, /\*\*A prominent in-app disclosure and consent\*\*/,
-    /do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks/, /timed reads through Composio are the less certain part[^\n]*does not name Composio/]) assert.match(all, words);
+    /do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks/, /the AI notice, which names the AI providers, OpenRouter, TypeSafe and Composio\./, /timed reads through Composio, and an action [^\n]*rest on the notice, which says that Composio gets them/]) assert.match(all, words);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {

@@ -66,6 +66,7 @@ test('the voice conversation\'s audio is declared, and the answers and the AI no
   assert.match(manifest, declared('AudioData'));
   assert.match(read('connect-answers.md'), /\| User Content → Audio Data [^\n]*ElevenLabs[^\n]*\| `NSPrivacyCollectedDataTypeAudioData` \| Yes \| No \| App Functionality \|/);
   const notice = fs.readFileSync(path.join(__dirname, '../android/shared/src/commonMain/kotlin/dev/botdot/app/data/AiNotice.kt'), 'utf8');
+  assert.match(notice, /tr\("[^"]*Background work, [^"]* can go to the provider of another model of your account\./, 'a bot on another provider still has its memory reviewed by the account\'s (lib/bots.js, reviewLlm)');
   assert.match(notice, /tr\("[^"]*In a voice conversation, what you say and the replies also go to ElevenLabs\."\)/, 'the 5.1.2(i) notice names ElevenLabs');
 });
 
@@ -81,7 +82,7 @@ test('the AI notice names the provider of every engine, in every language, and s
   const texts = Object.fromEntries(LANGUAGES.map((code) => [code, JSON.parse(fs.readFileSync(path.join(__dirname, '../lib/i18n', code, 'android.json'), 'utf8'))[text]]));
   const row = read('README.md').split('\n').find((l) => l.startsWith('| 5.1.2(i) '));
   for (const [where, said] of Object.entries({ en: text, ...texts, 'the App Review row': row })) {
-    for (const company of [...Object.values(PROVIDERS), ...JEV, 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
+    for (const company of [...Object.values(PROVIDERS), ...JEV, 'Composio', 'ElevenLabs']) assert.ok(said?.includes(company), `${where}: ${company}`);
   }
 });
 

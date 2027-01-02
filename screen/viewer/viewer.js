@@ -105,6 +105,12 @@ addEventListener('message', (e) => {
 
 setState('starting');
 connect();
-setupDrop({ allowed: () => !viewOnly });
+// The web page that holds this one in a frame asks with its AI notice; in a tab of its own, this page only reads the answer.
+const consent = async () => {
+  if (parent.AiNotice) return parent.AiNotice.ask();
+  await import('/ai-notice.js');
+  return globalThis.AiNotice.accepted();
+};
+setupDrop({ allowed: () => !viewOnly, consent });
 // The page that holds the viewer may remove it: close the connection with it.
 addEventListener('pagehide', () => { clearTimeout(retry); transport?.disconnect(); });

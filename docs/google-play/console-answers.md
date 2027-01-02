@@ -16,7 +16,7 @@ No, the app has no ads.
 
 - Name: `Demo server`
 - Username: `demo` (the sign-in page has only a code; Play's field needs a value). Password: the review demo code (ADR 216), typed in by the owner. It is not kept in this repository or in botdot's Vault.
-- Instructions: `botdot connects to the user's own botdot server. Open the app, enter https://demo.botdot.app and tap Connect. On the sign-in page, enter the password above under "Demo access code" and tap Open demo. Open the Chief of Staff and send a message: a bot replies in under a minute. Delete account (Settings) goes through every step on the demo account but keeps it, so the next reviewer can still sign in.`
+- Instructions: `botdot connects to the user's own botdot server. Open the app, enter https://demo.botdot.app and tap Connect. On the sign-in page, enter the password above under "Demo access code" and tap Open demo. Read the notice about data sent to AI providers and tap Continue. Open the Chief of Staff and send a message: a bot replies in under a minute. Delete account (Settings) goes through every step on the demo account but keeps it, so the next reviewer can still sign in.`
 - Before submitting: the demo server runs a release with #1465 (the demo account survives Delete account and Sign out everywhere), installed with `BOT_DOT_DEMO_CODE_SHA256`.
 
 ## Content rating (IARC questionnaire)
@@ -69,11 +69,11 @@ Not collected: location, contacts, calendar, health, financial info, web history
 **Not declared as shared (the owner's decision, 2 January 2027): what the server sends to AI providers, OpenRouter, TypeSafe and Composio.** Google counts a transfer from the developer's server to a third party as sharing, but leaves out two kinds, and the decision rests on both:
 
 - **An action the user starts and expects to share data:** a message to a bot on a model they chose, or an action in an app they connected through Composio.
-- **A prominent in-app disclosure and consent** that meet Google's User Data policy: the AI notice, which names the AI providers, OpenRouter and TypeSafe. This is the basis for what no single action of the user starts: background work (such as scheduled jobs, who answers in a group, a group's notes and the weekly memory review) and what Jev is asked.
+- **A prominent in-app disclosure and consent** that meet Google's User Data policy: the AI notice, which names the AI providers, OpenRouter, TypeSafe and Composio. This is the basis for what no single action of the user starts: background work (such as scheduled jobs, who answers in a group, a group's notes and the weekly memory review), what Jev is asked, the timed reads through Composio, and what a bot does in such an app in a scheduled job.
 
 **Before submitting:** do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks. Google's form covers every version on those tracks; one that is only on internal testing needs no form.
 
-The timed reads through Composio are the less certain part: no single action of the user starts each one, and the notice does not name Composio. They rest only on the user having connected the app. The same goes for an action in such an app that a bot takes in a scheduled job.
+The timed reads through Composio, and an action in such an app that a bot takes in a scheduled job, start without a single action of the user. They rest on the notice, which says that Composio gets them, and on the user having connected the app.
 
 ## Foreground service (Android 14+)
 

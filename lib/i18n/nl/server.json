@@ -1328,5 +1328,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} staat nu op botdot. Een deel staat misschien nog op de computer.",
   "A new version of botdot is available.": "Er is een nieuwe versie van botdot beschikbaar.",
   "A new version of botdot has been available for {n} days.": { "one": "Er is al {n} dag een nieuwe versie van botdot beschikbaar.", "other": "Er is al {n} dagen een nieuwe versie van botdot beschikbaar." },
-  "To update this server, open Admin → Update on the web.": "Open Beheer → Update in de browser om deze server bij te werken."
+  "To update this server, open Admin → Update on the web.": "Open Beheer → Update in de browser om deze server bij te werken.",
+  "Tap Continue on the notice in botdot first.": "Tik in botdot eerst op Doorgaan onder de mededeling."
 }

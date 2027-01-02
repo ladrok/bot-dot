@@ -1318,5 +1318,6 @@
   "{name} is on botdot now. Some of it may still be on the computer.": "{name} 现在在 botdot 上。电脑上可能还留有一部分。",
   "A new version of botdot is available.": "botdot 有新版本可用。",
   "A new version of botdot has been available for {n} days.": { "other": "botdot 新版本已发布 {n} 天。" },
-  "To update this server, open Admin → Update on the web.": "要更新这台服务器，请在网页版中打开“管理”→“Update”。"
+  "To update this server, open Admin → Update on the web.": "要更新这台服务器，请在网页版中打开“管理”→“Update”。",
+  "Tap Continue on the notice in botdot first.": "请先在 botdot 的数据说明中点按“继续”。"
 }

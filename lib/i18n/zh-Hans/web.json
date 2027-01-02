@@ -2111,5 +2111,9 @@
   "Ask the Chief to fix it": "请幕僚长修复",
   "{name} couldn't finish “{task}”. What stopped it, and can you fix it?": "{name} 没能完成“{task}”。是什么让它停下的，你能修复吗？",
   "Add by address": "通过地址添加",
-  "Admin: update available": "管理：有可用更新"
+  "Admin: update available": "管理：有可用更新",
+  "Tap Continue on the notice in botdot first.": "请先在 botdot 的数据说明中点按“继续”。",
+  "Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. Background work, such as deciding who answers in a group or reviewing a bot's memory, can go to the provider of another model of your account. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. What a bot reads or does in an app you connect through Composio goes through Composio, also in scheduled jobs and when your server checks the app by itself. In a voice conversation, what you say and the replies also go to ElevenLabs.": "机器人会把你的消息、文件以及它们为你读取的内容发送给所用 AI 模型的服务商：Claude 对应 Anthropic，ChatGPT 对应 OpenAI，还有 Mistral、Google，或你连接到 botdot 的其他服务商。后台工作（例如决定群组里由谁回答，或整理机器人的记忆）的内容可能会发送给你账号中其他模型的服务商。如果你的服务器启用了 Jev，部分内容也会发送给 OpenRouter 和 TypeSafe。机器人在你通过 Composio 连接的应用中读取的内容和执行的操作都会经过 Composio，包括在定时任务中，以及你的服务器自行检查该应用时。在语音对话中，你说的话和回复也会发送给 ElevenLabs。",
+  "Continue": "继续",
+  "Not sent: {why}": "未发送：{why}"
 }

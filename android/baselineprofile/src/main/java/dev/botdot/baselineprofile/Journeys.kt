@@ -17,6 +17,7 @@ fun MacrobenchmarkScope.usualSteps() {
     if (server != null && device.wait(Until.hasObject(By.text("Connect")), 3_000)) {
         device.findObject(By.clazz("android.widget.EditText"))?.text = server
         device.findObject(By.text("Connect"))?.click()
+        device.wait(Until.findObject(By.text("Continue")), 10_000)?.click() // the AI notice, once on a phone
     }
     // The list: its Search button shows once it's there; then a moment for what it shows to come in (rows move meanwhile).
     if (!device.wait(Until.hasObject(By.desc("Search")), 10_000)) return

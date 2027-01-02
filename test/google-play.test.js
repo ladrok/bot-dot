@@ -164,6 +164,13 @@ test('the policy and the Play answers name the provider of every engine, who get
     /do not submit the form with this left out until the Android version that shows the AI notice is live, and no version without it is still distributed on the production, open or closed testing tracks/, /timed reads through Composio are the less certain part[^\n]*does not name Composio/]) assert.match(all, words);
 });
 
+test('Data safety says where the username of a saved login goes, and promises no more about its password than is true', () => {
+  const answers = read('console-answers.md');
+  assert.match(answers, /\| Personal info → Email address [^\n]*"Username or email"/);
+  const where = answers.slice(answers.indexOf('\n**Email address** is there'), answers.indexOf('\n**Analytics** is there'));
+  for (const words of [/Bitwarden/, /additional sites/, /script job, a Board tile, a project's card/, /boat\.dev/, /another server/, /AI model provider[^\n]*Chief of Staff/, /off-site backup[^\n]*, encrypted before it leaves/, /not a guarantee/]) assert.match(where, words);
+});
+
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {
   const answers = read('console-answers.md');
   assert.match(answers, /`https:\/\/botdot\.app\/privacy`/);

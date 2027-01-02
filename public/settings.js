@@ -1242,6 +1242,7 @@ async function signOutVia(route) {
   try { res = await fetch(route, { method: 'POST', headers: { 'X-Bot-Dot': '1' } }); } catch { toast(tr("Can't reach botdot."), true); return; }
   if (res.ok || res.status === 401) {
     if (typeof Push !== 'undefined') Push.disconnect(window);
+    feedbackDraft = null; // the browser's Back can bring this page back as it was
     location.assign('/sign-in');
     return;
   }
@@ -1463,13 +1464,17 @@ const FEEDBACK_SHOTS = { max: 3, bytes: 5 * 1024 * 1024, types: ['image/png', 'i
 let feedbackDevelopers = false; // whether it goes to botdot's developers (its session's feedbackTo, ADR 259, #1566)
 let feedbackShots = false; // whether the front door takes screenshots (its session's feedbackScreenshots)
 let feedbackReports = false; // whether it lists the owner's reports, My reports (its session's feedbackReports, #1568)
-let feedbackDraft = null; // what was typed when the owner went to My reports, or closed the form at the question about a new reader (`asks`): the form comes back with it
+// The report the owner left unsent: at My reports, at the question about a new reader, or after a Send that did not go,
+// or not yet. The form comes back with it. It carries the reader it was written for (`to`), and a form asks whenever
+// that isn't the reader now, whatever happened in between (feedbackAsks).
+let feedbackDraft = null;
+const feedbackGoesTo = () => (feedbackDevelopers ? 'developers' : 'admin');
 // Who reads it, as the form says it.
 const feedbackReader = () => (feedbackDevelopers ? tr("botdot's developers read it. Its text may be published without personal details; screenshots never are. Also sent: which app you use, botdot's version and a random id. A self-hosted machine adds its own random token, a managed one your account's name and the time.")
   : feedbackShots ? tr("The admin of this machine reads it and sees each screenshot whole, as it is. Also sent: your account's name, the time, which app you use and botdot's version.")
   : tr("The admin of this machine reads it. Also sent: your account's name, the time, which app you use and botdot's version."));
 function openFeedback() {
-  const draft = feedbackDraft;
+  const report = feedbackDraft || { to: feedbackGoesTo(), kind: FEEDBACK_KINDS[0][0], text: '', files: [], tried: false, sending: false, sent: false };
   feedbackDraft = null;
   const m = openModal(`
     <form id="feedback-form" autocomplete="off">
@@ -1492,35 +1497,34 @@ function openFeedback() {
         <button class="btn primary" id="feedback-send">${tr('Send')}</button>
       </div>
     </form>`);
-  m._shots = [];
-  const report = m._feedbackReport = { sent: false }; // a report that went is not kept as a draft
-  m._feedbackAsks = false; // whether it asks about a new reader (feedbackMoved)
-  m._feedbackTo = feedbackDevelopers ? 'developers' : 'admin'; // the reader this form names, sent with the report
+  const shots = m._shots = feedbackShots ? report.files.map((file) => ({ file, url: URL.createObjectURL(file) })) : [];
+  m._feedbackReport = report;
+  m._feedbackTo = feedbackGoesTo(); // the reader this form names, sent with the report
   const f = $('#feedback-form', m);
-  if (draft) { f.text.value = draft.text; for (const r of $$('input[name="kind"]', m)) r.checked = r.value === draft.kind; }
+  if (report.text) f.text.value = report.text;
+  for (const r of $$('input[name="kind"]', m)) r.checked = r.value === report.kind;
+  const moved = $('#feedback-moved', m);
   const mine = $('#feedback-mine', m);
   let left = false; // for My reports, which kept it already
-  const keep = () => { if (!report.sent) feedbackDraft = { kind: f.kind.value, text: f.text.value, asks: m._feedbackAsks, report }; };
+  const keep = () => { if (!report.sent) feedbackDraft = Object.assign(report, { kind: f.kind.value, text: f.text.value, files: shots.map((s) => s.file) }); };
   if (mine) mine.onclick = () => { keep(); left = true; m.close(); openMyReports(); };
   f.onsubmit = (e) => { e.preventDefault(); sendFeedback(m); };
-  // The yes to a new reader: Send works only while it is ticked.
-  const yes = $('#feedback-yes', m);
-  yes.onchange = () => { $('#feedback-send', m).disabled = !yes.checked; };
+  $('#feedback-yes', m).onchange = () => drawFeedbackState(m);
   const add = $('#feedback-add', m), input = $('#feedback-file', m);
   if (add && input) {
     add.onclick = () => input.click();
     input.onchange = () => { addFeedbackShots(m, [...input.files]); input.value = ''; };
   }
-  // The form comes back with the question it was left at, not with a Send that goes to the new reader unasked.
-  if (draft?.asks) { feedbackMoved(m, m._feedbackTo, true); $('#feedback-send', m).disabled = true; }
-  // The previews' addresses are let go with the form. Closed at the question (a no, maybe), it keeps what was typed. A
-  // browser tells of a close a moment later: that of the dialog before this form is not this form's.
+  if (report.to !== m._feedbackTo) feedbackAsks(m);
+  drawFeedbackState(m);
+  // The previews' addresses are let go with the form. Closed at the question (a no, maybe) or after a Send that did
+  // not go, or not yet, it keeps what was typed. A browser tells of a close a moment later: that of the dialog before this form is not
+  // this form's.
   const closed = () => {
     if (m.open && $('#feedback-form', m) === f) return;
     m.removeEventListener('close', closed);
-    if (m._feedbackAsks && !left) keep();
-    for (const s of m._shots) URL.revokeObjectURL(s.url);
-    m._shots = [];
+    if (!left && (report.tried || !moved.classList.contains('hidden'))) keep();
+    for (const s of shots) URL.revokeObjectURL(s.url);
   };
   m.addEventListener('close', closed);
 }
@@ -1546,14 +1550,15 @@ function drawFeedbackShots(m) {
   if (!box) return;
   box.classList.toggle('hidden', !m._shots.length);
   box.innerHTML = m._shots.map((s, i) => `<span class="feedback-shot"><img src="${esc(s.url)}" alt="${esc(tr('Screenshot {n}', { n: i + 1 }))}"><button type="button" data-unshot="${i}" aria-label="${esc(tr('Remove screenshot {n}', { n: i + 1 }))}" title="${esc(tr('Remove'))}">×</button></span>`).join('');
-  $$('[data-unshot]', box).forEach((b) => (b.onclick = () => {
+  const { sending } = m._feedbackReport;
+  $$('[data-unshot]', box).forEach((b) => { b.disabled = sending; b.onclick = () => {
     const [gone] = m._shots.splice(Number(b.dataset.unshot), 1);
     if (gone) URL.revokeObjectURL(gone.url);
     $('#feedback-said', m)?.classList.add('hidden');
     drawFeedbackShots(m);
-  }));
+  }; });
   const add = $('#feedback-add', m);
-  if (add) add.disabled = m._shots.length >= FEEDBACK_SHOTS.max;
+  if (add) add.disabled = sending || m._shots.length >= FEEDBACK_SHOTS.max;
 }
 
 // ---------- My reports ----------
@@ -1644,23 +1649,26 @@ async function fileBase64(file) {
 }
 
 async function sendFeedback(m) {
+  if ($('#feedback-send', m).disabled) return; // it is being sent, or waits for the yes to a new reader
   const f = $('#feedback-form', m);
-  const go = $('#feedback-send', m);
-  const said = $('#feedback-said', m);
-  const yes = $('#feedback-yes', m);
-  if (go.disabled) return; // it is being sent, or waits for the yes to a new reader
-  let asks = false; // whether Send waits for that yes once this is answered
-  // The form may have been closed meanwhile, and another dialog opened in its place: that one is left alone.
-  const shown = () => m.open && $('#feedback-form', m) === f;
-  const kept = m._shots?.length;
   const report = m._feedbackReport;
-  const fail = (text) => { if (!shown()) return toast(text, true); said.textContent = text; said.classList.remove('hidden'); };
-  go.disabled = true;
-  yes.disabled = true;
-  said.classList.add('hidden');
+  const kept = m._shots.length;
+  // The answer belongs to the report: it goes to the form that shows it by then, which may be one opened since. With
+  // none (the form was closed, and maybe another dialog opened in its place), it is a toast.
+  const shown = () => m.open && m._feedbackReport === report && !!$('#feedback-form', m);
+  const fail = (text) => {
+    if (!shown()) return toast(text, true);
+    const said = $('#feedback-said', m);
+    said.textContent = text;
+    said.classList.remove('hidden');
+  };
+  report.tried = report.sending = true;
+  report.to = m._feedbackTo; // named in the form, and said yes to if it was a new one
+  drawFeedbackState(m);
+  $('#feedback-said', m).classList.add('hidden');
   try {
-    const body = { kind: f.kind.value, text: f.text.value, feedbackTo: m._feedbackTo };
-    if (m._shots?.length) {
+    const body = { kind: f.kind.value, text: f.text.value, feedbackTo: report.to };
+    if (kept) {
       try { body.screenshots = await Promise.all(m._shots.map(async (s) => ({ data: await fileBase64(s.file) }))); } catch { return fail(tr("Couldn't read a screenshot. Remove it and add it again.")); }
     }
     let res;
@@ -1669,39 +1677,51 @@ async function sendFeedback(m) {
     } catch { return fail(kept ? tr("Couldn't send: can't reach botdot. Your text and screenshots are still here.") : tr("Couldn't send: can't reach botdot. Your text is still here.")); }
     if (res.ok) {
       report.sent = true;
-      if (feedbackDraft?.report === report) feedbackDraft = null; // left while it was on its way
+      if (feedbackDraft === report) feedbackDraft = null;
       if (shown()) m.close();
       toast(tr('Sent'));
       return;
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && ['developers', 'admin'].includes(data.feedbackTo)) {
-      const notice = feedbackMoved(m, data.feedbackTo, shown());
-      if (shown()) asks = true; else toast(notice, true);
+      feedbackDevelopers = data.feedbackTo === 'developers';
+      if (shown()) feedbackAsks(m); else toast(feedbackNotice(), true); // asked when the form comes back
       return;
     }
     fail(typeof data.error === 'string' && data.error.trim() ? data.error : kept ? tr("Couldn't send ({status}). Your text and screenshots are still here.", { status: res.status }) : tr("Couldn't send ({status}). Your text is still here.", { status: res.status }));
-  } finally { go.disabled = asks; yes.disabled = false; }
+  } finally {
+    report.sending = false;
+    if (shown()) drawFeedbackState(m);
+  }
 }
 
-// Feedback goes to another reader than the form named: nothing was sent. The form (when it is `open`) names the new one,
-// and Send waits for a yes of its own, so that pressing it twice never sends to someone the owner has not seen named.
-// The question is scrolled into view, and has focus, so a screen reader reads it. Returns its sentence.
-function feedbackMoved(m, to, open) {
-  feedbackDevelopers = to === 'developers';
-  const notice = feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.") : tr('Not sent yet: Feedback now goes to the admin of this machine.');
-  if (!open) { if (feedbackDraft) feedbackDraft.asks = true; return notice; } // left for My reports meanwhile
-  m._feedbackTo = to;
-  m._feedbackAsks = true;
+// Send works once: not while the report is on its way, nor before the yes to a new reader. Nothing else in the form
+// changes on the way either: it would not go.
+function drawFeedbackState(m) {
+  const { sending } = m._feedbackReport;
+  const yes = $('#feedback-yes', m);
+  $('#feedback-form', m).text.readOnly = sending;
+  yes.disabled = sending;
+  for (const el of $$('input[name="kind"]', m)) el.disabled = sending;
+  drawFeedbackShots(m);
+  $('#feedback-send', m).disabled = sending || (!$('#feedback-moved', m).classList.contains('hidden') && !yes.checked);
+}
+
+const feedbackNotice = () => (feedbackDevelopers ? tr("Not sent yet: Feedback now goes to botdot's developers, and they may publish its text.") : tr('Not sent yet: Feedback now goes to the admin of this machine.'));
+
+// Feedback goes to another reader than the report was written for, and it was not sent. The form names the new one, and
+// Send waits for a yes of its own, so that pressing it twice never sends to someone the owner has not seen named.
+// The question is scrolled into view, and has focus, so a screen reader reads it.
+function feedbackAsks(m) {
+  m._feedbackTo = feedbackGoesTo();
   $('#feedback-to', m).textContent = feedbackReader();
-  $('#feedback-moved-said', m).textContent = notice;
+  $('#feedback-moved-said', m).textContent = feedbackNotice();
   $('#feedback-yes-said', m).textContent = feedbackDevelopers ? tr("Yes, send it to botdot's developers") : tr('Yes, send it to the admin of this machine');
   $('#feedback-yes', m).checked = false;
   const box = $('#feedback-moved', m);
   box.classList.remove('hidden');
   box.focus({ preventScroll: true });
   box.scrollIntoView({ block: 'start' }); // the sentence and its box, also above a phone's keyboard
-  return notice;
 }
 
 // ---------- backups ----------

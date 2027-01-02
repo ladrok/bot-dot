@@ -32,8 +32,13 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   // The question once Feedback goes to another reader: its sentence, and the box that says yes.
   const moved = element({}, { classes: ['hidden'], focused: 0, seen: 0, focus() { moved.focused++; }, scrollIntoView() { moved.seen++; } });
   const movedSaid = element(), yes = element({}, { checked: false }), yesSaid = element();
+  // A close is told at once, or with `late` when the test says so (`tell`), as a browser tells it after the script ran.
+  const api = {}, told = [];
+  const tellClose = () => { for (const fn of [...(modal.listeners.close || [])]) fn(); };
+  api.tell = async () => { while (told.length) { told.pop(); tellClose(); } };
   const modal = element({ '#feedback-moved': moved, '#feedback-moved-said': movedSaid, '#feedback-yes': yes, '#feedback-yes-said': yesSaid, '#feedback-to': reader, '#feedback-mine': mineButton, '#my-reports': list, '#my-reports-new': newButton, '#feedback-form': form, '#feedback-send': send, '#feedback-said': said, '#feedback-shots': shots, '#feedback-add': add, '#feedback-file': input }, {
-    open: false, close() { modal.open = false; for (const fn of modal.listeners.close || []) fn(); modal.listeners.close = []; },
+    open: false, close() { modal.open = false; if (api.late) told.push(1); else tellClose(); },
+    removeEventListener(type, fn) { modal.listeners[type] = (modal.listeners[type] || []).filter((x) => x !== fn); },
   });
   const ctx = vm.createContext({
     ...words,
@@ -51,7 +56,7 @@ function page({ fetch = answer(201, { ok: true }), session = answer(200, { admin
   });
   vm.runInContext(`${cut('// ---------- the way to the admin page ----------', '// ---------- backups ----------')}
     Object.assign(this, { showAdminLink, openFeedback, sendFeedback, addFeedbackShots, openMyReports, showFixedNotice });`, ctx);
-  return { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, moved, movedSaid, yes, yesSaid };
+  return Object.assign(api, { ctx, calls, toasts, timers, button, adminLink, modal, form, said, send, shots, add, input, urls, mineButton, list, newButton, reader, moved, movedSaid, yes, yesSaid });
 }
 
 test('web: the Feedback icon shows when the front door says Feedback goes to an admin page, and only then', async () => {
@@ -213,16 +218,16 @@ const MOVED = [
   { before: 'developers', now: 'admin', reads: /^The admin of this machine reads it/, notice: /^Not sent yet: Feedback now goes to the admin of this machine\.$/, yes: 'Yes, send it to the admin of this machine' },
 ];
 // A form with a screenshot whose first Send is refused because Feedback goes to another reader by then.
-async function refused({ before, now }) {
+async function refused({ before, now, reports = false }) {
   const answers = [answer(409, { error: "The front door's own words", feedbackTo: now })];
   const p = page({
-    session: answer(200, { feedback: true, feedbackTo: before, feedbackScreenshots: true }),
-    fetch: (...a) => (answers.shift() || answer(201, { ok: true }))(...a),
+    session: answer(200, { feedback: true, feedbackTo: before, feedbackScreenshots: true, feedbackReports: reports }),
+    fetch: (url, opts) => (opts?.method === 'POST' && answers.shift() || answer(201, { ok: true }))(url, opts),
   });
   await p.ctx.showAdminLink();
   p.ctx.openFeedback();
   p.ctx.addFeedbackShots(p.modal, [file('a.png', 'image/png')]);
-  p.reports = () => p.calls.filter(([url]) => url === '/front-door/feedback').map(([, o]) => JSON.parse(o.body));
+  p.reports = () => p.calls.filter(([url, o]) => url === '/front-door/feedback' && o?.method === 'POST').map(([, o]) => JSON.parse(o.body));
   p.tick = (on) => { p.yes.checked = on; p.yes.onchange(); };
   p.answers = answers;
   await p.ctx.sendFeedback(p.modal);
@@ -387,6 +392,94 @@ test('web: going to My reports and back keeps what was typed in the form', async
   p.newButton.onclick();
   assert.match(p.modal.html, /id="feedback-form"/, 'Send feedback opens the form again');
   assert.equal(p.form.text.value, 'Half written');
+});
+
+// The form drawn anew: the page's stand-in keeps its elements, a browser makes new ones.
+const fresh = (p) => { p.send.disabled = false; p.yes.checked = false; p.yes.disabled = false; p.moved.classList.add('hidden'); p.form.text.value = ''; };
+async function asksAgain(p, sent, moved = MOVED[0]) {
+  assert.equal(p.form.text.value, 'Approve button does nothing on my phone', 'what was typed is back');
+  assert.equal(p.moved.classList.contains('hidden'), false, 'and so is the question');
+  assert.match(p.movedSaid.textContent, moved.notice);
+  assert.equal(p.send.disabled, true);
+  await p.ctx.sendFeedback(p.modal);
+  assert.equal(p.reports().length, sent, 'Send sends nothing');
+  p.tick(true);
+  await p.ctx.sendFeedback(p.modal);
+  assert.equal(p.reports().length, sent + 1);
+  assert.equal(p.reports().at(-1).feedbackTo, moved.now);
+}
+
+test('web: the question about a new reader is still there after My reports and back, and after the form was closed', async () => {
+  for (const m of MOVED) for (const leave of ['reports', 'close']) {
+    const p = await refused({ ...m, reports: true });
+    p.tick(true); // a yes given before leaving is asked for again
+    if (leave === 'reports') { p.mineButton.onclick(); fresh(p); p.newButton.onclick(); } else { p.modal.close(); fresh(p); p.ctx.openFeedback(); }
+    await asksAgain(p, 1, m);
+    fresh(p);
+    p.ctx.openFeedback();
+    assert.equal(p.form.text.value, '', 'sent: the next form is empty');
+    assert.equal(p.moved.classList.contains('hidden'), true);
+  }
+});
+
+test('web: a refusal that comes while the owner looks at My reports is asked about when they come back', async () => {
+  let refuse;
+  const answers = [() => new Promise((r) => { refuse = () => r(answer(409, { error: 'x', feedbackTo: 'developers' })()); })];
+  const p = page({ session: answer(200, { feedback: true, feedbackTo: 'admin', feedbackReports: true }), fetch: (url, opts) => (opts?.method === 'POST' && answers.length ? answers.shift() : answer(201, { ok: true, reports: [] }))(url, opts) });
+  p.reports = () => p.calls.filter(([, o]) => o?.method === 'POST').map(([, o]) => JSON.parse(o.body));
+  p.tick = (on) => { p.yes.checked = on; p.yes.onchange(); };
+  await p.ctx.showAdminLink();
+  p.ctx.openFeedback();
+  const sending = p.ctx.sendFeedback(p.modal);
+  await new Promise((r) => setImmediate(r));
+  p.mineButton.onclick();
+  p.modal.open = false; // the form is gone
+  refuse();
+  await sending;
+  fresh(p);
+  p.newButton.onclick();
+  await asksAgain(p, 1);
+});
+
+test('web: a close told late, as browsers do, is not taken for the close of the form that came after it', async () => {
+  const p = await refused({ ...MOVED[0], reports: true });
+  p.late = true;
+  p.mineButton.onclick();
+  await p.tell();
+  fresh(p);
+  p.newButton.onclick();
+  await p.tell();
+  await asksAgain(p, 1);
+  await p.tell();
+  fresh(p);
+  p.ctx.openFeedback();
+  assert.equal(p.form.text.value, '', 'the report that went is not kept');
+});
+
+test('web: a form left while its report is on its way keeps the text until the report went', async () => {
+  for (const leave of ['reports', 'close']) for (const went of [true, false]) {
+    const p = await refused({ ...MOVED[0], reports: true });
+    p.tick(true);
+    let reply;
+    p.answers.push(() => new Promise((r) => { reply = () => r(answer(went ? 201 : 502, {})()); }));
+    const sending = p.ctx.sendFeedback(p.modal);
+    await new Promise((r) => setImmediate(r));
+    if (leave === 'reports') { p.mineButton.onclick(); p.modal.open = false; } else p.modal.close();
+    reply();
+    await sending;
+    fresh(p);
+    p.ctx.openFeedback();
+    if (went) assert.equal(p.form.text.value, '', leave); else await asksAgain(p, 2);
+  }
+});
+
+test('web: a form closed with no question open starts empty the next time, as before', async () => {
+  const p = page();
+  p.ctx.openFeedback();
+  p.modal.close();
+  fresh(p);
+  p.ctx.openFeedback();
+  assert.equal(p.form.text.value, '');
 });
 
 // ---------- the Fixed notice (#1569) ----------

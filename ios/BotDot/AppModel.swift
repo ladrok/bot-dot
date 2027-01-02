@@ -43,7 +43,7 @@ final class AppModel {
     /// What the sign-in says without it being wrong: that the account was deleted.
     var notice: String?
     private(set) var busy = false
-    /// The notice that what is sent goes to Anthropic (and a voice conversation to ElevenLabs) was accepted on this phone (AiNotice): until it is, the
+    /// The notice about the AI providers was accepted on this phone (AiNotice): until it is, the
     /// signed-in screen is the notice.
     private(set) var noticeSeen = false
 
@@ -84,14 +84,14 @@ final class AppModel {
 
     /// The botdot this phone was set to: Home, until its front door asks for a sign-in ([signInNeeded]), as on Android.
     func start() async {
-        // Accepted in the app or in a share: both know, so it shows never again.
+        // Accepted in the app or in a share: both know, so it shows no more until the notice itself changes.
         noticeSeen = !((try? await AiNotice.shared.asks(settings: settings))?.boolValue ?? true)
         if noticeSeen { SharedAddress.noticeSeen = true } else if SharedAddress.noticeSeen { await acceptNotice() }
         let server = (try? await settings.serverNow()) ?? nil
         screen = server.map { home($0) } ?? .address
     }
 
-    /// Continue on the notice: kept, so it shows never again, and Home shows.
+    /// Continue on the notice: kept, so it shows no more until the notice itself changes, and Home shows.
     func acceptNotice() async {
         try? await settings.setAiNoticeSeen()
         SharedAddress.noticeSeen = true

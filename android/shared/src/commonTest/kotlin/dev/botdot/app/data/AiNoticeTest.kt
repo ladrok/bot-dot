@@ -2,7 +2,10 @@ package dev.botdot.app.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,7 +13,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
-/** The notice before the first message (AiNotice, #1374): shown until it is accepted, then never again on the device. */
+/** The notice before the first message (AiNotice, #1374): shown until it is accepted, then not again until the notice itself changes. */
 class AiNoticeTest {
     /** Preferences kept in memory, as a phone keeps them in its file. */
     private class Memory : DataStore<Preferences> {
@@ -25,7 +28,22 @@ class AiNoticeTest {
         settings.setAiNoticeSeen()
         assertFalse(AiNotice.asks(settings))
         assertFalse(AiNotice.asks(settings), "and stays accepted")
-        assertEquals("Your bots run on Claude by Anthropic. What you send them goes to Anthropic. In a voice conversation, what you say goes to ElevenLabs.", AiNotice.text)
+        assertEquals("Your bots send your messages, files and what they read for you to the provider of the AI model they use: Anthropic for Claude, OpenAI for ChatGPT, Mistral, Google, or another provider you connect to botdot. If Jev is on for your server, some of it also goes to OpenRouter and TypeSafe. In a voice conversation, what you say and the replies also go to ElevenLabs.", AiNotice.text)
         assertEquals("Continue", AiNotice.go)
+    }
+
+    @Test fun anAcceptanceOfTheVersionBeforeIsAskedAgain() = runTest {
+        val store = Memory()
+        store.edit { it[intPreferencesKey("ai_notice_version")] = AiNotice.VERSION - 1 }
+        assertTrue(AiNotice.asks(Settings(store)))
+    }
+
+    @Test fun whoAcceptedTheNoticeThatNamedOnlyAnthropicIsAskedOnceMore() = runTest {
+        val store = Memory()
+        store.edit { it[booleanPreferencesKey("ai_notice")] = true } // as the first version kept it
+        val settings = Settings(store)
+        assertTrue(AiNotice.asks(settings), "that acceptance did not cover the other providers")
+        settings.setAiNoticeSeen()
+        assertFalse(AiNotice.asks(settings))
     }
 }

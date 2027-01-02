@@ -122,6 +122,29 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(model.chatToOpen, "room:r1")
     }
 
+    /// A phone asked again after an update still has its notifications: their buttons send nothing until Continue.
+    func testAButtonSendsNothingBeforeTheNoticeIsAccepted() async throws {
+        let before = (Notifications.shared.model, SharedAddress.noticeSeen)
+        defer { (Notifications.shared.model, SharedAddress.noticeSeen) = before }
+        let model = AppModel(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)) // no address
+        Notifications.shared.model = model // weak: held here
+        func press(_ action: String) async -> String? {
+            await Notifications.shared.handle(.init(action: action, target: "chief:c1", tag: "chief:c1", thread: "chief:c1", title: "Chief", text: "hi", answers: ["Yes", "No"], answerKey: "key-12345"))
+        }
+        let buttons = [PushNotices.shared.REPLY, PushNotices.shared.YES, PushNotices.shared.NO, "answer:0"]
+        SharedAddress.noticeSeen = false
+        for b in buttons {
+            let said = await press(b)
+            XCTAssertEqual(said, "Not sent. Open botdot and tap Continue on the notice first.", b)
+        }
+        SharedAddress.noticeSeen = true
+        for b in buttons {
+            let said = await press(b)
+            XCTAssertEqual(said, "Not connected to botdot", "past the notice: \(b)")
+        }
+        withExtendedLifetime(model) {}
+    }
+
     func testTheKeyIsMadeOnceAndKeptAsThirtyTwoBytes() throws {
         let key = try XCTUnwrap(PushKey.readOrMake())
         XCTAssertEqual(key.count, 32)

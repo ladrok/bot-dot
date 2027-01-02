@@ -1,3 +1,4 @@
+import BotdotShared
 import Foundation
 
 /// The botdot address this phone is signed in to, kept in the App Group for the share extension (#1373), which can't
@@ -8,12 +9,13 @@ enum SharedAddress {
 
     static func read() -> String? { group?.string(forKey: key) }
 
-    private static let noticeKey = "app.botdot.ai-notice"
+    /// The accepted notice's version. The first version's flag, "app.botdot.ai-notice", is no longer read.
+    private static let noticeKey = "app.botdot.ai-notice.version"
 
-    /// The notice that what is sent goes to Anthropic (and a voice conversation to ElevenLabs) was accepted on this phone, in the app or a share (AiNotice).
+    /// This version of the notice about the AI providers was accepted on this phone, in the app or a share (AiNotice).
     static var noticeSeen: Bool {
-        get { group?.bool(forKey: noticeKey) ?? false }
-        set { group?.set(newValue, forKey: noticeKey) }
+        get { (group?.integer(forKey: noticeKey) ?? 0) >= Int(AiNotice.shared.VERSION) }
+        set { group?.set(newValue ? Int(AiNotice.shared.VERSION) : 0, forKey: noticeKey) }
     }
 
     /// The address signed in to, or nil once none is (another address, a sign-out): a share then asks to sign in.

@@ -24,13 +24,13 @@ class Settings(private val store: DataStore<Preferences>) {
     @Throws(Exception::class)
     suspend fun setServer(url: String?) = store.edit { if (url == null) it.remove(SERVER) else it[SERVER] = url }
 
-    // The notice that the bots run on Claude by Anthropic (AiNotice), seen and accepted on this device.
-    private val AI_NOTICE = booleanPreferencesKey("ai_notice")
-    val aiNoticeSeen: Flow<Boolean> = store.data.map { it[AI_NOTICE] == true }.distinctUntilChanged()
+    // The version of the notice about the AI providers (AiNotice) accepted on this device. Its first version was the flag "ai_notice", no longer read.
+    private val AI_NOTICE = intPreferencesKey("ai_notice_version")
+    val aiNoticeSeen: Flow<Boolean> = store.data.map { (it[AI_NOTICE] ?: 0) >= AiNotice.VERSION }.distinctUntilChanged()
     @Throws(Exception::class)
     suspend fun aiNoticeSeenNow(): Boolean = aiNoticeSeen.first()
     @Throws(Exception::class)
-    suspend fun setAiNoticeSeen() = store.edit { it[AI_NOTICE] = true }
+    suspend fun setAiNoticeSeen() = store.edit { it[AI_NOTICE] = AiNotice.VERSION }
 
     // The catch-up line (CatchUp, ADR 299): when the app was last in front, whether the line is on, and the key of the line last opened.
     private val CATCH_FRONT = longPreferencesKey("catch_up_front")

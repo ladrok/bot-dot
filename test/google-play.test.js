@@ -147,10 +147,18 @@ test('the policy and the Play answers name the provider of every engine, who get
   const listed = answers.match(/the account's AI models \(([^)]*)\)/)?.[1] || ''; // Google is also named as the store
   for (const company of Object.values(PROVIDERS)) for (const text of [models, listed]) assert.ok(text.includes(company), company);
   // Jev, the admin's choice for short decisions (ADR 082): TypeSafe's model on OpenRouter.
-  assert.match(line('privacy.md', 'only if Jev is on'), /OpenRouter and TypeSafe/);
+  const policy = read('privacy.md');
+  assert.match(models, /Background work, such as who answers in a group, a group's notes and the weekly review of a bot's or the Chief of Staff's memory, can go to the provider of another model/);
+  // All that lib/group-router.js, follow-up.js, attention.js and wake-gate.js ask Jev about, and when.
+  const jev = policy.match(/^- \*\*For short decisions, OpenRouter and TypeSafe, only if Jev is on for your server\.\*\* Jev is [^\n]*The server's admin or operator turns it on\. Your server then sends them short texts, never the files themselves:\n((?:  - [^\n]*\n)+)/m)?.[1].trim().split('\n') || [];
+  assert.equal(jev.length, 3);
+  assert.match(jev[0], /a group that names no bot, or to a bot or the Chief of Staff already at work/);
+  for (const noticed of [/new mail/, /meeting/, /overdue/, /Slack or Teams/, /GitHub or GitLab/, /card that waits/, /job that failed or runs late/]) assert.match(jev[1], noticed);
+  assert.match(jev[2], /where the admin also turned on "Wake bots only when needed", a note one bot leaves another, or a call/);
   assert.match(answers, /Jev on, short texts to OpenRouter and TypeSafe/);
-  assert.match(read('privacy.md'), /\*\*Composio, only if you connect an app through it\.\*\*[^\n]*what that action needs[^\n]*by itself[^\n]*random id[^\n]*server's address[^\n]*every other account/);
+  assert.match(policy, /\*\*Composio, only if you connect an app through it\.\*\*[^\n]*what that action needs[^\n]*by itself[^\n]*random id[^\n]*server's address[^\n]*every other account/);
   assert.match(answers, /connects an app through Composio/);
+  assert.match(answers, /one the user starts and expects[^\n]*prominent in-app disclosure and consent[^\n]*is the owner's decision/);
 });
 
 test('Play Console names the site\'s privacy and deletion pages, the ones the App Store names', () => {
